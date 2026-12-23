@@ -1,0 +1,452 @@
+//! The game. So far it is its ledges: a street made by code whose ledges are found
+//! from its shape, and up to four runners who catch them, hang, go along them and
+//! climb, together. `docs/ledges.md` is the design.
+//!
+//! Its tuning is `tuning.toml`, its asset files go in `assets/`, and its tests are
+//! in `tests/`. `cargo sim` runs it headless; `cargo play` opens its window.
+
+use engine::prelude::*;
+use serde::{Deserialize, Serialize};
+
+use runner::{Did, Mode, Moves, Runner, Want, wrapped};
+use town::{Town, town};
+
+pub mod figure;
+pub mod geom;
+pub mod ledge;
+pub mod marks;
+pub mod runner;
+pub mod shapes;
+pub mod town;
+
+/// The canvas, in pixels.
+pub const CANVAS_SIZE: (u32, u32) = (640, 360);
+
+/// The most players of a match.
+pub const SEATS: usize = 4;
+
+/// The way toward the sun, its length the steps it lifts what faces it.
+const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
+/// The color of the light and of the shade.
+const TINT: (Color, Color) = (Color::rgba(255, 214, 150, 44), Color::rgba(70, 84, 160, 64));
+/// Where the haze begins and where it hides all, in units.
+const HAZE: (f32, f32) = (320.0, 1100.0);
+/// How far round the view the shadows reach, in units.
+const SHADOW_REACH: f32 = 200.0;
+/// How far up and down the view tilts, in radians.
+const TILT: (f32, f32) = (-1.2, 1.2);
+/// A runner this far down has left the town.
+const FALLEN: f32 = -120.0;
+
+const HUD_INK: Color = Color::hex(0xff_f4_d8);
+const BAR: HintBar = HintBar { actions: World::ACTIONS, ..HintBar::new(Rect::new(0.0, 349.0, 640.0, 11.0)) };
+
+pub const DROP: Act = Act::of(World::ACTIONS, "drop");
+pub const LEDGES: Act = Act::of(World::ACTIONS, "ledges");
+pub const VIEW: Act = Act::of(World::ACTIONS, "view");
+
+/// How a runner is seen. The game is the same in both.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum View {
+    Behind,
+    Eyes,
+}
+
+/// Where runners start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Start {
+    Street,
+    Wall,
+    Roof,
+    Tower,
+    Bridge,
+}
+
+impl Start {
+    /// A seat's place: on the ground or a roof, and the way it faces.
+    pub fn slot(self, seat: usize) -> (Vec3, f32) {
+        let town = town();
+        let aside = (seat as f32 - 1.5) * 9.0;
+        let building = |kind: town::Kind| {
+            (town.buildings.iter().find(|building| building.kind == kind)).expect("the street has one of each kind")
+        };
+        let facing = |building: &town::Building| wrapped(building.turn - std::f32::consts::FRAC_PI_2);
+        let (at, heading) = match self {
+            Start::Street => (vec2(-300.0, aside).at_height(1.0), 0.0),
+            Start::Wall => {
+                let block = building(town::Kind::Block);
+                (block.front(aside * 2.0, 16.0).at_height(1.0), facing(block))
+            }
+            Start::Roof => {
+                let block = building(town::Kind::Block);
+                (block.front(aside, -8.0).at_height(block.roof() + 1.0), wrapped(facing(block) + std::f32::consts::PI))
+            }
+            Start::Tower => {
+                let tower = building(town::Kind::Tower);
+                (tower.front(aside, 14.0).at_height(1.0), facing(tower))
+            }
+            Start::Bridge => (vec3(20.0, aside, 49.0), 0.0),
+        };
+        let floor = town.solids.floor(at, 40.0).map_or(at, |hit| hit.at);
+        (floor, heading)
+    }
+}
+
+/// The numbers a person tunes while watching. `tuning.toml` is the only place the
+/// values live, and says what each does.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tuning {
+    pub bg_color: Color,
+    pub start: Start,
+    pub view: View,
+    pub show_ledges: bool,
+    pub camera_back: f32,
+    pub camera_up: f32,
+    pub camera_angle: f32,
+    pub look_speed: f32,
+    pub moves: Moves,
+}
+
+impl Default for Tuning {
+    /// The embedded `tuning.toml`. Panics if that file is not a complete tuning,
+    /// which any test that makes a world would catch.
+    fn default() -> Self {
+        match parse_tuning(include_str!("../tuning.toml")) {
+            Ok(tuning) => tuning,
+            Err(error) => panic!("tuning.toml: {error}"),
+        }
+    }
+}
+
+/// A fact the game emits during a step. `seat` is whose it is, and `ledge` the
+/// number of one of the town's.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    Jumped { seat: u32 },
+    Landed { seat: u32, speed: f32 },
+    Caught { seat: u32, ledge: u32 },
+    Climbed { seat: u32, ledge: u32 },
+    Hopped { seat: u32 },
+    Leapt { seat: u32 },
+    Dropped { seat: u32 },
+    /// They fell out of the town and are back at the start.
+    Returned { seat: u32 },
+    Joined { seat: u32 },
+    Left { seat: u32 },
+}
+
+/// A player in the match.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Seat {
+    pub runner: Runner,
+    /// The way the view faces, and how far it tilts down.
+    pub heading: f32,
+    pub tilt: f32,
+    pub view: View,
+    pub shows: bool,
+    /// Whether they have touched a button: until then friends do not see them.
+    pub here: bool,
+}
+
+/// The whole state of the game. The town is no part of it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct World {
+    pub rng: Rng,
+    pub tuning: Tuning,
+    /// Each seat's player, and `None` where no one plays.
+    pub seats: Vec<Option<Seat>>,
+    /// Each seat's input of the last step.
+    pub prev_inputs: Vec<Input>,
+}
+
+impl Seat {
+    fn new(seat: usize, tuning: &Tuning) -> Seat {
+        let (pos, heading) = tuning.start.slot(seat);
+        Seat {
+            runner: Runner::new(pos, heading),
+            heading,
+            tilt: 0.15,
+            view: tuning.view,
+            shows: tuning.show_ledges,
+            here: false,
+        }
+    }
+
+    fn want(&self, input: &Input) -> Want {
+        let ahead = Vec2::from_angle(self.heading);
+        let go = ahead * -input.axis_y() + ahead.perpendicular() * input.axis_x();
+        Want { go: go.normalized(), jump: input.a, drop: input.held(DROP) }
+    }
+
+    /// The way the view looks, of length 1.
+    fn looks(&self) -> Vec3 {
+        let (sin, cos) = trig::sin_cos(self.tilt);
+        (Vec2::from_angle(self.heading) * cos).at_height(-sin)
+    }
+
+    fn head(&self) -> Vec3 {
+        self.runner.pos + vec3(0.0, 0.0, 13.0 - self.runner.sunk)
+    }
+
+    pub fn camera(&self, town: &Town, tuning: &Tuning) -> Camera3 {
+        let (head, looks) = (self.head(), self.looks());
+        let eye = match self.view {
+            View::Eyes => head,
+            View::Behind => {
+                let wanted = head - looks * tuning.camera_back + vec3(0.0, 0.0, tuning.camera_up);
+                let share = (town.solids.ray(head, wanted)).map_or(1.0, |hit| (hit.share * 0.88).max(0.08));
+                geom::lerp(head, wanted, share)
+            }
+        };
+        Camera3::look(eye, eye + looks * 100.0).angle(tuning.camera_angle)
+    }
+}
+
+impl World {
+    pub fn seat(&self, seat: usize) -> Option<&Seat> {
+        self.seats.get(seat)?.as_ref()
+    }
+
+    fn comings_and_goings(&mut self, inputs: &[Input; SEATS], events: &mut Vec<Event>) {
+        for (seat, input) in inputs.iter().enumerate() {
+            let id = seat as u32;
+            if input.away && self.seats[seat].is_some() {
+                self.seats[seat] = None;
+                events.push(Event::Left { seat: id });
+            } else if !input.away && self.seats[seat].is_none() {
+                self.seats[seat] = Some(Seat::new(seat, &self.tuning));
+                // What they hold as they come is not pressed anew.
+                self.prev_inputs[seat] = *input;
+                events.push(Event::Joined { seat: id });
+            }
+        }
+    }
+
+    fn hints(&self, seat: &Seat) -> Vec<Hint> {
+        let town = town();
+        let mut hints = Vec::new();
+        match seat.runner.mode {
+            Mode::Hang { ledge, .. } => {
+                let up = town.ledges.get(ledge).is_some_and(|ledge| ledge.stand);
+                hints.push(Hint::key(buttons::A, if up { "climb" } else { "hop up" }));
+                hints.push(Hint::key("<>", "along"));
+                hints.push(Hint::key("{drop}", "drop"));
+            }
+            _ => {
+                hints.push(Hint::key(buttons::A, "jump"));
+                hints.push(Hint::key("{drop}", "hang from an edge"));
+            }
+        }
+        hints.push(Hint::key("{ledges}", "show ledges"));
+        hints.push(Hint::key("{view}", "view"));
+        BAR.fit(hints)
+    }
+}
+
+impl Game for World {
+    const NAME: &'static str = "parkour";
+    const TITLE: &'static str = "Clanker Parkour";
+
+    const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
+    /// The window draws the scene on the GPU, at its own size (the engine's A192).
+    const GPU_SCENE: bool = true;
+    /// The mouse turns the view.
+    const LOOK: bool = true;
+
+    const PLAYERS: u32 = SEATS as u32;
+    /// Each player's own moves answer at once (the engine's A128).
+    const NETCODE: Netcode = Netcode::Rollback;
+    /// A friend may come into a match that is on.
+    const JOIN_RUNNING: Joining = Joining::Friends;
+
+    /// New ones go at the end: a replay has them by their place.
+    const ACTIONS: &'static [Action] = &[
+        Action::new("drop", "Drop, or hang from an edge").key(Bind::Shift).key(Bind::C).pad(Bind::PadEast),
+        Action::new("ledges", "Show ledges").key(Bind::Tab).pad(Bind::PadNorth),
+        Action::new("view", "Change the view").key(Bind::V).pad(Bind::PadRB),
+    ];
+
+    /// Every file in `assets/`, by its path from that folder. A test fails on a
+    /// file there that this list leaves out.
+    const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
+        AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
+    ];
+
+    type Tuning = Tuning;
+    type Event = Event;
+    type Frame = DrawList;
+
+    fn new(seed: u64, tuning: Tuning) -> Self {
+        World {
+            rng: Rng::new(seed),
+            seats: (0..SEATS).map(|seat| Some(Seat::new(seat, &tuning))).collect(),
+            prev_inputs: vec![Input::NONE; SEATS],
+            tuning,
+        }
+    }
+
+    fn step(&mut self, input: &Input, events: &mut Vec<Event>) {
+        let mut inputs = [Input::NONE; SEATS];
+        inputs[0] = *input;
+        self.step_players(&inputs, events);
+    }
+
+    /// Every seat alike. No runner's step reads another's, so their order does not
+    /// matter.
+    fn step_players(&mut self, inputs: &[Input], events: &mut Vec<Event>) {
+        let inputs: [Input; SEATS] =
+            std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
+        self.comings_and_goings(&inputs, events);
+        let place = town().place();
+        let mut did = Vec::new();
+        for (index, input) in inputs.iter().enumerate() {
+            let pressed = input.newly_pressed(&self.prev_inputs[index]);
+            self.prev_inputs[index] = *input;
+            let Some(seat) = &mut self.seats[index] else {
+                continue;
+            };
+            let id = index as u32;
+            let speed = self.tuning.look_speed;
+            seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
+            seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
+            seat.shows ^= pressed.held(LEDGES);
+            if pressed.held(VIEW) {
+                seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
+            }
+            let want = seat.want(input);
+            seat.here |= want != Want::default();
+            seat.runner.step(place, &self.tuning.moves, want, &mut did);
+            events.extend(did.drain(..).map(|did| match did {
+                Did::Jumped => Event::Jumped { seat: id },
+                Did::Landed { speed } => Event::Landed { seat: id, speed },
+                Did::Caught { ledge } => Event::Caught { seat: id, ledge },
+                Did::Climbed { ledge } => Event::Climbed { seat: id, ledge },
+                Did::Hopped => Event::Hopped { seat: id },
+                Did::Leapt => Event::Leapt { seat: id },
+                Did::Dropped => Event::Dropped { seat: id },
+            }));
+            if seat.runner.pos.z < FALLEN {
+                let (pos, heading) = self.tuning.start.slot(index);
+                seat.runner = Runner::new(pos, heading);
+                events.push(Event::Returned { seat: id });
+            }
+        }
+    }
+
+    fn draw(&self, d: &mut DrawList) {
+        self.draw_seat(0, d);
+    }
+
+    fn draw_seat(&self, seat: u32, d: &mut DrawList) {
+        let town = town();
+        let horizon = self.tuning.bg_color;
+        d.clear(horizon);
+        let index = seat as usize;
+        let (camera, own) = match self.seat(index) {
+            Some(own) => (own.camera(town, &self.tuning), Some(own)),
+            None => (Seat::new(index, &self.tuning).camera(town, &self.tuning), None),
+        };
+        d.scene(camera)
+            .light(LIGHT)
+            .soft()
+            .tint(TINT.0, TINT.1)
+            .haze(horizon, HAZE.0, HAZE.1)
+            .sky(Color::hex(0x6f_a8_dc), horizon)
+            .shadows(SHADOW_REACH);
+        town.draw(d);
+        for (other, player) in self.seats.iter().enumerate() {
+            let Some(player) = player else {
+                continue;
+            };
+            if other != index && !player.here {
+                continue;
+            }
+            let whole = other != index || player.view == View::Behind;
+            figure::draw(d, &player.runner, &town.ledges, other, whole);
+        }
+        if let Some(own) = own.filter(|own| own.shows) {
+            marks::draw(d, town, own.runner.pos, own.runner.ledge());
+        }
+        d.end_scene();
+
+        if let Some(own) = own {
+            BAR.draw(&self.hints(own), d);
+            if own.shows {
+                marks::key(d);
+                let said = format!("{} LEDGES FOUND", town.ledges.len());
+                d.text(vec2(8.0, 8.0), &said, HUD_INK).tag("hud", 0);
+            }
+        }
+    }
+
+    fn set_tuning(&mut self, tuning: Tuning) {
+        self.tuning = tuning;
+    }
+
+    /// Every runner is somewhere, holds a ledge the town has and hangs right under
+    /// it, and has their body in nothing.
+    fn check_invariants(&self) -> Result<(), String> {
+        let town = town();
+        for (index, seat) in self.seats.iter().enumerate() {
+            let Some(seat) = seat else {
+                continue;
+            };
+            let runner = &seat.runner;
+            let (pos, vel) = (runner.pos, runner.vel);
+            if !(pos.is_finite() && vel.is_finite()) {
+                return Err(format!("runner {index} is at {pos:?} going {vel:?}"));
+            }
+            if let Some(ledge) = runner.ledge()
+                && town.ledges.get(ledge).is_none()
+            {
+                return Err(format!("runner {index} holds ledge {ledge} of {}", town.ledges.len()));
+            }
+            if let Mode::Hang { ledge, along, round } = runner.mode {
+                let (p, out) = runner::hold(&town.ledges, ledge, along, round)
+                    .ok_or_else(|| format!("runner {index} hangs from no place of ledge {ledge}"))?;
+                let apart = (runner::RUNNER.feet(p, out) - pos).length();
+                if apart > 0.05 {
+                    return Err(format!("runner {index} hangs {apart} units from where ledge {ledge} has them"));
+                }
+            }
+            // A way over an edge passes nearer to it than a body stands.
+            if !matches!(runner.mode, Mode::Way { .. }) {
+                let mut slim = runner::RUNNER.body;
+                slim.radius *= 0.6;
+                if !town.solids.fits(&slim, pos) {
+                    return Err(format!("runner {index} is in something at {pos:?}, {:?}", runner.mode));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Hanging, on a roof, on the tower, and round a corner of a ledge.
+    fn goals(&self, goals: &mut Goals) {
+        let Some(seat) = self.seat(0) else {
+            return;
+        };
+        let runner = &seat.runner;
+        goals.reach("hanging", matches!(runner.mode, Mode::Hang { .. }));
+        goals.reach("round_a_corner", matches!(runner.mode, Mode::Hang { round, .. } if round != 0.0));
+        goals.reach("on_a_roof", runner.mode == Mode::Ground && runner.pos.z > 60.0);
+    }
+
+    /// A stretch of running at things, with a jump, a drop and a look round.
+    fn next_move(&self, rng: &mut Rng) -> Option<Move> {
+        let held = [
+            "up", "up", "up", "up+a", "up+a", "up+left", "up+right", "left", "right", "down", "a", "left+a",
+            "right+a", "down+a", "drop", "up+drop",
+        ];
+        let turn = if rng.chance(0.4) { format!("~{},0 ", rng.range_i32(-900, 900)) } else { String::new() };
+        let script = format!("{turn}{}:{} wait", held[rng.index(held.len())], rng.range_i32(2, 70));
+        let script = Script::parse_for::<World>(&script)
+            .unwrap_or_else(|error| panic!("a stretch of running is a script: {error:?}"));
+        Some(Move::new(script))
+    }
+}

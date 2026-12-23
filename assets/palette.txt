@@ -1,0 +1,38 @@
+# Clanker Parkour's colors: KEY NAME #rrggbb. Each material is a ramp of five from
+# dark to light with its own color in the middle, for the scene's soft light.
+a road_0    #23262f
+b road_1    #343945
+c road      #4a505e
+d road_3    #656c7b
+e road_4    #868d9b
+f stone_0   #5a5762
+g stone_1   #7a7782
+h stone     #9c99a2
+i stone_3   #bdbac0
+j stone_4   #dedbdd
+k plaster_0 #8d6a4e
+l plaster_1 #b58c69
+m plaster   #dab38a
+n plaster_3 #edd0aa
+o plaster_4 #faead0
+p brick_0   #5c2a29
+q brick_1   #83403a
+r brick     #ab5a4c
+s brick_3   #c97d69
+t brick_4   #e3a48e
+u teal_0    #1c4150
+v teal_1    #2b6072
+w teal      #438698
+x teal_3    #6babb8
+y teal_4    #a2d0d6
+1 gold_0    #8a5a10
+2 gold_1    #b98016
+3 gold      #e5aa22
+4 gold_3    #f6cb58
+5 gold_4    #fde69a
+ramp road a b c d e
+ramp stone f g h i j
+ramp plaster k l m n o
+ramp brick p q r s t
+ramp teal u v w x y
+ramp gold 1 2 3 4 5

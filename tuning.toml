@@ -1,0 +1,48 @@
+bg_color = "#cfe0ea"     # the horizon, which far things fade into
+
+start = "street"         # where runners start: street, wall (before a facade), roof,
+                         # tower or bridge
+view = "behind"          # behind or eyes: how it is seen. Nothing else changes.
+show_ledges = false      # draw every ledge the game found, from the start
+
+camera_back = 40.0       # units behind the runner's head, and above it
+camera_up = 7.0
+camera_angle = 1.05      # radians from the top of the view to the bottom
+look_speed = 0.0026      # radians the view turns for one count of the mouse
+
+# How a runner moves. 8 units are a meter and 60 steps are a second. A standing
+# runner's hands reach 16.8 units up, and that is the body's: `RUNNER` in
+# src/runner.rs, which the ledges are found for.
+[moves]
+# On the ground and in the air
+run_speed = 50.0         # units a second at a full run
+run_gain = 220.0         # units a second squared, up to it
+run_stop = 420.0         # and with nothing held
+air_gain = 90.0          # how much the way can be changed in the air
+gravity = 160.0          # units a second squared
+fall_most = 220.0        # units a second, the fastest fall
+jump_height = 10.0       # units the feet rise in a jump
+jump_early = 8           # steps a press before landing still counts
+jump_late = 6            # steps after running off an edge a press still counts
+
+# Catching a ledge
+catch_out = 7.0          # units the body may be out from the edge
+catch_side = 3.0         # units it may be past the end of one
+catch_over = 1.5         # units an edge may be over the hands' own reach
+catch_low = 6.0          # units over the feet an edge has to be at least
+catch_rise = 12.0        # units a second: going up faster than this, hands wait
+catch_facing = 0.5       # how squarely the stick or the body is at the wall, 1 is
+                         # straight and 0.5 is 60 degrees off
+catch_steps = 6          # steps from the catch to hanging still
+
+# On a ledge
+clamber_height = 12.0    # units over the feet: lower than this it goes straight up
+climb_steps = 24         # steps a climb takes from hanging
+climb_speed = 0.7        # the part of the run it comes up with, holding on
+push_steps = 14          # steps of holding at the wall that climb with no press of
+                         # jump, or 0 for jump alone
+along_speed = 20.0       # units a second along a ledge
+hop_height = 12.0        # units a hop up from a ledge rises
+leap_side = 44.0         # units a second to the side in a leap along
+leap_back = 48.0         # and away from the wall in a leap back
+leap_height = 6.0        # units either rises
