@@ -11,7 +11,7 @@
 use engine::prelude::*;
 
 /// How wide a cell of the grid is, in units.
-const CELL: f32 = 32.0;
+const CELL: f32 = 16.0;
 
 /// The least share of a face's normal that points up for feet to stand on it:
 /// the cosine of 45 degrees.

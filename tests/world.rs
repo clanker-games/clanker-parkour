@@ -1,12 +1,22 @@
-//! The game: its assets folder is its asset list, and the world clears the
-//! canvas with the tuning's color on every frame.
+//! The game as the engine runs it: its assets, its frames, and that a run is the
+//! same from any frame.
 
 use std::path::Path;
 
 use engine::assets::check_folder;
 use engine::parts::check_gpu;
 use engine::prelude::*;
-use parkour::{Tuning, World};
+use engine::seen;
+use parkour::runner::Mode;
+use parkour::{Event, Start, Tuning, View, World};
+
+/// Up a facade, along, round to a sill, back down and off.
+const CLIMB: &str = "up:30 up+a:4 wait:50 a wait:55 a wait:55 right:20 drop:3 wait:40 left:30 down+a:4 wait:60";
+
+fn run(start: Start, script: &str) -> Run<World> {
+    let script = Script::parse_for::<World>(script).expect("a valid script");
+    Run::new(1, Tuning { start, ..Tuning::default() }, script)
+}
 
 #[test]
 fn the_assets_folder_is_the_asset_list_and_it_loads() {
@@ -17,41 +27,55 @@ fn the_assets_folder_is_the_asset_list_and_it_loads() {
 }
 
 #[test]
-fn the_world_clears_the_canvas_with_the_tuning_s_color() {
-    let tuning = Tuning::default();
-    let bg = tuning.bg_color;
-    let script = Script::parse_inline("right:30 a:30").expect("a valid inline script");
-    let run = Run::<World>::new(1, tuning, script);
+fn a_climb_is_the_same_twice_and_from_any_frame() {
+    let run = run(Start::Wall, CLIMB);
+    check_determinism(&run).unwrap_or_else(|error| panic!("{error:?}"));
+    check_restore(&run).unwrap_or_else(|error| panic!("{error:?}"));
     let mut runner = run.runner();
     runner.run_to(run.end());
-    let world = runner.into_state();
+    let caught = runner.events().iter().filter(|event| matches!(event.event, Event::Caught { .. })).count();
+    assert!(caught >= 3, "{:?}", runner.events());
+}
 
-    let mut list = DrawList::new();
-    world.draw(&mut list);
-    let ops: Vec<&Op> = list.commands().iter().map(|command| &command.op).collect();
-    assert_eq!(ops, [&Op::Clear { color: bg }]);
-
-    let frame = render(&world, Overlay::Off);
-    for y in 0..CANVAS_H {
-        for x in 0..CANVAS_W {
-            assert_eq!(frame.pixel(x, y), bg, "pixel {x},{y}");
+#[test]
+fn the_runner_shows_from_behind_and_every_frame_is_drawn_on_the_gpu() {
+    for (start, script) in [(Start::Wall, CLIMB), (Start::Street, "up:90 ledges up:30"), (Start::Roof, "drop:2 wait:60")] {
+        let run = run(start, script);
+        let mut runner = run.runner();
+        for frame in (0..=run.end()).step_by(20) {
+            runner.run_to(frame);
+            let mut list = DrawList::new();
+            runner.state().draw(&mut list);
+            if let Err(why) = check_gpu::<World>(&list) {
+                panic!("frame {frame}: {why}");
+            }
+            let seen = seen(runner.state());
+            let figure = seen.tag("runner", 0).expect("the runner is drawn");
+            assert!(figure.seen > 300, "{start:?} frame {frame}: {} pixels show", figure.seen);
         }
     }
 }
 
-/// A game in 3D is drawn by the GPU in its window. Once the game has scenes,
-/// give the script what brings each kind of screen up.
 #[test]
-fn every_frame_with_a_scene_is_drawn_on_the_gpu() {
-    let script = Script::parse_inline("wait:30 right:30 a:30 start:30").expect("a valid script");
-    let run = Run::<World>::new(1, Tuning::default(), script);
-    let mut runner = run.runner();
-    for frame in 0..=run.end() {
-        runner.run_to(frame);
-        let mut list = DrawList::new();
-        runner.state().draw(&mut list);
-        if let Err(why) = check_gpu::<World>(&list) {
-            panic!("frame {frame}: {why}");
+fn the_view_changes_nothing_but_the_picture() {
+    let play = |view: View| {
+        let script = Script::parse_for::<World>(CLIMB).unwrap();
+        let run = Run::<World>::new(1, Tuning { start: Start::Wall, view, ..Tuning::default() }, script);
+        let mut runner = run.runner();
+        runner.run_to(run.end());
+        runner.into_state().seats[0].clone().unwrap().runner
+    };
+    assert_eq!(play(View::Behind), play(View::Eyes));
+}
+
+#[test]
+fn from_every_start_a_runner_stands_on_something() {
+    for start in [Start::Street, Start::Wall, Start::Roof, Start::Tower, Start::Bridge] {
+        let run = run(start, "wait:30");
+        let mut runner = run.runner();
+        runner.run_to(run.end());
+        for seat in runner.state().seats.iter().flatten() {
+            assert_eq!(seat.runner.mode, Mode::Ground, "{start:?}");
         }
     }
 }

@@ -226,6 +226,32 @@ impl World {
         }
     }
 
+    /// Opens the scene as an eye at `camera` sees it, for seat `index`, who does not
+    /// see their own body in a view through their eyes. It is left open.
+    pub fn draw_scene(&self, camera: &Camera3, index: usize, d: &mut DrawList) {
+        let town = town();
+        let horizon = self.tuning.bg_color;
+        d.clear(horizon);
+        d.scene(*camera)
+            .light(LIGHT)
+            .soft()
+            .tint(TINT.0, TINT.1)
+            .haze(horizon, HAZE.0, HAZE.1)
+            .sky(Color::hex(0x6f_a8_dc), horizon)
+            .shadows(SHADOW_REACH);
+        town.draw(d);
+        for (other, player) in self.seats.iter().enumerate() {
+            let Some(player) = player else {
+                continue;
+            };
+            if other != index && !player.here {
+                continue;
+            }
+            let whole = other != index || player.view == View::Behind;
+            figure::draw(d, &player.runner, &town.ledges, other, whole);
+        }
+    }
+
     fn hints(&self, seat: &Seat) -> Vec<Hint> {
         let town = town();
         let mut hints = Vec::new();
@@ -344,31 +370,12 @@ impl Game for World {
 
     fn draw_seat(&self, seat: u32, d: &mut DrawList) {
         let town = town();
-        let horizon = self.tuning.bg_color;
-        d.clear(horizon);
         let index = seat as usize;
         let (camera, own) = match self.seat(index) {
             Some(own) => (own.camera(town, &self.tuning), Some(own)),
             None => (Seat::new(index, &self.tuning).camera(town, &self.tuning), None),
         };
-        d.scene(camera)
-            .light(LIGHT)
-            .soft()
-            .tint(TINT.0, TINT.1)
-            .haze(horizon, HAZE.0, HAZE.1)
-            .sky(Color::hex(0x6f_a8_dc), horizon)
-            .shadows(SHADOW_REACH);
-        town.draw(d);
-        for (other, player) in self.seats.iter().enumerate() {
-            let Some(player) = player else {
-                continue;
-            };
-            if other != index && !player.here {
-                continue;
-            }
-            let whole = other != index || player.view == View::Behind;
-            figure::draw(d, &player.runner, &town.ledges, other, whole);
-        }
+        self.draw_scene(&camera, index, d);
         if let Some(own) = own.filter(|own| own.shows) {
             marks::draw(d, town, own.runner.pos, own.runner.ledge());
         }

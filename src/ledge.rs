@@ -102,6 +102,22 @@ pub struct Ledge {
 }
 
 impl Ledge {
+    /// An edge that holds, nothing more known of it.
+    fn bare(raw: &Raw) -> Ledge {
+        Ledge {
+            a: raw.a,
+            b: raw.b,
+            out: raw.out,
+            length: (raw.b - raw.a).length(),
+            drop: DEEPEST,
+            depth: 8.0,
+            hang: false,
+            stand: false,
+            at_a: None,
+            at_b: None,
+        }
+    }
+
     /// The way from `a` to `b`, level, of length 1.
     pub fn along(&self) -> Vec2 {
         right_of(self.out)
@@ -221,23 +237,28 @@ impl Finder<'_> {
         let solids = self.solids;
         let up = |v: Vec3, z: f32| v + vec3(0.0, 0.0, z);
         let inward = |by: f32| (p.ground() - out * by).at_height(p.z + rise * by);
-        // Where the fingers go: in the open, with air over them.
+        // What fails most is asked first, and what costs most last.
+        // Past the edge it goes down, at once and far enough.
+        let past = up((p.ground() + out * 1.2).at_height(p.z), 0.3);
+        if solids.ray(past, up(past, -1.5)).is_some() {
+            return false;
+        }
+        // Where the fingers go there is air over them.
         let hand = up(inward(0.5), 0.3);
-        if solids.ray(hand, up(hand, HAND_ROOM)).is_some() || solids.inside(hand) {
+        if solids.ray(hand, up(hand, HAND_ROOM)).is_some() {
             return false;
         }
         // The way there, from in front of the edge and over it.
         let front = up((p.ground() + out).at_height(p.z), 0.6);
-        if solids.ray(front, up(inward(HAND_DEPTH), 0.6)).is_some() || solids.inside(front) {
+        if solids.ray(front, up(inward(HAND_DEPTH), 0.6)).is_some() {
             return false;
         }
         // Something under them.
         if solids.floor(up(inward(HAND_DEPTH - 0.02), 0.6), 1.2).is_none() {
             return false;
         }
-        // Past the edge it goes down, at once and far enough.
-        let past = up((p.ground() + out * 1.2).at_height(p.z), 0.3);
-        if solids.ray(past, up(past, -1.5)).is_some() {
+        // And neither is inside another thing.
+        if solids.inside(hand) || solids.inside(front) {
             return false;
         }
         self.drop(p, out) >= LEAST_DROP
@@ -255,16 +276,15 @@ impl Ledges {
                 joined.add(span);
             }
         }
-        let mut list: Vec<Ledge> = joined.all().map(|raw| finder.ledge(raw)).collect();
+        let mut list: Vec<Ledge> = joined.all().map(Ledge::bare).collect();
         link(&mut list, hanger);
         // One too short for two hands stays only as the way round a corner. What
         // is left out changes the numbers, so link again.
-        let kept: Vec<Ledge> = (list.iter())
-            .filter(|ledge| ledge.length >= SHORTEST || (ledge.at_a.is_some() && ledge.at_b.is_some()))
-            .copied()
-            .collect();
-        list = kept;
+        list.retain(|ledge| ledge.length >= SHORTEST || (ledge.at_a.is_some() && ledge.at_b.is_some()));
         link(&mut list, hanger);
+        for ledge in &mut list {
+            finder.measure(ledge);
+        }
         Ledges::of(list)
     }
 
@@ -330,10 +350,13 @@ impl Ledges {
     }
 }
 
+/// One side of a triangle: its corners' keys, its thing, the triangle and which side.
+type Side = ([(i32, i32, i32); 2], u32, usize, usize);
+
 /// The edges of every top face that no other top face of its thing goes on from,
 /// each with how much the top rises a unit in from it.
 fn edges(solids: &Solids) -> Vec<(Raw, f32)> {
-    let mut sides: Vec<([(i32, i32, i32); 2], u32, usize, usize)> = Vec::new();
+    let mut sides: Vec<Side> = Vec::new();
     for (index, tri) in solids.tris().iter().enumerate() {
         if tri.normal.z < WALKABLE {
             continue;
@@ -422,31 +445,21 @@ impl Finder<'_> {
             .collect()
     }
 
-    /// A joined edge with what it is good for.
-    fn ledge(&self, raw: &Raw) -> Ledge {
-        let length = (raw.b - raw.a).length();
-        let mut ledge = Ledge {
-            a: raw.a,
-            b: raw.b,
-            out: raw.out,
-            length,
-            drop: DEEPEST,
-            depth: 8.0,
-            hang: false,
-            stand: false,
-            at_a: None,
-            at_b: None,
-        };
-        let count = ((length / 2.0).ceil() as usize).max(2);
+    /// Works out what a ledge is good for.
+    fn measure(&self, ledge: &mut Ledge) {
+        let count = ((ledge.length / 2.0).ceil() as usize).max(2);
         for k in 0..=count {
-            let p = lerp(raw.a, raw.b, (k as f32 + 0.02) / (count as f32 + 0.04));
-            ledge.drop = ledge.drop.min(self.drop(p, raw.out));
-            // A joined edge may be of tops of several slopes: level is near enough.
-            ledge.depth = ledge.depth.min(self.depth(p, raw.out, 0.0).max(HAND_DEPTH));
-            ledge.hang |= self.solids.fits(&self.hanger.body, self.hanger.feet(p, raw.out));
-            ledge.stand |= stand_spot(self.solids, &self.hanger.body, p, raw.out).is_some();
+            let p = lerp(ledge.a, ledge.b, (k as f32 + 0.02) / (count as f32 + 0.04));
+            ledge.drop = ledge.drop.min(self.drop(p, ledge.out));
+            if ledge.depth > HAND_DEPTH {
+                // A joined edge may be of tops of several slopes: level is near
+                // enough.
+                ledge.depth = ledge.depth.min(self.depth(p, ledge.out, 0.0).max(HAND_DEPTH));
+            }
+            let body = &self.hanger.body;
+            ledge.hang = ledge.hang || self.solids.fits(body, self.hanger.feet(p, ledge.out));
+            ledge.stand = ledge.stand || stand_spot(self.solids, body, p, ledge.out).is_some();
         }
-        ledge
     }
 }
 

@@ -139,7 +139,8 @@ impl Site {
         let high = floors as f32 * FLOOR;
         self.block(parts, middle.at_height(high / 2.0), size.at_height(high), color);
         for floor in 1..=floors {
-            let z = floor as f32 * FLOOR;
+            // A hair under the roof, so the two tops are not one face drawn twice.
+            let z = floor as f32 * FLOOR - if floor == floors { 0.1 } else { 0.0 };
             // A band all round, its top at the floor. Its corners are its own.
             let round = size + vec2(BAND_OUT, BAND_OUT) * 2.0;
             self.block(parts, middle.at_height(z - 0.8), round.at_height(1.6), paint::STONE);
@@ -367,15 +368,20 @@ pub fn solids(parts: &[Part], assets: &Assets) -> Solids {
 impl Town {
     /// A town of these buildings on the street.
     pub fn of(buildings: Vec<Building>) -> Town {
-        let assets = match Assets::of::<World>() {
-            Ok(assets) => assets,
-            Err(errors) => panic!("{errors}"),
-        };
         let mut parts = Vec::new();
         street(&mut parts);
         for (id, building) in buildings.iter().enumerate() {
             building.build(id as u32, &mut parts);
         }
+        Town::from_parts(parts, buildings)
+    }
+
+    /// A town of any parts, its ledges found on them.
+    pub fn from_parts(parts: Vec<Part>, buildings: Vec<Building>) -> Town {
+        let assets = match Assets::of::<World>() {
+            Ok(assets) => assets,
+            Err(errors) => panic!("{errors}"),
+        };
         let solids = solids(&parts, assets);
         let ledges = Ledges::find(&solids, &RUNNER);
         Town { parts, buildings, solids, ledges }

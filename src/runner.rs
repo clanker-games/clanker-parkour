@@ -109,6 +109,9 @@ pub struct Runner {
     pub pushed: u32,
     /// After a drop, only ledges lower than this are caught, until the ground.
     pub below: Option<f32>,
+    /// The way at the wall it hopped or leapt along, until it lands or holds on
+    /// again: hands reach for that wall with the stick held along it.
+    pub wall: Option<Vec2>,
     /// How far under `pos` it is drawn: a step up is made at once and shown over
     /// a few steps.
     pub sunk: f32,
@@ -180,6 +183,7 @@ impl Runner {
             off_ground: 0,
             pushed: 0,
             below: None,
+            wall: None,
             sunk: 0.0,
             stride: 0.0,
             held_jump: false,
@@ -230,7 +234,11 @@ impl Runner {
             let at = (feet.ground() + aside).at_height(feet.z + up);
             Some(place.solids.floor(at, up + down)?.at.z)
         };
-        if let Some(z) = look(Vec2::ZERO) {
+        // A step down beside a slope would put the body into it: stay up on a foot
+        // until there is room.
+        if let Some(z) = look(Vec2::ZERO)
+            && (z >= feet.z - 0.5 || place.solids.fits(&RUNNER.body, feet.ground().at_height(z)))
+        {
             return Some(z);
         }
         const S: f32 = std::f32::consts::FRAC_1_SQRT_2 * FOOT;
@@ -264,7 +272,7 @@ impl Runner {
     }
 
     fn run(&mut self, place: Place<'_>, moves: &Moves, want: Want, pressed_drop: bool, did: &mut Vec<Did>) {
-        self.below = None;
+        (self.below, self.wall) = (None, None);
         if pressed_drop && self.way_down(place, moves) {
             did.push(Did::Dropped);
             return;
@@ -282,6 +290,7 @@ impl Runner {
                 self.sunk = (self.sunk + z - self.pos.z).clamp(-step, step);
                 self.pos.z = z;
                 self.off_ground = 0;
+                self.clear(place, true);
             }
             None => {
                 self.mode = Mode::Air;
@@ -316,7 +325,7 @@ impl Runner {
         let before = self.pos.z;
         self.pos = self.pos + self.vel * DT;
         self.clear(place, false);
-        self.face(want.go, 0.12);
+        self.face(self.wall.unwrap_or(want.go), 0.12);
         if self.vel.z <= 0.0 {
             let fell = (before - self.pos.z).max(0.0);
             // Feet that come down just short of a top are put on it.
@@ -352,7 +361,12 @@ impl Runner {
         for id in place.ledges.near(self.pos.ground(), moves.catch_out + moves.catch_side) {
             let ledge = place.ledges.get(id).expect("near gives ledges");
             // The way the runner means, or faces, is at the wall.
-            let facing = -way.dot(ledge.out);
+            let mut facing = -way.dot(ledge.out);
+            if let Some(wall) = self.wall
+                && facing > -0.3
+            {
+                facing = facing.max(-wall.dot(ledge.out));
+            }
             if facing < moves.catch_facing {
                 continue;
             }
@@ -412,6 +426,7 @@ impl Runner {
         self.mode = Mode::Way { from, via, to, step: 0, steps: steps.max(1), end };
         self.vel = Vec3::ZERO;
         self.pushed = 0;
+        self.wall = None;
     }
 
     /// Starts up over the ledge, if there is room to stand.
@@ -540,12 +555,14 @@ impl Runner {
             } else if side.abs() > 0.7 {
                 self.let_go(moves);
                 self.vel = (right * (moves.leap_side * side.signum())).at_height(rise(moves.leap_height, moves.gravity));
+                self.wall = Some(-out);
                 did.push(Did::Leapt);
             } else if round == 0.0 && self.climb(place, moves, ledge, along) {
                 did.push(Did::Climbed { ledge });
             } else {
                 self.let_go(moves);
                 self.vel = vec3(0.0, 0.0, rise(moves.hop_height, moves.gravity));
+                self.wall = Some(-out);
                 did.push(Did::Hopped);
             }
             return;

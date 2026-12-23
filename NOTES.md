@@ -11,6 +11,6 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
-## Interface
-
-## Fixes
+- A street to climb: run at a wall, jump, and your hands catch what they can reach. Go along a ledge and round its corners, climb up, hop to the next one, leap off, or drop.
+- Up to four friends in one street, and any number of you on one ledge.
+- Show every ledge the game found, and see your runner from behind or through their eyes.

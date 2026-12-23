@@ -1,6 +1,6 @@
 # Clanker Parkour
 
-A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. It is empty so far: the world clears the canvas.
+A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is code or plain data, and every frame can be run, read, drawn and checked headless. A co-op 3D parkour game: a city to hang out in with friends and try things together. So far it is its ledges, on one street: `docs/ledges.md` has the design, what is checked and what is open. The name is a working title.
 
 ## Tools
 
@@ -11,16 +11,22 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 
 ## The project
 
-- The canvas is 320×180. The window scales it ×4, and screenshots ×2 unless `--scale` says otherwise.
-- The origin is top-left, +x is right, +y is down. Units are pixels and seconds.
+- The canvas is 640×360, `CANVAS_SIZE`, and the frame is a scene in 3D ("Scenes" in the engine's guide) with a HUD in 2D over it. In the scene x is right and y is down seen from above, as in 2D, and z is up. Units are the scene's, 8 to a meter, and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- `src/lib.rs` is the game, a `World` that implements the engine's `Game`, whose `NAME` is `parkour` and `TITLE` `Clanker Parkour`. `tuning.toml` holds its tuning, `bg_color = "#202838"`, the clear color. Asset files go in `assets/`, which does not exist yet.
+- `src/lib.rs` is `World`, `Tuning`, `Event` and the `impl Game`, whose `NAME` is `parkour` and `TITLE` `Clanker Parkour`. `NAME` never changes: matches are found by it. The modules:
+  - `src/geom.rs`: `Solids`, what stands still as triangles, and what is asked of it: a ray, a floor, inside or not, whether a body fits, what pushes it out.
+  - `src/ledge.rs`: `Ledges::find`, every edge a hand can hold, from the triangles alone. Never mark a ledge by hand: change the shape or the rule.
+  - `src/runner.rs`: a runner and every move, by a `Want`, a way to go and two buttons. It knows no camera, and no other runner. `RUNNER` is how a body is built: a change to it changes which ledges are found.
+  - `src/town.rs`: the buildings made by code, their parts, and `town()`, the one town, worked out once in a `OnceLock` and in no state. `src/shapes.rs` is its shapes that are no box: `cargo run -q --example shapes` writes `assets/town.mesh`, and a test fails when the file is not what the code gives.
+  - `src/figure.rs` draws a runner and `src/marks.rs` the ledges found. Neither holds state.
+- `tuning.toml` says what each of its numbers does. `start` is where runners start: `street`, `wall`, `roof`, `tower` or `bridge`, and `cargo sim run --set start=wall --input "up:30 up+a:4 wait:40 a"` jumps at a facade and hops.
+- Four seats play one `World` by rollback, `Netcode::Rollback`. A step must be the same for the same state on every machine, and no runner's step reads another's.
+- The mouse turns the view, `Game::LOOK`: scripts write a move as `~dx,dy`. The game's own actions are `drop`, `ledges` and `view`; a new one goes at the end of `World::ACTIONS`.
 - The buttons are `left`, `right`, `up`, `down`, `a`, `b` and `start`. In the window: arrows or WASD, Space or Z for `a`, X for `b`, Enter for `start`. Game code reads `Input`, never keys. Name a button in the game's text as `{a}`, `{b}` or `{start}`, never as a key, so a player on a gamepad reads its own buttons; a line of what the buttons do is the engine's `HintBar` ("Teaching the controls" in the engine's docs/guide.md). A tutorial is the engine's `Lesson` steps and `Lessons` in the state ("Lessons" there), never hand-made flags.
-- The mouse is read only by a game that sets `Game::POINTER`: then `Input` has the left, right and middle buttons and the pointer in canvas pixels, and scripts write it as `mouse_left@120,40`. A game that turns its view with the mouse sets `Game::LOOK` instead, never both: the window holds the mouse, `input.look` is how far it moved in the step, there is no pointer, and scripts write a move as `~dx,dy`. The guide has the rest.
-- A game in 3D, one whose `draw` opens a `d.scene(camera)`, sets `const GPU_SCENE: bool = true;` in its `impl Game` with its first scene, so the window draws it on the GPU, sharper and several times faster. A test in `tests/world.rs` fails without it. Put layers, lights and blends before the scene, since one after it sends the frame back to the CPU. `sim` and its screenshots are the CPU's either way, and F3 in the window says which drew. "Scenes" in the guide has the rest.
 - Any other key, a letter say, and a gamepad's shoulders, triggers and right stick reach the game only as actions of its own, `Game::ACTIONS`: `Action::new("ult", "Ultimate").key(Bind::Q).pad(Bind::PadRB)`, read with `input.held(ULT)` and named in text as `{ult}`. The player rebinds them in the menu's `Controls`, so never write a key's name in the game's text. Scripts hold one by its name, `ult:10`. "Actions" in the guide has the rest.
-- `tests/dependencies.rs` checks the dependencies, and `tests/world.rs` the assets folder and the cleared canvas.
-- `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux and the browser from it.
+- `tests/ledges.rs` is what is a ledge, `tests/moves.rs` every move, `tests/town.rs` that each building is climbed, `tests/together.rs` a rollback match over a late link in memory, `tests/regressions.rs` the failures `sim fuzz` found, kept in `scripts/regressions/`, `tests/world.rs` the game as the engine runs it, and `tests/dependencies.rs` the dependencies.
+- `cargo run -q --release --example film -- NAME START "SCRIPT" FROM EVERY [SIDE FAR UP]` draws a run from beside the runner as strips to `out/film/`: look at it after a change to a move or to the figure. `cargo run -q --release --example time` times the finder, a step and a frame.
+- `Cargo.toml` pins the engine's commit in `[workspace.metadata.engine] rev`, and `.github/workflows/ship.yml` builds the game on GitHub for Windows, Linux, macOS and the browser from it, on a tag or by hand alone, since this repository is private and pays for its minutes. It needs the secret `ENGINE_TOKEN`, which is the owner's to set and is not set yet.
 - `NOTES.md` is what changed for the players, which each release carries and the launcher and the games page show: a draft under `# Next`, then each release's notes, newest first. The guide's "Release notes" has its shape.
 
 ## Working rules

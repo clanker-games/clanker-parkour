@@ -1,0 +1,136 @@
+{
+  "replay": 1,
+  "game": "parkour",
+  "commit": "7f00cabb141111b9bc6cbe540bb977dfa15e767f",
+  "dirty": true,
+  "assets": [
+    {
+      "frame": 0,
+      "hash": "6329d7261523bc2b"
+    }
+  ],
+  "start": {
+    "seed": 8894524698392580467,
+    "tuning": {
+      "bg_color": "#cfe0ea",
+      "start": "bridge",
+      "view": "behind",
+      "show_ledges": false,
+      "camera_back": 40.0,
+      "camera_up": 7.0,
+      "camera_angle": 1.05,
+      "look_speed": 0.0026,
+      "moves": {
+        "run_speed": 50.0,
+        "run_gain": 220.0,
+        "run_stop": 420.0,
+        "air_gain": 90.0,
+        "gravity": 160.0,
+        "fall_most": 220.0,
+        "jump_height": 10.0,
+        "jump_early": 8,
+        "jump_late": 6,
+        "catch_out": 7.0,
+        "catch_side": 3.0,
+        "catch_over": 1.5,
+        "catch_low": 6.0,
+        "catch_rise": 12.0,
+        "catch_facing": 0.5,
+        "catch_steps": 6,
+        "clamber_height": 12.0,
+        "climb_steps": 24,
+        "climb_speed": 0.7,
+        "push_steps": 14,
+        "along_speed": 20.0,
+        "hop_height": 12.0,
+        "leap_side": 44.0,
+        "leap_back": 48.0,
+        "leap_height": 6.0
+      }
+    }
+  },
+  "script": [
+    {
+      "frames": 37,
+      "input": {
+        "right": true
+      }
+    },
+    {
+      "frames": 4,
+      "input": {
+        "right": true,
+        "a": true
+      }
+    },
+    {
+      "frames": 1
+    },
+    {
+      "frames": 35,
+      "input": {
+        "look": [
+          15,
+          0
+        ]
+      }
+    },
+    {
+      "frames": 3
+    },
+    {
+      "frames": 3,
+      "input": {
+        "left": true,
+        "up": true
+      }
+    },
+    {
+      "frames": 7
+    },
+    {
+      "frames": 4,
+      "input": {
+        "down": true
+      }
+    },
+    {
+      "frames": 27,
+      "input": {
+        "look": [
+          8,
+          0
+        ]
+      }
+    },
+    {
+      "frames": 15,
+      "input": {
+        "left": true
+      }
+    }
+  ],
+  "tuning": [],
+  "hashes": [
+    {
+      "frame": 30,
+      "hash": "a6ab7c4938545b1f"
+    },
+    {
+      "frame": 60,
+      "hash": "dcd8d7d11c4334fd"
+    },
+    {
+      "frame": 90,
+      "hash": "d8c009a3ceb1e822"
+    },
+    {
+      "frame": 120,
+      "hash": "ef6fea6025f105b1"
+    },
+    {
+      "frame": 136,
+      "hash": "e551b2ca6ba7548e"
+    }
+  ]
+}
