@@ -351,6 +351,7 @@ impl World {
 impl Game for World {
     const NAME: &'static str = "parkour";
     const TITLE: &'static str = "Clanker Parkour";
+    const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
 
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
     /// The window draws the scene on the GPU, at its own size (the engine's A192).

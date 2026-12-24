@@ -11,15 +11,26 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.1 · 2026-12-24
+
+## Gameplay
+
 - A street to climb: run at a wall, jump, and your hands catch what they can reach. Go along a ledge and round its corners, climb up, hop to the next one, leap off, or drop.
 - Run at anything low, a wall, a rail or a bench, and you are over it with a hand on it and no speed lost. Jump gets you over the higher ones, and jump again on top throws you further.
 - Hold jump at a wall to run up it or along it, and jump again to kick off.
 - Jump at a bar to swing on it. Lean with the swing to go higher, and jump to let go.
 - An island round the street, ten places to wander off to, each after where people really go to climb and jump: a white town on a hill, an old town of roofs and lanes, tall houses with pipes between, a building site with a crane, a harbor, concrete flats and low walls, a park, sea cliffs, a wood of boulders and a red canyon.
-- Something in every place for the new moves: a row of low walls, a wall to run along over a drop, a pole over a pit, three bars in a row.
+- Something in every place to run over, along or swing on: a row of low walls, a wall to run along over a drop, a pole over a pit, three bars in a row.
 - In each place a gap that is easy, one that is hard and one that is nearly too far, and somewhere to sit and watch your friends miss it.
 - Ways over from place to place that never touch the ground, and something odd to find in every one.
 - Follow a color over the boulders and stay off the ground.
 - A runner who falls between two rocks hops out by themselves.
 - Up to four friends on one island, and any number of you on one ledge.
+
+## Interface
+
 - Show every ledge the game found, and see your runner from behind or through their eyes.
