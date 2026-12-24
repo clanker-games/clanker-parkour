@@ -85,6 +85,13 @@ pub(super) fn build(b: &mut Build) {
     for (k, x) in [150.0, 128.0, 106.0].into_iter().enumerate() {
         b.solid("log", vec3(x, 0.0, -0.4), std::f32::consts::FRAC_PI_2 + 0.1 * k as f32, 0.8);
     }
+    // One that came down over two stones, and never got to the ground.
+    for (y, which) in [(-164.0, 6), (-116.0, 4)] {
+        let (name, high) = BOULDERS[which];
+        b.solid(name, vec3(96.0, y, 0.0), 0.8 * which as f32, 11.4 / high);
+    }
+    b.solid("log", vec3(96.0, -140.0, 9.8), std::f32::consts::FRAC_PI_2, 0.75);
+    b.trick("under the fallen trunk", By::Under, Level::Easy, vec3(62.0, -140.0, 0.0), vec3(126.0, -140.0, 0.0));
     b.trick("over the cut trunks", By::Vault, Level::Easy, vec3(172.0, 0.0, 0.0), vec3(90.0, 0.0, 0.0));
     b.line("yellow, three to four", Level::Easy, top(&YELLOW[2]), top(&YELLOW[3]));
     b.line("blue, two to three", Level::Hard, top(&BLUE[1]), top(&BLUE[2]));

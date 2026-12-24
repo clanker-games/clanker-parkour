@@ -682,6 +682,7 @@ impl Runner {
         there.pos.z = z;
         there.clear(place, true);
         let stands = (there.pos.ground() - here).length() < RUNNER.body.radius
+            && (there.pos.z - z).abs() < 0.05
             && there.ground(place, there.pos, 0.1, 0.1).is_some()
             && place.solids.fits(&RUNNER.body, there.pos);
         stands.then_some((there.pos.ground(), there.vel.ground()))

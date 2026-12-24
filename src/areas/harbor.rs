@@ -124,6 +124,13 @@ pub(super) fn build(b: &mut Build) {
     b.block(vec3(66.0, 28.4, 0.0), vec3(44.0, 2.4, 8.0), paint::GRANITE);
     b.block(vec3(66.0, 94.8, WATER - 3.0), vec3(34.0, 20.0, 12.0), paint::WOOD);
     b.trick("off the quay wall", By::Off, Level::Wild, vec3(66.0, 2.0, 0.0), vec3(66.0, 96.0, 0.0));
+    // A box up on blocks, its bottom to be painted.
+    let mut dry = b.from(vec3(-24.0, 0.0, 0.0), 0.0);
+    dry.block(vec3(0.0, 0.0, UNDER), vec3(40.0, 20.0, 20.0), paint::ORANGE);
+    for (x, y) in [(-17.0, -8.0), (-17.0, 8.0), (17.0, -8.0), (17.0, 8.0)] {
+        dry.block(vec3(x, y, 0.0), vec3(5.0, 4.0, UNDER), paint::WOOD);
+    }
+    b.trick("under the box on blocks", By::Under, Level::Easy, vec3(-72.0, 0.0, 0.0), vec3(24.0, 0.0, 0.0));
     b.line("the second post", Level::Easy, vec3(-116.0, 49.5, 1.0), vec3(-114.0, 79.5, 1.0));
     b.line("the fourth post", Level::Hard, vec3(-112.0, 118.5, 1.0), vec3(-110.0, y - 4.5, 1.0));
     b.line("the last post", Level::Wild, vec3(-110.0, y - 4.5, 1.0), vec3(-51.0, y - 4.5, 1.0));

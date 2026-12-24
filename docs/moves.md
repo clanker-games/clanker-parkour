@@ -107,20 +107,22 @@ The finder has 67 bars on the island, and none had to be marked: `cargo run -q -
 
 Put a name from the first column at `start` in `tuning.toml` to begin there. Each place is named in the code by `b.trick`, and `cargo run -q --release --example lines -- named` says how often a scripted runner does it.
 
-| `start` | Vault | Along or up a wall | Swing |
-|---|---|---|---|
-| `hill` | Over the walls of the square (easy) | The whitewashed wall (hard) | |
-| `medina` | | Over the dye vats (easy), up the low house (easy) | |
-| `roofs` | | Up the lift house (easy) | The pipe in the lane (hard) |
-| `site` | | The sheet piles over the pit (easy) | The pole over the pit (easy) |
-| `harbor` | A jump off the quay wall (wild) | | The boom over the dock (wild) |
-| `concrete` | The low walls in one run, down the rails (easy) | The leaning wall, low and high, and the back of the flats (easy) | |
-| `park` | The row of low walls (easy) | The painted wall (hard) | The three bars (easy) |
-| `cliffs` | | The fin (wild) | |
-| `wood` | Over the cut trunks (easy) | | |
-| `canyon` | | The red fin (easy) | The wedged trunk (easy) |
+| `start` | Vault | Along or up a wall | Swing | Slide |
+|---|---|---|---|---|
+| `hill` | Over the walls of the square (easy) | The whitewashed wall (hard) | | |
+| `medina` | | Over the dye vats (easy), up the low house (easy) | | |
+| `roofs` | | Up the lift house (easy) | The pipe in the lane (hard) | |
+| `site` | | The sheet piles over the pit (easy) | The pole over the pit (easy) | Under the boards by the fence (easy) |
+| `harbor` | A jump off the quay wall (wild) | | The boom over the dock (wild) | Under the box on blocks (easy) |
+| `concrete` | The low walls in one run, down the rails (easy) | The leaning wall, low and high, and the back of the flats (easy) | | The undercroft (easy) |
+| `park` | The row of low walls (easy) | The painted wall (hard) | The three bars (easy) | The three gates (easy), and the slide of the playground |
+| `cliffs` | | The fin (wild) | | |
+| `wood` | Over the cut trunks (easy) | | | Under the fallen trunk (easy) |
+| `canyon` | | The red fin (easy) | The wedged trunk (easy) | |
 
-The park has all three within a few steps, and is the place to learn them.
+The park has all four within a few steps, and is the place to learn them. The three gates are to the right of its start, with the park ahead.
+
+To try a fall: `start = "tower"` and climb, or `site`, whose floors are at 24, 48, 72 and 96, so the first two are free, and the others want a roll.
 
 How far each gets one, from edge to edge, at a full run, at nine tenths of it and at three quarters:
 
@@ -134,7 +136,9 @@ How far each gets one, from edge to edge, at a full run, at nine tenths of it an
 ## Checked, and not
 
 - `tests/flow.rs`: each move alone, from many distances and angles, by presses early and late, and the joins: a vault into the next, off a vault, a wall into a catch, a kick from wall to wall, a bar into a bar, a bar into a wall. The same press in the same place ends the same.
-- `tests/areas.rs`: a scripted runner does each of the 22 places by its own move, and a jump alone does none of them, but for the sheet piles, where one in seven gets over. The easy ones are made at three quarters of the run, the hard ones not, the wild ones not at nine tenths. The gaps for a jump are as hard as before, also for one who holds jump all the way, and all of the island is still climbed and left again.
-- `tests/together.rs`: four players at once at each of the 22 places, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
+- `tests/falls.rs`: slides under gaps of every height from anywhere, what is under something low, slopes; a landing from each height with a press at every step before it; some 2,600 falls too hard, over walls, steps, slots and edges, all up again; hands at the fastest fall.
+- `tests/areas.rs`: a scripted runner does each of the 27 places by its own move, and a jump alone does none of them, but for the sheet piles, where one in seven gets over. The easy ones are made at three quarters of the run, the hard ones not, the wild ones not at nine tenths. The gaps for a jump are as hard as before, also for one who holds jump all the way, and all of the island is still climbed and left again.
+- `tests/together.rs`: four players at once who slide, roll and tumble all over the island, 650 slides, 80 rolls and 200 falls, and four at once at each of the 27 places, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
+- Four players who hold anything at all, a minute each, 480 times over the island: 43,000 slides, 870 falls and 380 rolls, no one down for more than 101 steps, and a step of all four takes 0.011 ms. In one of them a body was squeezed under a boulder in the wood for a few steps, a hair into the ground, and hopped out: that was so before and is left.
 - `sim fuzz`: 900 runs of random input from the street and every area, none failed. Random input is seldom under a bar, so swings rest on the tests above.
 - **No person has played it.** How a move feels, whether 8 steps of holding is right, whether a vault with no press is welcome, and whether the camera is good along a wall are for hands to say. Nor was it played in a window, in a browser or with a gamepad here.

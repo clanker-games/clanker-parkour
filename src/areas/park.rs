@@ -105,6 +105,11 @@ pub(super) fn build(b: &mut Build) {
         b.block(vec3(-148.0 + 25.0 * k as f32, -116.0, 0.0), vec3([2.4, 2.4, 1.6, 6.0][k], 24.0, high), paint::STONE);
     }
     b.trick("the row of low walls", By::Vault, Level::Easy, vec3(-168.0, -116.0, 0.0), vec3(-50.0, -116.0, 0.0));
+    // Gates in a row with a gap under each, a slide apart.
+    for (k, color) in [paint::GOLD, paint::TEAL, paint::ORANGE].into_iter().enumerate() {
+        b.gate(vec3(-58.0 - 36.0 * k as f32, -152.0, 0.0), vec3([3.0, 3.0, 9.0][k], 30.0, 16.0), color, paint::STONE);
+    }
+    b.trick("the three gates", By::Under, Level::Easy, vec3(-24.0, -152.0, 0.0), vec3(-150.0, -152.0, 0.0));
     // Three bars from box to box.
     for y in [-66.0, 66.0] {
         b.block(vec3(8.0, y, 0.0), vec3(16.0, 24.0, 12.0), paint::BAMBOO);

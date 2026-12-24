@@ -69,7 +69,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 
 ### Left out, and why
 
-- **Wants a move the game does not have.** Walls to press between as in a slot canyon, slopes to slide on, and swimming: water is waded.
+- **Wants a move the game does not have.** Walls to press between as in a slot canyon, and swimming: water is waded.
 - **Wants things that move.** Containers in the air, a ferry to land on, a stone that turns underfoot.
 - **Gaza.** People train on its dunes, in quiet yards and in ruins ([Domus](https://domusweb.it/en/architecture/2013/05/6/parkour_in_palestine.html)). Those ruins are a war's, and people of the team died. The dunes are here as sand to run up, and nothing else is.
 - **Would be more of the same.** Lisbon, New York's rocks and bars, Seattle's Freeway Park, Joshua Tree, Hampi, limestone pavement, sea arches of Mallorca. Hampi's boulders among temples would be the next one to add.

@@ -12,6 +12,7 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - Slide: press drop at a run and hold it, under anything a meter up, down any slope, and off it into a jump, a vault or a drop.
+- Places to slide in the park, the site, the harbor, the flats and the wood: three gates in a row, an undercroft, a box up on blocks, a trunk that never got to the ground.
 - Falls count. Up to 7 meters your feet take it. Up to 14, press drop just before you land to roll out of it with all your speed. Further, or too late, and you tumble, and are up again in a second. Water is soft from any height.
 - Hands still catch a ledge on the way down, however fast you fall: turn at the wall and do not hold drop. Feet that hit a window sill on the way are no fall, hands take it.
 - Runners run like people: feet push off and stay where they land, knees come up, arms swing, and the body leans into a start and a turn. Before, a foot slid along the ground on every step.

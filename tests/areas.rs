@@ -106,7 +106,7 @@ fn tricks_are_done_by_their_own_move_and_by_no_jump() {
     for area in Area::ALL {
         assert!(town.tricks.iter().any(|trick| trick.area == area), "{area:?} has none");
     }
-    for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing] {
+    for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing, By::Under] {
         assert!(town.tricks.iter().any(|trick| trick.by == by), "there is none by {by:?}");
     }
     for trick in &town.tricks {

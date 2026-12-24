@@ -14,6 +14,8 @@
 //! and a hop from a ledge finds one up to 12 over it. With jump held at a wall a run gets
 //! hands on 35, and over 74 to 100 along one, a bar half way over 58 to 73, and a jump
 //! off a vault over 56. `examples/lines.rs` measures it.
+//! A slide goes under what has 8.4 or more under it, 9.6 here, and 43 far on the level; a run
+//! wants 14.4. Off anything over 56 a landing wants a roll, and over 112 nothing helps.
 //! Nothing stands 3.2 to 6 high where feet go, since that is what trips a run:
 //! lower is stepped on, and higher is seen and jumped.
 
@@ -48,6 +50,9 @@ pub fn dug() -> impl Iterator<Item = Rect> {
 pub fn wet(at: Vec2) -> bool {
     !ISLE.contains(at) || dug().any(|rect| rect.contains(at))
 }
+
+/// How high a gap to slide through is.
+const UNDER: f32 = 9.6;
 
 /// The part of a full run that is enough for everything easy.
 pub const EASY: f32 = 0.75;
@@ -98,6 +103,8 @@ pub enum By {
     Up,
     /// By a bar, or more than one.
     Swing,
+    /// Under what a run does not fit under, with no speed lost to speak of.
+    Under,
 }
 
 /// A place that wants a vault, a wall run or a swing: what friends set each other once
@@ -313,6 +320,15 @@ impl Build<'_> {
     fn wall(&mut self, a: Vec3, b: Vec3, thick: f32, high: f32, paint: Color) {
         let up = vec3(0.0, 0.0, high);
         self.plank(a + up, b + up, thick, high, paint);
+    }
+
+    /// Something to slide under, `size` of it from `UNDER` over the foot up: how deep it is
+    /// and how wide, on two walls that are as deep, one at each side.
+    fn gate(&mut self, foot: Vec3, size: Vec3, paint: Color, sides: Color) {
+        self.block(foot + vec3(0.0, 0.0, UNDER), size, paint);
+        for side in [-1.0, 1.0] {
+            self.block(foot + vec3(0.0, side * (size.y / 2.0 - 1.5), 0.0), vec3(size.x, 3.0, UNDER), sides);
+        }
     }
 
     /// Posts and a bar on them, `high` over the ground.

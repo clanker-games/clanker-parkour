@@ -310,6 +310,11 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
     let (mut did, mut left, mut done, mut on, mut held) = (Vec::new(), false, false, 0, false);
     // The side the wall is on, for a run along one.
     let edge = |at: Vec3| town.solids.floor((at.ground() + way * 2.0).at_height(at.z + 1.0), 3.4).is_none();
+    // Something over the way that a run would hit with its head, `far` ahead.
+    let low = |at: Vec3, far: f32| {
+        let head = at + vec3(0.0, 0.0, 12.0);
+        town.solids.ray(head, head + (way * (far + RUNNER.body.radius)).at_height(0.0)).is_some()
+    };
     let to = trick.to;
     let mut into = Vec2::ZERO;
     for step in 0..900 {
@@ -319,21 +324,26 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() }
         };
         let mut want = Want { go: way, jump: false, drop: false };
-        if trick.by == By::Vault && done && gap.dot(way) < 4.0 {
+        if matches!(trick.by, By::Vault | By::Under) && done && gap.dot(way) < 4.0 {
             return Some(runner.pos.ground().at_height(to.z));
         }
         match runner.mode {
             Mode::Ground => {
-                if left && done && trick.by != By::Vault {
+                if left && done && !matches!(trick.by, By::Vault | By::Under) {
                     return Some(runner.pos);
                 }
-                if step > 200 || left && trick.by != By::Vault {
+                if step > 400 || left && trick.by != By::Vault {
                     return None;
                 }
-                if step > 14 && runner.vel.length() < 0.9 * moves.run_speed {
+                let least = if done && trick.by == By::Under { 0.2 } else { 0.9 };
+                if step > 14 && runner.vel.length() < least * moves.run_speed {
                     return None;
+                }
+                if trick.by == By::Under {
+                    want.drop = low(runner.pos, when);
                 }
                 want.jump = match trick.by {
+                    By::Under => false,
                     By::Vault => {
                         // A press only for what is too high to go over without.
                         let knee = runner.pos + vec3(0.0, 0.0, moves.vault_self + 0.5);
@@ -383,6 +393,10 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 return done.then_some(runner.pos + vec3(0.0, 0.0, RUNNER.reach));
             }
             Mode::Way { .. } => left = true,
+            Mode::Slide { .. } if trick.by == By::Under => {
+                done = true;
+                want.drop = low(runner.pos, 3.0) || !town.solids.fits(&RUNNER.body, runner.pos);
+            }
             Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return None,
         }
         held = match (trick.by, runner.mode) {
@@ -398,6 +412,7 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             By::Along => *did == Did::WallRan { up: false },
             By::Up => *did == Did::WallRan { up: true },
             By::Swing => *did == Did::Flew,
+            By::Under => *did == Did::Slid,
         });
         if runner.pos.z < -60.0 {
             return None;
@@ -415,6 +430,7 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
         By::Along => &[8.0, 16.0, 24.0, 32.0, 40.0, 48.0, 999.0],
         By::Up => &[7.0, 10.0, 13.0],
         By::Swing => &[0.3, 0.55, 0.8],
+        By::Under => &[4.0, 9.0, 14.0],
     };
     let ahead = (trick.to - trick.from).ground().normalized();
     let long = (trick.to - trick.from).ground().length();

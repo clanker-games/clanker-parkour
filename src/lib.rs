@@ -397,7 +397,7 @@ impl Game for World {
 
     /// New ones go at the end: a replay has them by their place.
     const ACTIONS: &'static [Action] = &[
-        Action::new("drop", "Drop, or hang from an edge").key(Bind::Shift).key(Bind::C).pad(Bind::PadEast),
+        Action::new("drop", "Drop, hang from an edge, slide or roll").key(Bind::Shift).key(Bind::C).pad(Bind::PadEast),
         Action::new("ledges", "Show ledges").key(Bind::Tab).pad(Bind::PadNorth),
         Action::new("view", "Change the view").key(Bind::V).pad(Bind::PadRB),
     ];

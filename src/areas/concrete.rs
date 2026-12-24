@@ -136,6 +136,10 @@ pub(super) fn build(b: &mut Build) {
     b.trick("down the rails", By::Vault, Level::Easy, vec3(-8.0, -112.0, 24.0), vec3(94.0, -112.0, 0.0));
     b.trick("the leaning wall, low side", By::Up, Level::Easy, vec3(94.0, -50.0, 0.0), vec3(94.0, -92.0, 25.0));
     b.trick("the leaning wall, high side", By::Up, Level::Easy, vec3(126.0, -50.0, 0.0), vec3(126.0, -92.0, 35.0));
+    // An undercroft: a slab on two walls, with light at the other end.
+    b.gate(vec3(56.0, -20.0, 0.0), vec3(34.0, 34.0, 14.4), paint::CONCRETE, paint::CONCRETE);
+    b.seen(vec3(56.0, -20.0, 23.8), vec3(26.0, 26.0, 0.4), paint::ORANGE);
+    b.trick("the undercroft", By::Under, Level::Easy, vec3(10.0, -20.0, 0.0), vec3(96.0, -20.0, 0.0));
     // Two blocks under the back wall of the flats.
     for (x, wide) in [(58.0, 30.0), (148.0, 20.0)] {
         b.block(vec3(x, 48.0, 0.0), vec3(wide, 20.0, 10.0), paint::CONCRETE);

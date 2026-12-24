@@ -142,6 +142,10 @@ pub(super) fn build(b: &mut Build) {
         b.turned(vec3(x, y, 0.0), vec3(12.0, 9.0, 8.0 + 3.0 * (k % 3) as f32), 0.2 * k as f32, paint::BRICK);
     }
 
+    // Boards and pipes laid up on trestles by the fence, and a way under them.
+    b.gate(vec3(60.0, -160.0, 0.0), vec3(24.0, 32.0, 5.0), paint::WOOD, paint::GOLD);
+    b.block(vec3(60.0, -166.0, 14.6), vec3(22.0, 14.0, 7.0), paint::BAMBOO);
+    b.trick("under the boards", By::Under, Level::Easy, vec3(20.0, -160.0, 0.0), vec3(94.0, -160.0, 0.0));
     // Sheet piles across the pit, and a scaffold pole over it.
     b.block(vec3(-101.0, 95.0, DEEP), vec3(3.0, 78.0, 44.0), paint::RED_ROCK);
     b.trick("the sheet piles", By::Along, Level::Easy, vec3(-94.0, 148.0, 0.0), vec3(-94.0, 54.0, 0.0));
