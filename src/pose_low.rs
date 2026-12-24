@@ -117,7 +117,11 @@ pub(crate) fn target(runner: &Runner, frame: &Frame) -> Pose {
         Mode::Roll { step, steps } => rolling(step as f32 / steps.max(1) as f32, frame),
         Mode::Rise { step, steps } => {
             let gone = step as f32 / steps.max(1) as f32;
-            kneeling().toward(&standing(0.0), ease(0.35, 1.0, gone))
+            // Hips come up first, so that no knee is under the ground on the way.
+            let mut low = kneeling();
+            let up = vec3(0.0, 0.0, 1.1 * (1.0 - ease(0.35, 0.8, gone)));
+            (low.hips, low.neck) = (low.hips + up, low.neck + up);
+            low.toward(&standing(0.0), ease(0.35, 1.0, gone))
         }
         _ => match &runner.limp {
             Some(body) => limp(body, frame),

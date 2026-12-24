@@ -5,6 +5,7 @@ use engine::prelude::*;
 use parkour::figure::Joints;
 use parkour::pose::{FOOT, FOREARM, SHIN, SPINE, THIGH, UPPER_ARM, down_for, stride};
 use parkour::runner::{Mode, Runner};
+use parkour::town::town;
 use parkour::{Start, Tuning, World};
 
 /// Each frame of a script: the runner, its joints and which feet are down.
@@ -33,7 +34,7 @@ fn ball(joints: &Joints, side: usize) -> Vec3 {
 }
 
 /// Runs, stops, turns, jumps and climbs, in places of every kind.
-const RUNS: [(Start, &str); 9] = [
+const RUNS: [(Start, &str); 11] = [
     (Start::Street, "wait:20 up:90 wait:30 up:20 ~500,0:3 up:60 down:60 wait:40"),
     (Start::Street, "up:60 up+a:3 up:70 a wait:60"),
     (Start::Wall, "up:30 up+a:4 wait:50 a wait:55 a wait:55 right:20 drop:3 wait:40 left:30 down+a:4 wait:60"),
@@ -42,6 +43,9 @@ const RUNS: [(Start, &str); 9] = [
     (Start::Canyon, "up:120 up+a:12 up:90"),
     (Start::Roof, "drop:2 wait:60 a wait:40 up:40"),
     (Start::Street, "up:30 up+sprint:80 up:40 up+sprint:40 up+sprint+a:3 up+sprint:60 up+sprint+drop:50 up+sprint:50 wait:40"),
+    // Head first with a roll and without.
+    (Start::Street, "up:60 up+a:3 up:7 up+sprint:3 up:16 up+drop:4 up:80"),
+    (Start::Street, "up+sprint:60 up+sprint+a:3 up:8 up+sprint:4 up+sprint:120"),
     (Start::Park, "up+sprint:60 up+sprint+a:20 up+sprint:90 left+sprint:50 down+sprint:50"),
 ];
 
@@ -155,6 +159,8 @@ fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
         (90.0, "up:56 up+drop:6 up:70", "roll"),
         (90.0, "up:62 wait:20 up:120", "down"),
         (150.0, "wait:200 up:20", "down"),
+        (0.0, "up:60 up+a:3 up:7 up+sprint:3 up:16 up+drop:4 up:60", "dive"),
+        (0.0, "up:60 up+a:3 up:7 up+sprint:3 up:120", "dive"),
     ] {
         let script = Script::parse_for::<World>(script).expect("a valid script");
         let mut world = World::new(1, Tuning::default());
@@ -167,6 +173,7 @@ fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
                 Mode::Slide { .. } => does == "slide",
                 Mode::Roll { .. } => does == "roll",
                 Mode::Down { .. } => does == "down",
+                Mode::Dive { .. } => does == "dive",
                 _ => false,
             };
             let joints = Joints::of(&seat.gait.shown, &seat.gait.frame(&seat.runner));
@@ -187,4 +194,37 @@ fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
         }
         assert!(did, "no {does}");
     }
+}
+
+#[test]
+fn hands_are_on_the_bar_and_the_body_clear_of_it_on_the_way_under() {
+    // Down the lane of the three frames in the park, whose bars are three.
+    let trick = town().tricks.iter().find(|trick| trick.name == "the three frames").expect("it is there");
+    let way = (trick.to - trick.from).ground();
+    let mut world = World::new(1, Tuning::default());
+    let seat = world.seats[0].as_mut().expect("a player");
+    seat.runner = Runner::new(trick.from, way.angle());
+    seat.heading = way.angle();
+    let script = Script::parse_for::<World>("up:44 up+a:3 up:3 up+drop:4 up:60").expect("a valid script");
+    let (mut held, mut passed) = (0, 0);
+    for frame in 0..script.len() {
+        world.step(&script.input_at(frame), &mut Vec::new());
+        let seat = world.seat(0).expect("a player");
+        let Mode::Under { from, way, edge, top, .. } = seat.runner.mode else {
+            continue;
+        };
+        let joints = Joints::of(&seat.gait.shown, &seat.gait.frame(&seat.runner));
+        let past = |p: Vec3| (p - from).ground().dot(way) - edge - 0.7;
+        for wrist in joints.wrists {
+            held += u32::from(past(wrist).abs() < 1.2 && (wrist.z - top).abs() < 1.2);
+        }
+        // What goes by under the bar is under it.
+        for p in [joints.hips, joints.neck, joints.knees[0], joints.knees[1], joints.ankles[0], joints.ankles[1]] {
+            if past(p).abs() < 1.2 {
+                passed += 1;
+                assert!(p.z < top - 1.4, "frame {frame}: {} by a bar at {top}", p.z);
+            }
+        }
+    }
+    assert!(held > 6 && passed > 6, "held {held}, passed {passed}");
 }

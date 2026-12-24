@@ -721,7 +721,7 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
             let hands = bar_hands(bar, along, way, runner.slack).map(|at| tipped.place_in(at));
             (swinging(hands, speed, runner.stride).seen_from(&tipped, frame), air)
         }
-        Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => (pose_dive::target(runner, frame), air),
+        Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => (pose_dive::target(runner, place, frame), air),
         Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => (pose_low::target(runner, frame), air),
     }
 }

@@ -6,7 +6,7 @@ use engine::prelude::*;
 use crate::dive::{DIVE, FLAT};
 use crate::geom::{lerp, unit};
 use crate::pose::{Frame, Pose, SPINE, ease, foot, standing};
-use crate::runner::{Mode, Runner};
+use crate::runner::{Mode, Place, Runner};
 use crate::under::MIDDLE;
 
 const SIDES: [f32; 2] = [-1.0, 1.0];
@@ -104,9 +104,19 @@ fn shooting(hands: [Vec3; 2], under: f32) -> Pose {
 }
 
 /// How one who goes through something is held, in the level frame it is drawn in.
-pub(crate) fn target(runner: &Runner, frame: &Frame) -> Pose {
+pub(crate) fn target(runner: &Runner, place: Place<'_>, frame: &Frame) -> Pose {
     match runner.mode {
-        Mode::Dive { step, .. } => diving(runner.vel.ground().length(), runner.vel.z, 160.0, step),
+        Mode::Dive { step, .. } => {
+            let mut pose = diving(runner.vel.ground().length(), runner.vel.z, 160.0, step);
+            // Hands and feet come to what is there and not through it.
+            for p in pose.hands.iter_mut().chain(&mut pose.ankles) {
+                let at = frame.place(*p);
+                if let Some(floor) = place.solids.floor(at + vec3(0.0, 0.0, 3.5), 4.0) {
+                    p.z += (floor.at.z + 0.5 - at.z).max(0.0);
+                }
+            }
+            pose
+        }
         Mode::Crawl { .. } => crawling(runner.stride),
         Mode::Under { from, way, edge, top, .. } => {
             let gone = (runner.pos - from).ground().dot(way);

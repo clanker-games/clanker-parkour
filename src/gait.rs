@@ -59,13 +59,16 @@ impl Kind {
         }
     }
 
-    /// The steps a body takes to come into it from any other.
-    fn blend(self) -> f32 {
+    /// The steps a body takes to come into it `from` another.
+    fn blend(self, from: Kind) -> f32 {
         match self {
+            // Laid out flat, there is the furthest to go.
+            Kind::Roll if from == Kind::Dive => 9.0,
             Kind::Vault | Kind::Hang | Kind::Roll | Kind::Down => 5.0,
             Kind::Way | Kind::Wall | Kind::Under => 6.0,
             Kind::Ground | Kind::Air | Kind::Slide | Kind::Dive | Kind::Crawl => 8.0,
-            Kind::Swing | Kind::Rise => 9.0,
+            Kind::Swing => 9.0,
+            Kind::Rise => 10.0,
         }
     }
 }
@@ -94,6 +97,8 @@ pub struct Gait {
     /// What is left of the pose it came from, and how much, from 1 to 0.
     from: Option<Pose>,
     left: f32,
+    /// The steps that takes.
+    over: f32,
     /// How deep the hips are for a landing, and how fast they go down.
     dip: f32,
     dipping: f32,
@@ -124,6 +129,7 @@ impl Gait {
             shown,
             from: None,
             left: 0.0,
+            over: 8.0,
             dip: 0.0,
             dipping: 0.0,
             fell: 0.0,
@@ -181,7 +187,7 @@ impl Gait {
         } else {
             self.from.map(|from| from.seen_from(&level(before), &level(frame)))
         };
-        self.left = (self.left - 1.0 / kind.blend()).max(0.0);
+        self.left = (self.left - 1.0 / self.over).max(0.0);
         self.from = from.filter(|_| self.left > 0.0).map(|from| from.fine());
         if let Some(from) = &self.from {
             let share = ease(0.0, 1.0, self.left);
@@ -242,6 +248,7 @@ impl Gait {
             self.phase = if self.lead() == 0 { 0.98 } else { 0.48 };
         }
         self.fell = 0.0;
+        self.over = kind.blend(self.kind);
         self.kind = kind;
         self.since = 0;
     }
