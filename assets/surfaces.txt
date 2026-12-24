@@ -1,0 +1,25 @@
+# What the island's faces are made of: a pattern of steps along a face's ramp, read
+# at the place on the face. A `side` line is for faces that are no top or bottom.
+# `face_of` in src/town.rs says which paint and which mesh has which.
+surface turf      noise 16  steps 0 0 0 -1  far 1.5
+side    streaks 22 5 0  steps 0 0 -1
+surface dunes     streaks 26 7 1  steps 0 0 0 -1  far 2
+side    streaks 40 6 0  steps 0 0 0 -1
+surface flags     planks 20 12 1  steps 0 -1  fade 4 10
+side    planks 14 7 1  steps 0 -1  fade 4 10
+surface paving    grid 12 12 1  steps 0 -1  fade 4 10
+side    planks 14 7 1  steps 0 -1  fade 4 10
+surface bricks    grid 44 44 1  steps 0 -1  fade 4 10
+side    planks 10 5 1  steps 0 -1  fade 4 10
+surface blocks    planks 12 8 1  steps 0 -1  fade 4 10
+surface boards    planks 40 4 1  steps 0 -1  fade 4 10
+surface panels    grid 36 36 1  steps 0 -1  fade 4 10
+side    grid 36 14 1  steps 0 -1  fade 4 10
+surface tar       noise 3  steps 0 0 0 -1  far 2
+surface ripples   streaks 30 6 0  steps 0 0 -1 1  far 1.5
+surface ribs      grid 4 256 1  steps 0 -1  fade 4 10
+surface tiles     planks 6 5 1  steps 0 -1  fade 4 10
+surface bark      streaks 22 3 0  steps 0 0 -1  far 2
+surface strata    noise 14  steps 0 0 0 -1  far 1.5
+side    streaks 60 4 0  steps 0 0 -1 1  far 1.5
+surface panes     grid 9 256 1  steps 0 2  fade 3 8

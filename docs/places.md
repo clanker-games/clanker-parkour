@@ -87,11 +87,16 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 - Four players in each area over a late link end on one world.
 - What it costs is in the table, by `examples/time.rs` on the machine it was built on.
 
-| | The street before | The island |
-|---|---|---|
-| Parts, triangles, ledges | 805, 10,296, 852 | 2,896, 37,810, 5,874 |
-| Made at the start, ledges and all | 0.16 s | 0.6 s |
-| A step of four runners | 0.003 ms | 0.003 ms |
-| A frame of 640×360 by the processor | 4.5 ms | 6 to 9 ms |
+| | The street before | The island | The island dressed |
+|---|---|---|---|
+| Parts, triangles, ledges | 805, 10,296, 852 | 2,896, 37,810, 5,874 | the same |
+| Of them only seen, and the dress | | 573 | 573 and 2,763 |
+| Made at the start, ledges and all | 0.16 s | 0.6 s | 0.6 s |
+| A step of four runners | 0.003 ms | 0.003 ms | 0.01 ms, with the bodies' poses |
+| A frame of 640×360 by the processor | 4.5 ms | 5 to 8 ms | 8 to 14 ms |
+| What a graphics card is given, triangles | | 35,000 to 46,000 | 96,000 to 146,000 |
+| and runs of one mesh, each one draw | | 190 to 310 | 125 to 150 |
+
+The window draws with the graphics card, and the processor only where there is none. Neither has been timed in a window or a browser.
 
 No person has played it. It was not opened in a window, so its cost on a graphics card is not known, nor how it runs on Windows, in a browser or on a phone, where the start will take longer than here. Whether a line is fun is what no test here says.

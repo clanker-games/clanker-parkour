@@ -13,6 +13,7 @@ use engine::assets::Assets;
 use engine::prelude::*;
 
 use crate::World;
+use crate::dress;
 use crate::areas::{self, Line, Mark, Named, Trick};
 use crate::geom::Solids;
 use crate::ledge::Ledges;
@@ -145,8 +146,10 @@ pub struct Town {
     pub tricks: Vec<Trick>,
     pub solids: Solids,
     pub ledges: Ledges,
-    /// The middle of each part and how far it goes from there, for the drawing.
-    rounds: Vec<(Vec3, f32)>,
+    /// What it is dressed with, which is only seen and no part of the rest.
+    pub dress: Vec<Part>,
+    /// The parts and the dress as they are drawn.
+    looks: Vec<Look>,
 }
 
 /// A frame of a building's own: x along its front and y to its front.
@@ -425,7 +428,10 @@ impl Town {
     pub fn whole(buildings: Vec<Building>) -> Town {
         let mut parts = Vec::new();
         let Named { marks, lines, tricks } = areas::build(&mut parts);
-        Town { marks, lines, tricks, ..Town::on(parts, buildings) }
+        let mut town = Town { marks, lines, tricks, ..Town::on(parts, buildings) };
+        town.dress = dress::set(&town);
+        town.looks = looks(&town.parts, &town.dress);
+        town
     }
 
     fn on(mut parts: Vec<Part>, buildings: Vec<Building>) -> Town {
@@ -438,39 +444,42 @@ impl Town {
 
     /// A town of any parts, its ledges found on them.
     pub fn from_parts(parts: Vec<Part>, buildings: Vec<Building>) -> Town {
-        let assets = match Assets::of::<World>() {
-            Ok(assets) => assets,
-            Err(errors) => panic!("{errors}"),
-        };
-        let solids = solids(&parts, assets);
+        let solids = solids(&parts, assets());
         let ledges = Ledges::find(&solids, &RUNNER);
-        let rounds = parts.iter().map(|part| round(part, assets)).collect();
-        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), tricks: Vec::new(), solids, ledges, rounds }
+        let looks = looks(&parts, &[]);
+        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), tricks: Vec::new(), solids, ledges, dress: Vec::new(), looks }
     }
 
     pub fn place(&self) -> Place<'_> {
         Place { solids: &self.solids, ledges: &self.ledges, wet: areas::wet }
     }
 
-    /// Everything that can be made out from `eye`: what the haze hides whole and what
-    /// is too small for how far it is are left out.
-    pub fn draw(&self, d: &mut DrawList, eye: Vec3) {
-        for (part, (middle, round)) in self.parts.iter().zip(&self.rounds) {
-            let away = (*middle - eye).length() - round;
-            if away > SEEN || away > round * SMALL {
+    /// Everything that can be made out from `eye` at a step of the game: what the haze
+    /// hides whole and what is too small for how far it is are left out.
+    pub fn draw(&self, d: &mut DrawList, eye: Vec3, tick: u32) {
+        for look in &self.looks {
+            let part = self.parts.get(look.part).unwrap_or_else(|| &self.dress[look.part - self.parts.len()]);
+            let away = (look.middle - eye).length() - look.round;
+            // Nor is a tree one looks out of.
+            if away > look.far || (look.middle - eye).ground().length() < look.hollow {
                 continue;
             }
+            // The sea goes by under its surface.
+            let drift = if part.paint == paint::WATER { vec3(tick as f32 * 0.03, tick as f32 * 0.012, 0.0) } else { Vec3::ZERO };
             match part.form {
                 Form::Block { size } => {
                     let block = d.block(part.at, size, part.paint);
                     let block = if part.tilt == 0.0 { block.turn(part.turn) } else { block.orient(part.turned()) };
-                    let block = if part.hard { block } else { block.no_shadow() };
+                    let block = if look.casts { block } else { block.no_shadow() };
+                    let block = if let Some(name) = look.face { block.surface(name).surface_at(part.at + drift) } else { block };
                     block.tag(part.tag.0, part.tag.1);
                 }
                 Form::Solid { name } => {
                     let solid = d.solid(name, part.at);
                     let solid = if part.tilt == 0.0 { solid.turn(part.turn) } else { solid.orient(part.turned()) };
                     let solid = if part.scale == 1.0 { solid } else { solid.scale(part.scale) };
+                    let solid = if look.casts { solid } else { solid.no_shadow() };
+                    let solid = if let Some(name) = look.face { solid.surface(name).surface_at(part.at) } else { solid };
                     solid.tag(part.tag.0, part.tag.1);
                 }
             }
@@ -478,11 +487,103 @@ impl Town {
     }
 }
 
+/// How a part is drawn, worked out once.
+#[derive(Clone, Copy, Debug)]
+struct Look {
+    /// Its place in the parts, and past those in the dress.
+    part: usize,
+    middle: Vec3,
+    /// How far it goes from its middle.
+    round: f32,
+    /// How far from the eye it is left out.
+    far: f32,
+    /// Its surface.
+    face: Option<&'static str>,
+    casts: bool,
+    /// How near its trunk an eye is among its leaves, 0 for what has none.
+    hollow: f32,
+}
+
+/// The looks of a town's parts, those of one mesh one after another: a graphics card
+/// draws a run of one mesh at once, and a town of single things a thousand times over.
+fn looks(parts: &[Part], dress: &[Part]) -> Vec<Look> {
+    let assets = assets();
+    let mut looks: Vec<Look> = (parts.iter().chain(dress).enumerate())
+        .map(|(index, part)| {
+            let (middle, round) = round(part, assets);
+            // A solid that is only seen is thin, and gone sooner than a wall.
+            let small = if part.hard || matches!(part.form, Form::Block { .. }) { SMALL } else { SMALL_SEEN };
+            let casts = part.hard || matches!(part.form, Form::Solid { name } if casts(name, round));
+            let hollow = match part.form {
+                Form::Solid { name: "pine" } => 15.0 * part.scale,
+                Form::Solid { name: "cypress" } => 6.0 * part.scale,
+                _ => 0.0,
+            };
+            Look { hollow, part: index, middle, round, far: SEEN.min(round * small), face: face_of(part), casts }
+        })
+        .collect();
+    let of = |look: &Look| parts.get(look.part).unwrap_or_else(|| &dress[look.part - parts.len()]);
+    looks.sort_by_key(|look| match of(look).form {
+        Form::Block { .. } => ("", look.face.is_some()),
+        Form::Solid { name } => (name, look.face.is_some()),
+    });
+    looks
+}
+
+/// Whether a solid that is only seen casts a shadow: what stands up and is no small
+/// thing. What lies flat on a wall or the ground has none to cast.
+fn casts(name: &str, round: f32) -> bool {
+    const FLAT: [&str; 14] = ["window", "door", "arch", "shop", "patch", "puddle", "shore", "foam", "hatch", "cargo", "mural", "tagged", "rock_art", "litter"];
+    round > SHADED && !FLAT.iter().any(|flat| name.starts_with(flat))
+}
+
+fn assets() -> &'static Assets {
+    Assets::of::<World>().unwrap_or_else(|errors| panic!("{errors}"))
+}
+
+/// The surface of `assets/surfaces.txt` a part's faces have: what its paint is made
+/// of, but for a box of the harbor. A thin thing has none.
+fn face_of(part: &Part) -> Option<&'static str> {
+    let size = match part.form {
+        Form::Block { size } => size,
+        Form::Solid { name } => {
+            return match name {
+                "roof" => Some("tiles"),
+                "patch_grass" => Some("turf"),
+                "patch_sand" => Some("dunes"),
+                "trunk" | "log" | "limb" => Some("bark"),
+                "tower" | "hull" => Some("blocks"),
+                _ if name.starts_with("bed_") || name.starts_with("pale_") => Some("strata"),
+                _ => None,
+            };
+        }
+    };
+    let (thin, thick) = (size.x.min(size.y).min(size.z), size.x.max(size.y).max(size.z));
+    let middle = size.x + size.y + size.z - thin - thick;
+    if middle < 5.0 {
+        return None;
+    }
+    if dress::is_box(size) {
+        return Some("ribs");
+    }
+    const MADE_OF: [(Color, &str); 14] = [
+        (paint::GRASS, "turf"), (paint::SAND, "dunes"), (paint::STONE, "flags"), (paint::PAVING, "paving"), (paint::BRICK, "bricks"),
+        (paint::WOOD, "boards"), (paint::BAMBOO, "boards"), (paint::CONCRETE, "panels"), (paint::ROAD, "tar"),
+        (paint::CHALK, "flags"), (paint::WATER, "ripples"), (paint::GRANITE, "flags"), (paint::RED_ROCK, "strata"),
+        (paint::GLASS, "panes"),
+    ];
+    MADE_OF.into_iter().find(|(color, _)| *color == part.paint).map(|(_, name)| name)
+}
+
 /// Past this the haze hides everything. It is where [`crate::HAZE`] is full.
 pub const SEEN: f32 = 1100.0;
 /// How many times as far as it is wide a thing is still drawn: at this it is some
 /// four pixels of the canvas.
 const SMALL: f32 = 150.0;
+/// The same for a small thing that is only seen, a tuft of grass or a pot.
+const SMALL_SEEN: f32 = 36.0;
+/// What is only seen and goes no further than this from its foot casts no shadow.
+const SHADED: f32 = 9.5;
 
 /// The middle of a part and how far it goes from there.
 fn round(part: &Part, assets: &Assets) -> (Vec3, f32) {

@@ -17,6 +17,9 @@ v0.3, dated today, and commits nothing. -->
 - Runners run like people: feet push off and stay where they land, knees come up, arms swing, and the body leans into a start and a turn. Before, a foot slid along the ground on every step.
 - Four friends you can tell apart from across the island: an orange tee and a headband, a blue jumper and a yellow cap, a green top and a ponytail, a purple hoodie and a woolly hat.
 - Every move flows into the next: a jump leads with one leg, a landing gives at the knees, and hands and feet find their hold.
+- The island has come to life: shop fronts, shutters and flower boxes on the street, vines and pots on the hill, palms, lanterns and washing over the lanes of the old town, reeds, cactus and old drawings in the canyon, ferns and firs in the wood, paint on the concrete, doors and names on the harbor's boxes.
+- Ground, brick, boards, rock and roof tiles have a pattern of their own, and one ground runs into the next.
+- The sea moves, with foam along every shore, islands on the horizon, sails, gulls, slow clouds and a balloon or two.
 
 ## Interface
 

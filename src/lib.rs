@@ -16,6 +16,8 @@ use town::{Town, town};
 
 pub mod areas;
 pub mod bar;
+pub mod details;
+pub mod dress;
 pub mod fall;
 pub mod figure;
 pub mod gait;
@@ -241,6 +243,8 @@ pub struct World {
     pub seats: Vec<Option<Seat>>,
     /// Each seat's input of the last step.
     pub prev_inputs: Vec<Input>,
+    /// The steps so far, by which clouds, boats and the sea go.
+    pub tick: u32,
 }
 
 impl Seat {
@@ -321,7 +325,8 @@ impl World {
             .haze(horizon, HAZE.0, HAZE.1)
             .sky(Color::hex(0x6f_a8_dc), horizon)
             .shadows(SHADOW_REACH);
-        town.draw(d, camera.from);
+        town.draw(d, camera.from, self.tick);
+        dress::draw_far(d, self.tick);
         for (other, player) in self.seats.iter().enumerate() {
             let Some(player) = player else {
                 continue;
@@ -400,8 +405,10 @@ impl Game for World {
     /// Every file in `assets/`, by its path from that folder. A test fails on a
     /// file there that this list leaves out.
     const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile { name: "details.mesh", bytes: include_bytes!("../assets/details.mesh") },
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "people.mesh", bytes: include_bytes!("../assets/people.mesh") },
+        AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
         AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
     ];
 
@@ -414,6 +421,7 @@ impl Game for World {
             rng: Rng::new(seed),
             seats: (0..SEATS).map(|seat| Some(Seat::new(seat, &tuning))).collect(),
             prev_inputs: vec![Input::NONE; SEATS],
+            tick: 0,
             tuning,
         }
     }
@@ -429,6 +437,7 @@ impl Game for World {
     fn step_players(&mut self, inputs: &[Input], events: &mut Vec<Event>) {
         let inputs: [Input; SEATS] =
             std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
+        self.tick = self.tick.wrapping_add(1);
         self.comings_and_goings(&inputs, events);
         let place = town().place();
         let mut did = Vec::new();

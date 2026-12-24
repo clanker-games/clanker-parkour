@@ -39,9 +39,14 @@ pub const ISLE: Rect = Rect::new(-820.0, -580.0, 1640.0, 1160.0);
 pub const BED: f32 = -16.0;
 pub const WATER: f32 = -9.0;
 
+/// What is dug out of the land for the sea and the river to fill.
+pub fn dug() -> impl Iterator<Item = Rect> {
+    canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN)
+}
+
 /// Whether there is water at `at`, seen from above.
 pub fn wet(at: Vec2) -> bool {
-    !ISLE.contains(at) || canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN).any(|rect| rect.contains(at))
+    !ISLE.contains(at) || dug().any(|rect| rect.contains(at))
 }
 
 /// The part of a full run that is enough for everything easy.
@@ -187,6 +192,22 @@ impl Area {
         }
     }
 
+    /// What its parts are tagged with.
+    pub const fn tag(self) -> &'static str {
+        match self {
+            Area::Hill => "hill",
+            Area::Medina => "medina",
+            Area::Roofs => "roofs",
+            Area::Site => "site",
+            Area::Harbor => "harbor",
+            Area::Concrete => "concrete",
+            Area::Park => "park",
+            Area::Cliffs => "cliffs",
+            Area::Wood => "wood",
+            Area::Canyon => "canyon",
+        }
+    }
+
     /// The area `at` is in, seen from above.
     pub fn of(at: Vec2) -> Option<Area> {
         Area::ALL.into_iter().find(|area| {
@@ -220,7 +241,7 @@ impl Build<'_> {
 
     fn put(&mut self, form: Form, at: Vec3, turn: f32, paint: Color) -> &mut Part {
         let id = self.parts.len() as u32;
-        let part = Part::new(form, self.place(at), self.turn + turn, paint, (tag(self.area), id));
+        let part = Part::new(form, self.place(at), self.turn + turn, paint, (self.area.tag(), id));
         self.parts.push(part);
         self.parts.last_mut().expect("one was put")
     }
@@ -372,21 +393,6 @@ impl Build<'_> {
     }
 }
 
-fn tag(area: Area) -> &'static str {
-    match area {
-        Area::Hill => "hill",
-        Area::Medina => "medina",
-        Area::Roofs => "roofs",
-        Area::Site => "site",
-        Area::Harbor => "harbor",
-        Area::Concrete => "concrete",
-        Area::Park => "park",
-        Area::Cliffs => "cliffs",
-        Area::Wood => "wood",
-        Area::Canyon => "canyon",
-    }
-}
-
 /// `rect` without `holes`, as rects.
 fn without(rect: Rect, holes: &[Rect]) -> Vec<Rect> {
     let mut left = vec![rect];
@@ -425,17 +431,17 @@ fn land(parts: &mut Vec<Part>) {
     // The water is drawn on to where the haze hides it, past where there is a bed.
     let wide = Rect::new(ISLE.x - 1200.0, ISLE.y - 1200.0, ISLE.w + 2400.0, ISLE.h + 2400.0);
     let mut wet = without(wide, &[ISLE]);
-    let mut dug = Vec::new();
-    for hole in canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN) {
+    let mut holes = Vec::new();
+    for hole in dug() {
         // One that is over another already dug is dug once.
-        wet.extend(without(hole, &dug));
-        dug.push(hole);
+        wet.extend(without(hole, &holes));
+        holes.push(hole);
     }
     for rect in wet {
         slab(parts, rect, WATER - 1.0, WATER, paint::WATER, "water");
     }
     slab(parts, site::PIT, BED - 2.0, site::DEEP, paint::SAND, "ground");
-    dug.push(site::PIT);
+    holes.push(site::PIT);
     // Each part of the island has its own ground.
     let grounds = [
         (Rect::new(-820.0, -580.0, 420.0, 400.0), paint::SAND),
@@ -450,7 +456,7 @@ fn land(parts: &mut Vec<Part>) {
         (Rect::new(400.0, 210.0, 420.0, 370.0), paint::STONE),
     ];
     for (rect, color) in grounds {
-        for piece in without(rect, &dug) {
+        for piece in without(rect, &holes) {
             slab(parts, piece, BED - 4.0, 0.0, color, "ground");
         }
     }

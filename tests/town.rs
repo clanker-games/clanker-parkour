@@ -77,7 +77,7 @@ fn a_town_is_the_same_each_time_it_is_made() {
 fn no_two_faces_of_two_colors_are_in_one_plane_and_flicker() {
     // Of the blocks that stand square: their six sides against each other's.
     let square = |part: &&Part| part.tilt == 0.0 && part.turn.abs() < 1e-3 && part.tag.0 != "building";
-    let boxes: Vec<(Vec3, Vec3, &Part)> = (town().parts.iter().filter(square))
+    let boxes: Vec<(Vec3, Vec3, &Part)> = (town().parts.iter().chain(&town().dress).filter(square))
         .filter_map(|part| match part.form {
             Form::Block { size } => Some((part.at - size * 0.5, part.at + size * 0.5, part)),
             Form::Solid { .. } => None,
