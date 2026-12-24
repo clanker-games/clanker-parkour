@@ -228,7 +228,7 @@ fn what_one_has_on_and_has_learnt_is_there_next_time() {
     let mut world = World::new(1, Tuning::default());
     let look = Look { top: 3, top_color: 9, hat: 2, ..FIRST[2] };
     let own = world.seats[0].as_mut().unwrap();
-    (own.look, own.learnt) = (look, 0b101);
+    (own.look, own.chosen, own.learnt) = (look, look, 0b101);
     let save = world.save().unwrap();
     let again = World::load(2, Tuning::default(), &save).unwrap();
     assert_eq!((seat(&again, 0).look, seat(&again, 0).learnt), (look, 0b101));
@@ -239,6 +239,35 @@ fn what_one_has_on_and_has_learnt_is_there_next_time() {
     let again = World::load(2, Tuning::default(), &Save::of(&kept)).unwrap();
     assert!(seat(&again, 0).look.is_whole());
     again.check_invariants().unwrap();
+}
+
+/// Two devices of one player's: the look of the last to change it, and what was learnt on either.
+#[test]
+fn what_was_learnt_on_two_devices_is_all_kept() {
+    let kept = |top_color, learnt| Save::of(&parkour::Kept { look: Look { top_color, ..FIRST[1] }, learnt: parkour::drill::names(learnt) });
+    assert_eq!(World::own_of_two(&kept(5, 0b0100), &kept(7, 0b0011)), kept(5, 0b0111));
+}
+
+/// A friend's client may send anything as what they kept.
+#[test]
+fn what_a_friend_brings_is_held_to_what_there_is() {
+    let mut world = World::new(1, Tuning::default());
+    step(&mut world, &[Input { up: true, ..Input::NONE }; SEATS]);
+    let before = seat(&world, 1).look;
+    let mut brings = |text: &str| {
+        for own in own_parts(&serde_json::from_str::<Save>(text).unwrap()) {
+            let input = Input { own: Some(own), ..Input::NONE };
+            step(&mut world, &[Input::NONE, input, Input::NONE, Input::NONE]);
+        }
+        (seat(&world, 1).look, seat(&world, 1).learnt)
+    };
+    for text in ["7", "{}", r#"{"look":"a crown"}"#, "[[[[1]]]]"] {
+        assert_eq!(brings(text), (before, 0), "{text}");
+    }
+    let (look, learnt) = brings(
+        r#"{"look":{"skin":255,"hair":255,"dye":255,"hat":255,"hat_color":255,"top":255,"top_color":0,"legs":255,"legs_color":255,"shoes":255},"learnt":["no such place"]}"#,
+    );
+    assert!(look.is_whole() && learnt == 0);
 }
 
 #[test]
