@@ -13,7 +13,7 @@ A game on Clanker Engine, a 2D engine in Rust made for AI agents: everything is 
 
 - The canvas is 640×360, `CANVAS_SIZE`, and the frame is a scene in 3D ("Scenes" in the engine's guide) with a HUD in 2D over it. In the scene x is right and y is down seen from above, as in 2D, and z is up. Units are the scene's, 8 to a meter, and seconds.
 - The game steps at a fixed 60 Hz. Frame 0 is the state after `new`, frame N the state after N steps.
-- `src/lib.rs` is `World`, `Tuning`, `Event` and the `impl Game`, whose `NAME` is `parkour` and `TITLE` `Clanker Parkour`. `NAME` never changes: matches are found by it. The modules:
+- `src/lib.rs` is `World`, `Tuning`, `Event` and the `impl Game`, whose `NAME` is `parkour` and `TITLE` `Parkour`. `NAME` never changes: matches are found by it. The modules:
   - `src/geom.rs`: `Solids`, what stands still as triangles, and what is asked of it: a ray, a floor, inside or not, whether a body fits, what pushes it out.
   - `src/ledge.rs`: `Ledges::find`, every edge a hand can hold, from the triangles alone. Never mark a ledge by hand: change the shape or the rule.
   - `src/runner.rs`: a runner and every move, by a `Want`, a way to go and three buttons. It knows no camera, and no other runner. `RUNNER` is how a body is built: a change to it changes which ledges are found.

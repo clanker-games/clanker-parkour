@@ -509,7 +509,7 @@ impl World {
 
 impl Game for World {
     const NAME: &'static str = "parkour";
-    const TITLE: &'static str = "Clanker Parkour";
+    const TITLE: &'static str = "Parkour";
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
 
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;

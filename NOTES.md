@@ -34,6 +34,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The game is called Parkour now, and no longer Clanker Parkour.
 - Slide, roll and drop are on Ctrl now, with C as before, since Shift is the sprint. In a browser they are on C alone, because Ctrl and W would close the page.
 
 ## Fixes
