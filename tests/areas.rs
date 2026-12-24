@@ -3,7 +3,7 @@
 //! and the wild lines are as hard as they say, and that nothing trips a run.
 
 use engine::prelude::*;
-use parkour::areas::{Area, By, EASY, HARD, Level, WAYS};
+use parkour::areas::{Area, By, EASY, HARD, Level, Trick, WAYS};
 use parkour::runner::{Mode, Moves, Runner, Want};
 use parkour::town::town;
 use parkour::{Start, Tuning};
@@ -11,10 +11,19 @@ use parkour::{Start, Tuning};
 mod explore;
 use explore::{does, explore, explore_over, share};
 
-/// The moves with a run of `part` of the full speed.
+/// The moves with a run of `part` of the full speed, and no sprint.
 fn moves(part: f32) -> Moves {
     let mut moves = Tuning::default().moves;
     moves.run_speed *= part;
+    moves.sprint_speed = moves.run_speed;
+    moves
+}
+
+/// The moves with a sprint of `part` of its full speed.
+fn sprint(part: f32) -> Moves {
+    let mut moves = Tuning::default().moves;
+    moves.sprint_speed *= part;
+    moves.run_speed = moves.run_speed.min(moves.sprint_speed);
     moves
 }
 
@@ -31,11 +40,15 @@ fn half(area: Area) -> Vec2 {
 /// Everything in an area is reached from its start and left again: all of it at a
 /// full run, and what is easy at a run that is a quarter slower.
 fn all_of(area: Area) {
+    all_by(area, &moves(1.0));
+}
+
+fn all_by(area: Area, moves: &Moves) {
     let half = half(area);
     let from = start_of(area).slot(0).0;
     let marks = || town().marks.iter().filter(|mark| mark.area == area);
     assert!(marks().count() >= 4);
-    let found = explore(town(), &moves(1.0), from, area.at(), half);
+    let found = explore(town(), moves, from, area.at(), half);
     for mark in marks() {
         assert!(found.reached(mark.at), "{area:?}: no one gets to {}", mark.name);
     }
@@ -73,6 +86,45 @@ fn what_is_easy_is_reached_at_three_quarters_of_the_run() {
         for mark in town().marks.iter().filter(|mark| mark.area == area && mark.level == Level::Easy) {
             assert!(found.reached(mark.at), "{area:?}: {} is not easy", mark.name);
         }
+    }
+}
+
+macro_rules! sprints {
+    ($($name:ident $area:ident)*) => {$(
+        #[test]
+        #[ignore = "twice as long as all the areas: cargo test --release --test areas -- --ignored"]
+        fn $name() {
+            all_by(Area::$area, &sprint(1.0));
+        }
+    )*};
+}
+
+// One who sprints gets to more places, and is held by none and gets back from all.
+sprints! {
+    a_sprint_leaves_no_one_stuck_on_the_hill Hill
+    a_sprint_leaves_no_one_stuck_in_the_medina Medina
+    a_sprint_leaves_no_one_stuck_on_the_roofs Roofs
+    a_sprint_leaves_no_one_stuck_at_the_site Site
+    a_sprint_leaves_no_one_stuck_at_the_harbor Harbor
+    a_sprint_leaves_no_one_stuck_in_the_concrete Concrete
+    a_sprint_leaves_no_one_stuck_in_the_park Park
+    a_sprint_leaves_no_one_stuck_on_the_cliffs Cliffs
+    a_sprint_leaves_no_one_stuck_in_the_wood Wood
+    a_sprint_leaves_no_one_stuck_in_the_canyon Canyon
+}
+
+#[test]
+fn every_line_and_trick_is_made_at_a_sprint_as_well() {
+    // From further back, where there is room, as one takes a run at it.
+    let (town, fast) = (town(), sprint(1.0));
+    let back = |from: Vec3, to: Vec3, far: f32| from - ((to - from).ground().normalized() * far).at_height(0.0);
+    for line in &town.lines {
+        let made = [0.0, 8.0, 16.0, 24.0].map(|far| share(town, &fast, back(line.from, line.to, far), line.to, false));
+        assert!(made.iter().any(|made| *made > 0.5), "{:?}, {}: {made:?}", line.area, line.name);
+    }
+    for trick in &town.tricks {
+        let made = [0.0, 8.0, 16.0, 24.0].map(|far| does(town, &fast, &Trick { from: back(trick.from, trick.to, far), ..*trick }));
+        assert!(made.iter().any(|made| *made > 0.7), "{:?}, {}: {made:?}", trick.area, trick.name);
     }
 }
 
@@ -132,7 +184,7 @@ fn the_foot_of_the_leaning_wall_holds_no_one() {
         let (mut did, mut air, mut longest) = (Vec::new(), 0, 0);
         for step in 0..160 {
             // A tap, which is a jump at the wall and no run up it.
-            let want = Want { go: way, jump: (wait..wait + 3).contains(&step), drop: false };
+            let want = Want { go: way, jump: (wait..wait + 3).contains(&step), drop: false, sprint: false };
             runner.step(town().place(), &moves, want, &mut did);
             air = if runner.mode == Mode::Air { air + 1 } else { 0 };
             longest = longest.max(air);

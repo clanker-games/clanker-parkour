@@ -1,11 +1,12 @@
 # Moves
 
-Vaults, slides, wall runs, bar swings, and what a fall does: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
+The sprint, vaults, slides, wall runs, bar swings, and what a fall does: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
 
 ## How each is done
 
 | Move | Keyboard | Gamepad |
 |---|---|---|
+| Sprint | Shift, held | RT, held |
 | Vault | Run at something low, a log or a low rock too. Up to 9 units (1.1 m) it needs no press. Up to 12 (1.5 m), press Space near it | Run at it. A for the higher ones |
 | Jump off a vault | Space as the hand is on it | A |
 | Run up a wall | Run straight at it, jump, and keep Space held | The same with A |
@@ -17,13 +18,23 @@ Vaults, slides, wall runs, bar swings, and what a fall does: how each is done, w
 | Let go into a jump | Space | A |
 | Up on a bar | Hang still, then Space | A |
 | Along a bar | Hold to a side | Left stick |
-| Let go of any of them | Shift or C | B |
-| Slide | Shift or C at a run, and hold it | B |
+| Let go of any of them | Ctrl or C | B |
+| Slide | Ctrl or C at a run, and hold it | B |
 | Out of a slide | Let go, or Space for a jump out of it | The same with A |
-| Roll out of a far fall | Shift or C in the last third of a second before landing | B |
+| Roll out of a far fall | Ctrl or C in the last third of a second before landing | B |
 | Up again after a fall that was too hard | Any way to go, or Space | Left stick or A |
 
-There is no new button. Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the button of all that goes down: over an edge to hang, off a hold, along the ground at a run, and over a shoulder as one lands.
+**In a browser it is C alone.** Ctrl with W, the way ahead, shuts the page there, and no page can keep a browser from it: the engine does ask for the keys that reach it, and this one never does. Only a full screen that the page itself asks for, with the browser's keyboard lock, has it, in Chrome and the browsers made from it, and the engine asks for neither on a computer. `drop_action` in `src/lib.rs` is where the two differ, and hints name what is bound.
+
+Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the button of all that goes down: over an edge to hang, off a hold, along the ground at a run, and over a shoulder as one lands.
+
+## The sprint
+
+- Held it takes a run from 50 units a second, 6.25 m, to 68, 8.5 m, in a third of a second, `sprint_speed` and `sprint_gain`. Let go of, what is over the run is lost in under half a second, `run_ease`. It is never used up: there is nothing to wait for.
+- It is the ground's alone, and only for one who goes on the way they were going. No one gets faster in the air, on a wall or in a slide by holding it.
+- Every move has its speed as it has the run's: a vault, a run along a wall, a roll and a landing keep it, a jump goes as much further, 1.6 m from feet to feet on the level, and a slide goes nearly twice as far.
+- It takes some 24 units, 3 m, from standing to be there: from a small top one jumps at less than all of it.
+- The view widens by `camera_rush` with the speed over the run's, however one got it. The body leans further, knees and hands go higher, and steps are quicker: `sprint` in `src/pose.rs`.
 
 ## Which move it is
 
@@ -101,7 +112,9 @@ The finder has 67 bars on the island, and none had to be marked: `cargo run -q -
 | And with a roll? | 112, or 14 m | `fall_roll` |
 | How well timed is a roll? | Within 18 steps, 0.3 s | `roll_early` |
 | How long is one down? | 36 steps, and 20 to get up | `down_least`, `rise_steps` |
-| How far is a slide? | 43 units on the level | `slide_ease` |
+| How far is a slide? | 43 units on the level, and 84 from a sprint | `slide_ease` |
+| Is a sprint held or switched on? | Held, and nothing limits it | `SPRINT` in `src/lib.rs` |
+| How fast is it? | 68, over the run's 50. The run's own number takes it out | `sprint_speed` |
 
 ## Where to try each
 
@@ -124,19 +137,24 @@ The park has all four within a few steps, and is the place to learn them. The th
 
 To try a fall: `start = "tower"` and climb, or `site`, whose floors are at 24, 48, 72 and 96, so the first two are free, and the others want a roll.
 
-How far each gets one, from edge to edge, at a full run, at nine tenths of it and at three quarters:
+How far each gets one, from edge to edge, at a sprint, at a full run, at nine tenths of it and at three quarters:
 
-| | Full | 0.92 | 0.75 |
-|---|---|---|---|
-| A jump | 52 (6.5 m) | 47 | 40 |
-| A jump off a vault | 56 | 52 | 44 |
-| A swing on a bar half way | 72 | 68 | 58 |
-| A run along a wall | 100 (12.5 m) | 92 | 74 |
+| | Sprint | Full | 0.92 | 0.75 |
+|---|---|---|---|---|
+| A jump | 70 (8.75 m) | 52 (6.5 m) | 47 | 40 |
+| A jump off a vault | 74 | 56 | 52 | 44 |
+| A swing on a bar half way | 96 | 72 | 68 | 58 |
+| A run along a wall | 126 (15.75 m) | 100 (12.5 m) | 92 | 74 |
+
+**The areas were made for the run**, and a sprint makes easy what was hard or wild in them: three quarters of a sprint is a full run. All ten wild jumps and all eleven hard ones are made at a sprint every time or nearly, but for two that are made some six times in ten at either speed, the top floor to the crane on the site and blue, two to three, in the wood. The boom and the quay wall of the harbor and the fin of the cliffs go the same way. Two walls that a jump did not get past can be left alone now, the sheet piles of the site and the red fin of the canyon: a jump at a sprint makes them nearly nine times in ten. No gap yet wants a sprint.
 
 ## Checked, and not
 
 - `tests/flow.rs`: each move alone, from many distances and angles, by presses early and late, and the joins: a vault into the next, off a vault, a wall into a catch, a kick from wall to wall, a bar into a bar, a bar into a wall. The same press in the same place ends the same.
 - `tests/falls.rs`: slides under gaps of every height from anywhere, what is under something low, slopes; a landing from each height with a press at every step before it; some 2,600 falls too hard, over walls, steps, slots and edges, all up again; hands at the fastest fall.
+- `tests/sprint.rs`: how fast, how soon, what keeps it, catches and thin walls at it, the keys, and the view.
+- At a sprint, too, all of every area is climbed and left again, with no one stuck (`tests/areas.rs`, `--ignored`, four minutes), and every line and trick is made. Two of the four in the rollback matches sprint.
+- Four players who hold anything at all, a sprint for seven tenths of it, a minute each, 900 times over the island: a body is in something for a moment, under a second, no more often than with no sprint, at the same few rocks.
 - `tests/areas.rs`: a scripted runner does each of the 27 places by its own move, and a jump alone does none of them, but for the sheet piles, where one in seven gets over. The easy ones are made at three quarters of the run, the hard ones not, the wild ones not at nine tenths. The gaps for a jump are as hard as before, also for one who holds jump all the way, and all of the island is still climbed and left again.
 - `tests/together.rs`: four players at once who slide, roll and tumble all over the island, 650 slides, 80 rolls and 200 falls, and four at once at each of the 27 places, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
 - Four players who hold anything at all, a minute each, 480 times over the island: 43,000 slides, 870 falls and 380 rolls, no one down for more than 101 steps, and a step of all four takes 0.011 ms. In one of them a body was squeezed under a boulder in the wood for a few steps, a hair into the ground, and hopped out: that was so before and is left.

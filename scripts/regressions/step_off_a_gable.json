@@ -19,6 +19,7 @@
       "camera_back": 40.0,
       "camera_up": 7.0,
       "camera_angle": 1.05,
+      "camera_rush": 0.13,
       "look_speed": 0.0026,
       "moves": {
         "run_speed": 50.0,
@@ -47,6 +48,8 @@
         "leap_back": 48.0,
         "leap_height": 6.0,
         "run_ease": 40.0,
+        "sprint_speed": 68.0,
+        "sprint_gain": 60.0,
         "catch_held": false,
         "vault_speed": 25.0,
         "vault_height": 12.0,

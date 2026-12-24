@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Sprint: hold Shift, or RT on a gamepad, to go a third faster for as long as you like. Jumps, vaults, wall runs, slides and rolls all keep the speed, so a leap off a sprint gets over gaps a run never did.
 - Slide: press drop at a run and hold it, under anything a meter up, down any slope, and off it into a jump, a vault or a drop.
 - Places to slide in the park, the site, the harbor, the flats and the wood: three gates in a row, an undercroft, a box up on blocks, a trunk that never got to the ground.
 - Falls count. Up to 7 meters your feet take it. Up to 14, press drop just before you land to roll out of it with all your speed. Further, or too late, and you tumble, and are up again in a second. Water is soft from any height.
@@ -23,6 +24,8 @@ v0.3, dated today, and commits nothing. -->
 - The sea moves, with foam along every shore, islands on the horizon, sails, gulls, slow clouds and a balloon or two.
 
 ## Interface
+
+- Slide, roll and drop are on Ctrl now, with C as before, since Shift is the sprint. In a browser they are on C alone, because Ctrl and W would close the page.
 
 ## Fixes
 

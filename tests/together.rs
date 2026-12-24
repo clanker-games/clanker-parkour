@@ -16,7 +16,7 @@ use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, SEATS, Start, Tuning, World};
+use parkour::{DROP, Event, SEATS, SPRINT, Start, Tuning, World};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -34,7 +34,13 @@ fn held(seat: u32, frame: u64) -> Input {
         look: if at.is_multiple_of(97) { (60, 0) } else { (0, 0) },
         ..Input::NONE
     };
+    let input = if (at / 400).is_multiple_of(2) { with_sprint(input) } else { input };
     if (330..334).contains(&phase) { with_drop(input) } else { input }
+}
+
+fn with_sprint(mut input: Input) -> Input {
+    input.actions |= SPRINT.bit();
+    input
 }
 
 fn with_drop(mut input: Input) -> Input {
@@ -48,7 +54,9 @@ fn ahead(seat: u32, frame: u64, press: u64) -> Input {
     let press = press + u64::from(seat) * 2;
     let on = (press..press + 40).contains(&frame);
     let late = frame > press + 60 && frame % 30 < 5;
-    Input { up: true, a: on || late, left: on && seat == 1, right: on && seat == 2, ..Input::NONE }
+    let input = Input { up: true, a: on || late, left: on && seat == 1, right: on && seat == 2, ..Input::NONE };
+    // Two of them at a sprint.
+    if seat % 2 == 1 { with_sprint(input) } else { input }
 }
 
 /// What a seat holds at a frame, and what goes with it.
@@ -207,6 +215,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
 fn tumbles(seat: u32, frame: u64, press: u64) -> Input {
     let at = frame + u64::from(seat) * 3;
     let input = Input { up: true, a: at % 97 < 3, left: at % 120 > 90, ..Input::NONE };
+    let input = if at % 70 < 45 { with_sprint(input) } else { input };
     if at >= press && (at - press) % 48 < 26 { with_drop(input) } else { input }
 }
 

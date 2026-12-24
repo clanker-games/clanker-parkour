@@ -79,7 +79,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 
 - `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. All 57 marks are got to, all 31 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
 - The same test found places between rocks where a body hung with nothing underfoot and could not leave. A runner now hops out of them, `hop_out` in `src/runner.rs`, the one change to the moves.
-- Each line is run at a hundred or so times: easy ones are made at three quarters of the run, hard ones are not, and wild ones are missed at nine tenths of it.
+- Each line is run at a hundred or so times: easy ones are made at three quarters of the run, hard ones are not, and wild ones are missed at nine tenths of it. That is with no sprint, which came later and makes nearly all of them easy: "The areas were made for the run" in `docs/moves.md`.
 - Since the moves were added, `tests/areas.rs` also has a runner hold jump all the way, and none of the gaps gets easier by it.
 - The ledge finder needed no change. Each boulder and bed of rock gives one ring of ledges that goes all the way round, `tests/ledges.rs`. Domes and heaps of sand give none, since they have no edge.
 - On the open ground nothing stands between 3.3 and 5.9 units high, which would trip a run. The causeway, which goes up by feet, is left out of that.

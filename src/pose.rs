@@ -284,7 +284,15 @@ impl Pose {
 /// How far one goes in a cycle, two steps, at a speed: a walk's are short and a run's
 /// long.
 pub fn stride(speed: f32) -> f32 {
-    10.0 + 0.4 * speed
+    // Over a run's speed the steps get quicker more than longer.
+    10.0 + 0.4 * speed - 0.2 * (speed - RUN).max(0.0)
+}
+
+/// About the speed of a full run, and how much of a sprint a speed over that is.
+const RUN: f32 = 50.0;
+
+fn sprint(speed: f32) -> f32 {
+    ease(RUN + 1.0, RUN + 16.0, speed)
 }
 
 /// How far the ball of a foot that is down goes back under the body, from `AHEAD` of it.
@@ -328,12 +336,14 @@ fn through(keys: &[[f32; 4]], ends: [[f32; 3]; 2], at: f32) -> [f32; 3] {
 /// goes over it: heel up last, off the toes.
 fn footfall(at: f32, speed: f32) -> [f32; 3] {
     let run = ease(12.0, 44.0, speed);
+    let fast = sprint(speed);
     let down = down_for(speed);
     let under = down * stride(speed);
     let ahead = AHEAD * under / UNDER;
     let stance = |share: f32| {
-        // Down on the heel at a walk and nearly flat at a run, flat, and up on the toes.
-        let pitch = mix(-0.28, -0.06, run) * (1.0 - ease(0.0, 0.25, share)) + mix(0.8, 1.05, run) * ease(0.45, 1.05, share);
+        // Down on the heel at a walk, nearly flat at a run and on the ball at a sprint, flat,
+        // and up on the toes.
+        let pitch = mix(mix(-0.28, -0.06, run), 0.2, fast) * (1.0 - ease(0.0, 0.25, share)) + mix(0.8, 1.05, run) * ease(0.45, 1.05, share);
         let way = foot(pitch);
         [ahead - under * share - way.x * FOOT, -way.z * FOOT + 0.02, pitch]
     };
@@ -343,12 +353,14 @@ fn footfall(at: f32, speed: f32) -> [f32; 3] {
     let swing = (at - down) / (1.0 - down);
     let (off, on) = (stance(1.0), stance(0.0));
     // Heel up behind, knee through, shin out and the foot going back again as it lands.
+    // At a sprint the heel is up at the seat, the knee over the hip and the shin far out.
+    let key = |walks: f32, runs: f32, sprints: f32| mix(mix(walks, runs, run), sprints, fast);
     let keys = [
         [0.0, off[0], off[1], off[2]],
-        [0.24, mix(-2.4, -4.5, run), mix(2.3, 4.3, run), mix(0.75, 1.35, run)],
-        [0.46, mix(0.2, -1.5, run), mix(1.7, 4.7, run), mix(0.25, 0.9, run)],
-        [0.66, mix(2.0, 1.7, run), mix(1.4, 4.1, run), mix(-0.05, 0.3, run)],
-        [0.86, mix(3.0, 4.0, run), mix(1.3, 2.3, run), mix(-0.25, -0.15, run)],
+        [0.24, key(-2.4, -4.5, -4.7), key(2.3, 4.3, 5.0), key(0.75, 1.35, 1.6)],
+        [0.46, key(0.2, -1.5, -0.6), key(1.7, 4.7, 5.3), key(0.25, 0.9, 0.9)],
+        [0.66, key(2.0, 1.7, 2.8), key(1.4, 4.1, 4.7), key(-0.05, 0.3, 0.3)],
+        [0.86, key(3.0, 4.0, 4.8), key(1.3, 2.3, 2.7), key(-0.25, -0.15, 0.05)],
         [1.0, on[0], on[1], on[2]],
     ];
     let back = -stride(speed) * (1.0 - down);
@@ -360,26 +372,28 @@ fn footfall(at: f32, speed: f32) -> [f32; 3] {
 pub fn going(speed: f32, phase: f32, drive: f32, bank: f32) -> Pose {
     use std::f32::consts::TAU;
     let run = ease(12.0, 44.0, speed);
+    let fast = sprint(speed);
     let down = down_for(speed);
     let wave = |at: f32| trig::sin_cos(TAU * at).1;
     // Lowest as a foot is under the body at a run and highest between steps, and the
     // other way about at a walk.
-    let bob = wave(2.0 * (phase - down * 0.48)) * mix(-0.14, 0.42, run);
+    let bob = wave(2.0 * (phase - down * 0.48)) * mix(mix(-0.14, 0.42, run), 0.32, fast);
     let sway = wave(phase - down * 0.5) * mix(0.35, 0.15, run);
-    let hips = vec3(-0.35 * drive, -sway + bank * 1.5, mix(7.15, 6.95, run) - bob);
+    let hips = vec3(-0.35 * drive, -sway + bank * 1.5, mix(7.15, 6.95, run) + 0.05 * fast - bob);
     // Hips turn after the leg that goes ahead, and shoulders against them.
     let leads = wave(phase + 0.09);
-    let lean = mix(0.05, 0.2, run) + drive;
-    let mut pose = Pose::trunk(hips, lean, bank + sway * 0.12, leads * mix(0.1, 0.2, run), -leads * mix(0.12, 0.34, run));
+    let lean = mix(0.05, 0.2, run) + 0.16 * fast + drive;
+    let mut pose = Pose::trunk(hips, lean, bank + sway * 0.12, leads * mix(0.1, 0.2, run), -leads * (mix(0.12, 0.34, run) + 0.1 * fast));
     pose.hip_right.z += wave(phase - down * 0.5) * 0.07;
     for side in 0..2 {
         let [x, z, pitch] = footfall(own_phase(phase, side), speed);
         pose.step(side, vec3(x, SIDES[side] * mix(0.95, 0.55, run) + bank * 0.8, z), pitch);
         // An arm goes with the leg of the other side, its elbow bent.
         let ahead = -SIDES[1 - side] * leads;
-        let raised = ahead * mix(0.4, 0.92, run) - mix(0.0, 0.12, run) - lean * 0.6;
-        let bent = mix(0.45, 1.6, run) + ahead * mix(0.15, 0.4, run);
-        pose.arm(side, raised, 0.16 - ahead * 0.06, bent, ahead.max(0.0) * 0.45 * run + 0.1);
+        // At a sprint the hands go from the hip to the chin.
+        let raised = ahead * (mix(0.4, 0.92, run) + 0.33 * fast) - mix(0.0, 0.12, run) - lean * 0.6 + 0.05 * fast;
+        let bent = mix(0.45, 1.6, run) + 0.1 * fast + ahead * mix(0.15, 0.4, run);
+        pose.arm(side, raised, 0.16 - ahead * 0.06, bent, ahead.max(0.0) * 0.45 * (run - 0.55 * fast) + 0.1);
     }
     pose
 }
@@ -411,6 +425,8 @@ fn flying(rise: f32, lead: usize, speed: f32, time: u32) -> Pose {
     let down = ease(4.0, 46.0, -rise);
     let fast = ease(8.0, 40.0, speed);
     let long = ease(85.0, 150.0, -rise);
+    // Off a sprint the legs are further apart.
+    let wide = 1.0 + 0.25 * sprint(speed);
     let spread = (up, down, 1.0 - up - down);
     let by = |a: f32, b: f32, c: f32| a * spread.0 + b * spread.1 + c * spread.2;
     let turn = if lead == 0 { 1.0 } else { -1.0 };
@@ -418,8 +434,8 @@ fn flying(rise: f32, lead: usize, speed: f32, time: u32) -> Pose {
     let mut pose = Pose::trunk(vec3(0.0, 0.0, by(7.3, 7.2, 7.5)), lean, 0.0, turn * 0.16 * fast, -turn * 0.2 * fast);
     pose.face = unit(vec3(1.0, 0.0, by(0.05, -0.45, -0.15)));
     let other = 1 - lead;
-    let leading = vec3(by(2.4, 2.9, 3.3) * mix(0.35, 1.0, fast), SIDES[lead] * 0.9, by(4.0, 1.7, 3.4) + 0.4 * (1.0 - fast));
-    let trailing = vec3(by(-3.9, 0.3, -2.7) * mix(0.3, 1.0, fast), SIDES[other] * 1.0, by(1.4, 1.5, 3.2));
+    let leading = vec3(by(2.4, 2.9, 3.3) * mix(0.35, wide, fast), SIDES[lead] * 0.9, by(4.0, 1.7, 3.4) + 0.4 * (1.0 - fast));
+    let trailing = vec3(by(-3.9, 0.3, -2.7) * mix(0.3, wide, fast), SIDES[other] * 1.0, by(1.4, 1.5, 3.2));
     pose.step(lead, leading, by(0.35, 0.05, 0.1));
     pose.step(other, trailing, by(1.25, 0.25, 0.9));
     // The arm across from the leading leg goes up with it, then both are out for balance.

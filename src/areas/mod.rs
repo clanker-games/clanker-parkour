@@ -13,7 +13,8 @@
 //! level and 43 up to a roof 14 higher, or 40 and 34 at three quarters of the run,
 //! and a hop from a ledge finds one up to 12 over it. With jump held at a wall a run gets
 //! hands on 35, and over 74 to 100 along one, a bar half way over 58 to 73, and a jump
-//! off a vault over 56. `examples/lines.rs` measures it.
+//! off a vault over 56. `examples/lines.rs` measures it. All that is at a run: a sprint gets
+//! a third further, 70 for a jump on the level.
 //! A slide goes under what has 8.4 or more under it, 9.6 here, and 43 far on the level; a run
 //! wants 14.4. Off anything over 56 a landing wants a roll, and over 112 nothing helps.
 //! Nothing stands 3.2 to 6 high where feet go, since that is what trips a run:

@@ -24,7 +24,7 @@ fn climbs(town: &Town, building: &Building, along: f32) -> f32 {
     let mut highest: f32 = 0.0;
     for step in 0..1500 {
         // A press every sixth of a second.
-        let want = Want { go: wall, jump: step % 10 == 0, drop: false };
+        let want = Want { go: wall, jump: step % 10 == 0, drop: false, sprint: false };
         runner.step(town.place(), &moves, want, &mut Vec::new());
         if runner.mode == Mode::Ground {
             highest = highest.max(runner.pos.z);

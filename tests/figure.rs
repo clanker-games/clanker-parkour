@@ -33,7 +33,7 @@ fn ball(joints: &Joints, side: usize) -> Vec3 {
 }
 
 /// Runs, stops, turns, jumps and climbs, in places of every kind.
-const RUNS: [(Start, &str); 7] = [
+const RUNS: [(Start, &str); 9] = [
     (Start::Street, "wait:20 up:90 wait:30 up:20 ~500,0:3 up:60 down:60 wait:40"),
     (Start::Street, "up:60 up+a:3 up:70 a wait:60"),
     (Start::Wall, "up:30 up+a:4 wait:50 a wait:55 a wait:55 right:20 drop:3 wait:40 left:30 down+a:4 wait:60"),
@@ -41,13 +41,21 @@ const RUNS: [(Start, &str); 7] = [
     (Start::Hill, "up:200 up+a:3 up:60 wait:20"),
     (Start::Canyon, "up:120 up+a:12 up:90"),
     (Start::Roof, "drop:2 wait:60 a wait:40 up:40"),
+    (Start::Street, "up:30 up+sprint:80 up:40 up+sprint:40 up+sprint+a:3 up+sprint:60 up+sprint+drop:50 up+sprint:50 wait:40"),
+    (Start::Park, "up+sprint:60 up+sprint+a:20 up+sprint:90 left+sprint:50 down+sprint:50"),
 ];
 
 #[test]
 fn a_foot_that_is_down_stays_where_it_is_and_one_that_is_not_is_off_the_ground() {
-    let run = frames(Start::Street, "up:200");
+    stays("up:200", 30);
+    stays("up+sprint:160", 50);
+}
+
+/// Every step of a run on the level, once it is `from` steps in.
+fn stays(script: &str, from: usize) {
+    let run = frames(Start::Street, script);
     let (mut downs, mut both_up) = (0, 0);
-    for pair in run[30..].windows(2) {
+    for pair in run[from..].windows(2) {
         let [(_, before, was), (runner, now, is)] = pair else { unreachable!() };
         both_up += u32::from(!is[0] && !is[1]);
         for side in 0..2 {
@@ -63,7 +71,7 @@ fn a_foot_that_is_down_stays_where_it_is_and_one_that_is_not_is_off_the_ground()
             }
         }
     }
-    let steps = run.len() - 30;
+    let steps = run.len() - from;
     assert!(downs > steps / 4, "feet are down for {downs} of {steps}");
     assert!(both_up > steps as u32 / 5, "a run has both feet off the ground at times: {both_up}");
 }

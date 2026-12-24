@@ -53,11 +53,11 @@ pub fn go(way: Vec2) -> Want {
 }
 
 pub fn jump(way: Vec2) -> Want {
-    Want { go: way, jump: true, drop: false }
+    Want { go: way, jump: true, drop: false, sprint: false }
 }
 
 pub fn drop_with(way: Vec2) -> Want {
-    Want { go: way, jump: false, drop: true }
+    Want { go: way, jump: false, drop: true, sprint: false }
 }
 
 pub fn stands(at: Vec3, way: Vec2) -> Runner {

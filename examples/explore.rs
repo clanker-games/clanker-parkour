@@ -1,6 +1,6 @@
 //! What runners reach by presses alone in each area, or in those named:
 //! `cargo run -q --release --example explore -- [AREA ...]`. `SLOW=1` is for a player
-//! who never quite runs flat out.
+//! who never quite runs flat out, and else they run and sprint.
 
 use parkour::town::town;
 use parkour::{Start, Tuning};
@@ -14,6 +14,7 @@ fn main() {
     let mut moves = Tuning::default().moves;
     if std::env::var_os("SLOW").is_some() {
         moves.run_speed *= parkour::areas::EASY;
+        moves.sprint_speed = moves.run_speed;
     }
     for (name, start) in Start::ALL {
         let Some(area) = start.area() else {

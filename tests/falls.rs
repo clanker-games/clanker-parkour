@@ -11,7 +11,7 @@ use parkour::slide::LOW;
 mod yard;
 use yard::{EAST, NORTH, SOUTH, Yard, drop_with, go, hangs, jump, stands};
 
-const STILL: Want = Want { go: Vec2::ZERO, jump: false, drop: false };
+const STILL: Want = Want { go: Vec2::ZERO, jump: false, drop: false, sprint: false };
 
 fn speed(runner: &Runner) -> f32 {
     runner.vel.ground().length()

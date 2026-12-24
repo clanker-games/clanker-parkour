@@ -3,6 +3,9 @@
 //! a jump off it, and up whatever the hands catch. What they reach is a net of
 //! places and ways between them, which says what can be got to, and what can be
 //! got to and not left.
+//!
+//! They hold sprint all the way: one who is only to run is given [`Moves`] whose sprint
+//! is no faster than the run.
 
 use std::collections::BTreeMap;
 
@@ -65,7 +68,7 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
         }
         left |= !ground;
         *held |= hanging;
-        let mut want = Want { go: way, jump: false, drop: false };
+        let mut want = Want { go: way, jump: false, drop: false, sprint: true };
         match by {
             Try::Walk => {}
             Try::Jump => want.jump = step % 10 == 0,
@@ -143,6 +146,9 @@ pub fn explore_over(
     let mut keys: BTreeMap<Key, u32> = BTreeMap::new();
     keys.insert(key(start), 0);
     let mut next = 0;
+    // One who sprints can run as well, and gets to other places by it.
+    let runs = Moves { sprint_speed: moves.run_speed, ..moves.clone() };
+    let paces = if sprints(moves) { vec![&runs, moves] } else { vec![moves] };
     while next < found.places.len() {
         let from = found.places[next];
         let off = from.ground() - middle;
@@ -169,26 +175,35 @@ pub fn explore_over(
                 if matches!(by, Try::Back) && !held {
                     continue;
                 }
-                match tries(town, moves, from, way, by, &mut held, until.is_none()) {
-                    Ok(None) => {}
-                    Ok(Some(to)) => {
-                        let count = found.places.len() as u32;
-                        let id = *keys.entry(key(to)).or_insert(count);
-                        if id == count {
-                            found.places.push(to);
-                            found.ways.push(Vec::new());
-                        }
-                        if !found.ways[next].contains(&id) {
-                            found.ways[next].push(id);
-                        }
+                for &pace in &paces {
+                    if sprints(pace) && matches!(by, Try::Walk | Try::Back) {
+                        continue;
                     }
-                    Err(at) => found.stuck.push(at),
+                    match tries(town, pace, from, way, by, &mut held, until.is_none()) {
+                        Ok(None) => {}
+                        Ok(Some(to)) => {
+                            let count = found.places.len() as u32;
+                            let id = *keys.entry(key(to)).or_insert(count);
+                            if id == count {
+                                found.places.push(to);
+                                found.ways.push(Vec::new());
+                            }
+                            if !found.ways[next].contains(&id) {
+                                found.ways[next].push(id);
+                            }
+                        }
+                        Err(at) => found.stuck.push(at),
+                    }
                 }
             }
         }
         next += 1;
     }
     found
+}
+
+fn sprints(moves: &Moves) -> bool {
+    moves.sprint_speed > moves.run_speed
 }
 
 /// Whether `p` is within a step or two of `at`.
@@ -238,7 +253,7 @@ pub fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, holds: bo
     let mut did = Vec::new();
     let mut left = false;
     for step in 0..400 {
-        let mut want = Want { go: way, jump: false, drop: false };
+        let mut want = Want { go: way, jump: false, drop: false, sprint: true };
         match runner.mode {
             Mode::Ground if left => return Some(runner.pos),
             Mode::Ground => {
@@ -323,7 +338,7 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             let gap = gap - runner.vel.ground() * lead;
             if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() }
         };
-        let mut want = Want { go: way, jump: false, drop: false };
+        let mut want = Want { go: way, jump: false, drop: false, sprint: true };
         if matches!(trick.by, By::Vault | By::Under) && done && gap.dot(way) < 4.0 {
             return Some(runner.pos.ground().at_height(to.z));
         }

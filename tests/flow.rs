@@ -276,7 +276,7 @@ fn the_same_wall_is_not_run_on_twice() {
     let mut did = Vec::new();
     for step in 0..400 {
         // Every press there is, always back at it.
-        did.extend(yard.step(&mut runner, Want { go: way, jump: step % 24 < 20, drop: false }));
+        did.extend(yard.step(&mut runner, Want { go: way, jump: step % 24 < 20, drop: false, sprint: false }));
         if runner.mode == Mode::Ground && step > 20 {
             break;
         }
@@ -306,7 +306,7 @@ fn a_lane_is_run_from_wall_to_wall_and_is_no_way_up() {
             }
             // Off each wall soon after feet are on it, with the stick at the next.
             let press = !(on && step % 12 == 0);
-            did.extend(yard.step(&mut runner, Want { go: vec2(0.85, side * 0.5).normalized(), jump: press, drop: false }));
+            did.extend(yard.step(&mut runner, Want { go: vec2(0.85, side * 0.5).normalized(), jump: press, drop: false, sprint: false }));
             highest = highest.max(runner.pos.z);
             if runner.pos.x > 380.0 {
                 break;
@@ -526,7 +526,7 @@ fn a_row_of_bars_is_crossed_without_a_foot_on_the_ground() {
         for _ in 0..900 {
             // Let go on the way up, a little after the lowest.
             let press = matches!(runner.mode, Mode::Swing { angle, speed, .. } if angle > 0.55 && speed > 0.0);
-            did.extend(yard.step(&mut runner, Want { go: NORTH, jump: press, drop: false }));
+            did.extend(yard.step(&mut runner, Want { go: NORTH, jump: press, drop: false, sprint: false }));
             if runner.mode == Mode::Ground {
                 break;
             }
@@ -549,7 +549,7 @@ fn a_vault_a_jump_off_it_a_wall_and_a_ledge_are_one_run() {
     for _ in 0..400 {
         let near = runner.pos.y < 14.0 && runner.pos.z < 30.0;
         let holds = near && !matches!(runner.mode, Mode::Hang { .. });
-        did.extend(yard.step(&mut runner, Want { go: NORTH, jump: holds, drop: false }));
+        did.extend(yard.step(&mut runner, Want { go: NORTH, jump: holds, drop: false, sprint: false }));
         if runner.mode == Mode::Ground && runner.pos.z == 35.0 {
             break;
         }
@@ -577,7 +577,7 @@ fn off_a_wall_to_a_bar_and_off_a_bar_to_a_wall() {
     let mut did = Vec::new();
     for _ in 0..200 {
         let want = match runner.mode {
-            Mode::Ground => Want { go: NORTH, jump: runner.pos.y < 9.0, drop: false },
+            Mode::Ground => Want { go: NORTH, jump: runner.pos.y < 9.0, drop: false, sprint: false },
             Mode::Wall { .. } if runner.vel.z < 25.0 => jump(SOUTH),
             Mode::Wall { .. } => go(NORTH),
             _ if did.contains(&Did::Kicked) => go(SOUTH),
@@ -595,7 +595,7 @@ fn off_a_wall_to_a_bar_and_off_a_bar_to_a_wall() {
     let mut did = Vec::new();
     for _ in 0..140 {
         let want = match runner.mode {
-            Mode::Swing { angle, .. } => Want { go: NORTH, jump: angle > 0.5, drop: false },
+            Mode::Swing { angle, .. } => Want { go: NORTH, jump: angle > 0.5, drop: false, sprint: false },
             _ => jump(vec2(-0.45, -1.0).normalized()),
         };
         did.extend(yard.step(&mut runner, want));

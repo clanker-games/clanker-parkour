@@ -13,7 +13,7 @@
 //! - Drop, pressed on the ground, is a slide at a run, and else down over an edge to
 //!   hang. Pressed just before a landing it is a roll.
 //!
-//! It is moved by a [`Want`], a way to go on the ground and two buttons, and knows
+//! It is moved by a [`Want`], a way to go on the ground and three buttons, and knows
 //! nothing of a camera, a mouse or a view, so it is the same seen from behind or
 //! through its eyes. Runners do not know of one another: any number hang from one
 //! ledge and none is in another's way.
@@ -72,6 +72,8 @@ pub struct Moves {
     pub run_gain: f32,
     pub run_stop: f32,
     pub run_ease: f32,
+    pub sprint_speed: f32,
+    pub sprint_gain: f32,
     pub air_gain: f32,
     pub gravity: f32,
     pub fall_most: f32,
@@ -144,6 +146,7 @@ pub struct Want {
     pub go: Vec2,
     pub jump: bool,
     pub drop: bool,
+    pub sprint: bool,
 }
 
 /// What a runner is at.
@@ -256,6 +259,9 @@ pub struct Runner {
     /// How low its head is, from 0 on its feet to 1 on the ground, for the camera.
     #[serde(default)]
     pub low: f32,
+    /// How much faster than a run it goes, from 0 to 1 at a full sprint, for the camera.
+    #[serde(default)]
+    pub rush: f32,
     /// The body of one who is down, as it lies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limp: Option<Box<Limp>>,
@@ -362,6 +368,7 @@ impl Runner {
             roll_kept: 0,
             roll_wait: 0,
             low: 0.0,
+            rush: 0.0,
             limp: None,
         }
     }
@@ -450,6 +457,12 @@ impl Runner {
         if self.low < 0.01 {
             self.low = 0.0;
         }
+        let over = self.vel.ground().length() - moves.run_speed;
+        let rush = (over / (moves.sprint_speed - moves.run_speed).max(1.0)).clamp(0.0, 1.0);
+        self.rush += (rush - self.rush) * 0.07;
+        if self.rush < 0.01 {
+            self.rush = 0.0;
+        }
     }
 
     pub(crate) fn face(&mut self, way: Vec2, most: f32) {
@@ -537,7 +550,12 @@ impl Runner {
         // More speed than the run's, from a swing or off a wall, goes a little at a
         // time for one who runs on with it.
         let over = now.length() - moves.run_ease * DT;
-        let most = if want.go.dot(now) > 0.7 * now.length() { over.max(moves.run_speed) } else { moves.run_speed };
+        // A sprint grows out of a full run, on the ground alone, and what comes after it
+        // has its speed as it would any other.
+        let on = want.go.dot(now) > 0.7 * now.length();
+        let sprint = (now.length() + moves.sprint_gain * DT).min(moves.sprint_speed);
+        let own = if want.sprint && on { sprint.max(moves.run_speed) } else { moves.run_speed };
+        let most = if on { over.max(own) } else { own };
         let level = toward(now, want.go * most, gain * DT);
         self.vel = level.at_height(0.0);
         self.pos = self.pos + self.vel * DT;

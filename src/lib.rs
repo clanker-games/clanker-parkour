@@ -59,6 +59,15 @@ const BAR: HintBar = HintBar { actions: World::ACTIONS, ..HintBar::new(Rect::new
 pub const DROP: Act = Act::of(World::ACTIONS, "drop");
 pub const LEDGES: Act = Act::of(World::ACTIONS, "ledges");
 pub const VIEW: Act = Act::of(World::ACTIONS, "view");
+pub const SPRINT: Act = Act::of(World::ACTIONS, "sprint");
+
+/// The keys that drop begins on, the first the one a hint names. In a browser Ctrl with
+/// W, which is the way ahead, shuts the page, and a page is not asked: there it is C
+/// alone.
+pub const fn drop_action(browser: bool) -> Action {
+    let action = Action::new("drop", "Slide, roll, drop or hang from an edge").pad(Bind::PadEast);
+    if browser { action.key(Bind::C) } else { action.key(Bind::Ctrl).key(Bind::C) }
+}
 
 /// How a runner is seen. The game is the same in both.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -176,6 +185,7 @@ pub struct Tuning {
     pub camera_back: f32,
     pub camera_up: f32,
     pub camera_angle: f32,
+    pub camera_rush: f32,
     pub look_speed: f32,
     pub moves: Moves,
 }
@@ -265,7 +275,7 @@ impl Seat {
     fn want(&self, input: &Input) -> Want {
         let ahead = Vec2::from_angle(self.heading);
         let go = ahead * -input.axis_y() + ahead.perpendicular() * input.axis_x();
-        Want { go: go.normalized(), jump: input.a, drop: input.held(DROP) }
+        Want { go: go.normalized(), jump: input.a, drop: input.held(DROP), sprint: input.held(SPRINT) }
     }
 
     /// The way the view looks, of length 1.
@@ -288,7 +298,7 @@ impl Seat {
                 geom::lerp(head, wanted, share)
             }
         };
-        Camera3::look(eye, eye + looks * 100.0).angle(tuning.camera_angle)
+        Camera3::look(eye, eye + looks * 100.0).angle(tuning.camera_angle + tuning.camera_rush * self.runner.rush)
     }
 }
 
@@ -367,7 +377,8 @@ impl World {
                 hints.push(Hint::key("{drop}", "just before you land: roll"));
             }
             _ => {
-                hints.push(Hint::key(buttons::A, "jump, or hold to run on a wall"));
+                hints.push(Hint::key(buttons::A, "jump, hold to run on a wall"));
+                hints.push(Hint::key("{sprint}", "sprint"));
                 let slides = seat.runner.vel.ground().length() >= self.tuning.moves.slide_speed;
                 hints.push(Hint::key("{drop}", if slides { "slide" } else { "hang from an edge" }));
             }
@@ -397,9 +408,10 @@ impl Game for World {
 
     /// New ones go at the end: a replay has them by their place.
     const ACTIONS: &'static [Action] = &[
-        Action::new("drop", "Drop, hang from an edge, slide or roll").key(Bind::Shift).key(Bind::C).pad(Bind::PadEast),
+        drop_action(cfg!(target_arch = "wasm32")),
         Action::new("ledges", "Show ledges").key(Bind::Tab).pad(Bind::PadNorth),
         Action::new("view", "Change the view").key(Bind::V).pad(Bind::PadRB),
+        Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
@@ -574,6 +586,7 @@ impl Game for World {
         goals.reach("along_a_wall", matches!(runner.mode, Mode::Wall { side, .. } if side != 0.0));
         goals.reach("up_a_wall", matches!(runner.mode, Mode::Wall { side: 0.0, .. }));
         goals.reach("under_a_bar", matches!(runner.mode, Mode::Swing { .. }));
+        goals.reach("at_a_sprint", runner.mode == Mode::Ground && runner.rush > 0.9);
         goals.reach("in_a_slide", matches!(runner.mode, Mode::Slide { .. }));
         goals.reach("in_a_roll", matches!(runner.mode, Mode::Roll { .. }));
         goals.reach("down", matches!(runner.mode, Mode::Down { .. }));
@@ -584,7 +597,7 @@ impl Game for World {
     fn next_move(&self, rng: &mut Rng) -> Option<Move> {
         let held = [
             "up", "up", "up", "up+a", "up+a", "up+left", "up+right", "left", "right", "down", "a", "left+a",
-            "right+a", "down+a", "drop", "up+drop",
+            "right+a", "down+a", "drop", "up+drop", "up+sprint", "up+sprint", "up+sprint+a", "up+sprint+drop",
         ];
         let turn = if rng.chance(0.4) { format!("~{},0 ", rng.range_i32(-900, 900)) } else { String::new() };
         let script = format!("{turn}{}:{} wait", held[rng.index(held.len())], rng.range_i32(2, 70));
