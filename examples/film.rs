@@ -16,7 +16,7 @@ fn main() {
         panic!("NAME START SCRIPT FROM EVERY [SIDE FAR UP]");
     };
     let place: Vec<f32> = start.split(',').filter_map(|text| text.parse().ok()).collect();
-    let start = Start::ALL.into_iter().find(|(word, _)| word == start).map_or(Start::Street, |(_, start)| start);
+    let start = Start::ALL.into_iter().find(|(word, _)| word == start).map_or(Start::Home, |(_, start)| start);
     let number = |at: usize, or: f32| rest.get(at).map_or(or, |text| text.parse().expect("a number"));
     let (side, far, up) = (number(0, 90.0), number(1, 36.0), number(2, 10.0));
     let every: usize = every.parse().expect("a number of steps");

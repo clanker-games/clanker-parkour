@@ -163,7 +163,7 @@ fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
         (0.0, "up:60 up+a:3 up:7 up+sprint:3 up:120", "dive"),
     ] {
         let script = Script::parse_for::<World>(script).expect("a valid script");
-        let mut world = World::new(1, Tuning::default());
+        let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
         world.seats[0].as_mut().expect("a player").runner.pos.z += high;
         let (mut last, mut did): (Option<(Runner, Joints)>, bool) = (None, false);
         for frame in 0..script.len() {
@@ -201,7 +201,7 @@ fn hands_are_on_the_bar_and_the_body_clear_of_it_on_the_way_under() {
     // Down the lane of the three frames in the park, whose bars are three.
     let trick = town().tricks.iter().find(|trick| trick.name == "the three frames").expect("it is there");
     let way = (trick.to - trick.from).ground();
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
     let seat = world.seats[0].as_mut().expect("a player");
     seat.runner = Runner::new(trick.from, way.angle());
     seat.heading = way.angle();

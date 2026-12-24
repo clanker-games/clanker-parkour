@@ -16,6 +16,7 @@ use town::{Town, town};
 
 pub mod areas;
 pub mod bar;
+pub mod build;
 pub mod details;
 pub mod dive;
 pub mod dress;
@@ -23,6 +24,7 @@ pub mod fall;
 pub mod figure;
 pub mod gait;
 pub mod geom;
+pub mod home;
 pub mod ledge;
 pub mod marks;
 pub mod people;
@@ -84,6 +86,7 @@ pub enum View {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Start {
+    Home,
     Street,
     Wall,
     Roof,
@@ -103,7 +106,8 @@ pub enum Start {
 
 impl Start {
     /// Every start, by its name in `tuning.toml`.
-    pub const ALL: [(&'static str, Start); 15] = [
+    pub const ALL: [(&'static str, Start); 16] = [
+        ("home", Start::Home),
         ("street", Start::Street),
         ("wall", Start::Wall),
         ("roof", Start::Roof),
@@ -124,7 +128,7 @@ impl Start {
     /// The area it is in, or none for the street's.
     pub fn area(self) -> Option<Area> {
         Some(match self {
-            Start::Street | Start::Wall | Start::Roof | Start::Tower | Start::Bridge => return None,
+            Start::Home | Start::Street | Start::Wall | Start::Roof | Start::Tower | Start::Bridge => return None,
             Start::Hill => Area::Hill,
             Start::Medina => Area::Medina,
             Start::Roofs => Area::Roofs,
@@ -141,6 +145,9 @@ impl Start {
     /// A seat's place: on the ground or a roof, and the way it faces.
     pub fn slot(self, seat: usize) -> (Vec3, f32) {
         let town = town();
+        if self == Start::Home {
+            return home::slot(seat);
+        }
         let aside = (seat as f32 - 1.5) * 9.0;
         if let Some(area) = self.area() {
             // Side by side, and all looking the same way.
@@ -342,6 +349,7 @@ impl World {
             .shadows(SHADOW_REACH);
         town.draw(d, camera.from, self.tick);
         dress::draw_far(d, self.tick);
+        home::draw(d, camera.from, self.tick);
         for (other, player) in self.seats.iter().enumerate() {
             let Some(player) = player else {
                 continue;

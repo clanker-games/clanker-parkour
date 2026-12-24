@@ -191,7 +191,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
     // All four go at each of the places made for the moves, a stride apart.
     let mut all = Seen::default();
     for trick in &town().tricks {
-        let mut world = World::new(1, Tuning::default());
+        let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
         world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
         let way = (trick.to - trick.from).ground();
         for (index, seat) in world.seats.iter_mut().enumerate() {
@@ -296,7 +296,7 @@ fn four_friends_dive_and_go_under_bars_on_one_world() {
                 let back = way.normalized() * (index as f32 * -2.0 - back as f32 * 5.0);
                 Some((trick.from + back.at_height(0.0), way.angle()))
             };
-            go(World::new(1, Tuning::default()), &at);
+            go(World::new(1, Tuning { start: Start::Street, ..Tuning::default() }), &at);
         }
     }
     println!("{} dives, {} ways under a bar, {} rolls, {} falls", all.dives, all.unders, all.rolls, all.falls);

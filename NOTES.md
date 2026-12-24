@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Home: everyone starts in a loft at the end of the street, with a door to the road, a bed each, a sofa, windows to vault out of and a hatch to the roof.
 - Sprint: hold Shift, or RT on a gamepad, to go a third faster for as long as you like. Jumps, vaults, wall runs, slides and rolls all keep the speed, so a leap off a sprint gets over gaps a run never did.
 - The island is remade for the sprint. What is easy is still easy at a run, and you can get everywhere at one. The hard gaps now want a good sprint, off a long roof or a short one, up, down or on to a post, and the nearly impossible ones a sprint and a press that are just right.
 - Long lines to run at a sprint without a stop: follow the painted arrows over the market, down the white houses, through the building site to the harbor, off the tall houses with a roll into the street, down the boxes and over the boat, along the stacks and the sea, round the boulders of the wood, from the ruins over the gorge, out along the park's boxes, and off the roof of the flats out to sea.

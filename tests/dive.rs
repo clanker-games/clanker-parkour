@@ -466,7 +466,7 @@ fn yard_step(yard: &Yard, runner: &mut Runner, jump: bool) {
 #[test]
 fn the_dive_and_the_way_under_are_on_the_buttons_and_the_hints_say_so() {
     let script = Script::parse_for::<World>("up:60 up+a:3 up:7 up+sprint:3 up:10 up+drop:6 up:60").expect("a valid script");
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, Tuning { start: parkour::Start::Street, ..Tuning::default() });
     let (mut events, mut said) = (Vec::new(), Vec::new());
     for frame in 0..script.len() {
         world.step(&script.input_at(frame), &mut events);

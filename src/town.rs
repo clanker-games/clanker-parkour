@@ -429,8 +429,10 @@ impl Town {
     pub fn whole(buildings: Vec<Building>) -> Town {
         let mut parts = Vec::new();
         let Named { marks, lines, tricks, flows } = areas::build(&mut parts);
+        crate::home::build(&mut parts);
         let mut town = Town { marks, lines, tricks, flows, ..Town::on(parts, buildings) };
         town.dress = dress::set(&town);
+        crate::home::dress(&mut town.dress);
         town.looks = looks(&town.parts, &town.dress);
         town
     }

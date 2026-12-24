@@ -45,6 +45,7 @@ fn main() {
     let tick = std::env::var("TICK").map_or(0, |tick| tick.parse().expect("a step"));
     town().draw(&mut d, if far { at } else { from }, tick);
     parkour::dress::draw_far(&mut d, tick);
+    parkour::home::draw(&mut d, from, tick);
     for (seat, one) in std::env::var("WHO").unwrap_or_default().split_whitespace().enumerate() {
         let at = place(one);
         let toward: f32 = one.split(',').nth(3).expect("a way to face").parse().expect("degrees");
