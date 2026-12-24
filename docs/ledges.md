@@ -29,7 +29,7 @@ Each can be changed, most by a number.
 | Do friends get in each other's way? | No. Any number hang in one place, and no runner's step reads another's. |
 | What does a fall cost? | Nothing yet. Out of the town is back to the start. |
 
-## Open, and Matthew's
+## Open, and the owner's
 
 1. Catching by itself, or only with a button held. By itself is easier, and a button gives more to master.
 2. Seen from behind or through the eyes. Both are there, `V` in the game, and the moves are the same in both.
