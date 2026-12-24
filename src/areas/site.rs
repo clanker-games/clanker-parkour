@@ -86,6 +86,9 @@ pub(super) fn build(b: &mut Build) {
         }
         z += 11.0;
     }
+    // Behind the rungs of the side one comes from there is a plate, so that they are a ladder
+    // and no bars to swing through.
+    crane.block(vec3(-5.2, 0.0, 27.0), vec3(1.2, 12.0, top - 27.0), paint::SLATE);
     crane.block(vec3(0.0, 0.0, top), vec3(18.0, 18.0, 2.1), paint::SLATE);
     // North, over the roofs, and its weights the other way.
     crane.block(vec3(0.0, -JIB / 2.0, top + 0.4), vec3(7.0, JIB, 2.0), paint::GOLD);
@@ -159,7 +162,7 @@ pub(super) fn build(b: &mut Build) {
     b.line("the top floor to the crane", Level::Wild, vec3(20.0, -74.0, 96.0), vec3(152.0, -74.0, 91.0));
     // From the gate over the bricks, up the ramp and along the boards, off their end to a
     // stack of pallets, and round by the huts to the harbor.
-    b.block(vec3(141.0, -14.0, 0.0), vec3(14.0, 26.0, 11.0), paint::BAMBOO);
+    b.block(vec3(140.0, -14.0, 0.0), vec3(16.0, 26.0, 11.0), paint::BAMBOO);
     b.flow("through the site to the harbor", Level::Hard, vec3(-190.0, -21.0, 0.0), &[
         (Go::Run, vec3(-60.0, -21.0, 18.0)),
         (Go::Leap, vec3(24.0, -21.0, 18.0)),

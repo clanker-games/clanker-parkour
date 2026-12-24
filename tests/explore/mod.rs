@@ -534,7 +534,7 @@ fn makes(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, press: u32
         match runner.mode {
             Mode::Ground if left => return there(runner.pos),
             // Off the edge with no press, or none that did anything.
-            _ if !left && (runner.pos.z < from.z - 6.0 || step > press + 40) => return false,
+            _ if !left && (runner.pos.z < from.z - 9.0 || step > press + 40) => return false,
             Mode::Air => {
                 left |= did.contains(&Did::Jumped);
                 let gap = to.ground() - runner.pos.ground() - runner.vel.ground() * 0.2;
@@ -543,7 +543,7 @@ fn makes(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, press: u32
             Mode::Hang { .. } | Mode::Swing { .. } => return left && there(runner.pos + vec3(0.0, 0.0, RUNNER.reach)),
             Mode::Vault { from, way, end, top, .. } => return left && there((from.ground() + way * end).at_height(top)),
             Mode::Ground | Mode::Way { .. } | Mode::Wall { .. } => {}
-            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return false,
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => return false,
         }
         runner.step(place, moves, want, &mut did);
     }

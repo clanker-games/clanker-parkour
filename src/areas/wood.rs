@@ -23,16 +23,16 @@ const YELLOW: [Stone; 8] = [
 const BLUE: [Stone; 5] = [
     (-58.0, 110.0, 0, 1.15, 0.7),
     (-120.0, 124.0, 2, 1.0, 1.9),
-    (-178.0, 76.0, 5, 1.1, 0.2),
+    (-190.0, 70.0, 5, 1.1, 0.2),
     (-160.0, 18.0, 3, 1.35, 4.4),
     (-102.0, 2.0, 1, 1.4, 2.8),
 ];
 /// Five meters up, with the far edge caught by the hands or not at all.
 const RED: [Stone; 4] = [
     (-52.0, -66.0, 2, 1.45, 1.2),
-    (-146.5, -62.0, 5, 1.6, 0.4),
+    (-164.3, -62.0, 5, 1.6, 0.4),
     (-112.0, -146.0, 0, 1.75, 2.2),
-    (-22.0, -144.0, 3, 1.9, 5.1),
+    (-23.5, -144.0, 3, 1.9, 5.1),
 ];
 
 pub(super) fn build(b: &mut Build) {
@@ -50,13 +50,15 @@ pub(super) fn build(b: &mut Build) {
     let top = |stone: &Stone| vec3(stone.0, stone.1, BOULDERS[stone.2].1 * stone.3);
     // Steps up to the blue and the red trail, and a log up the back of the red.
     b.solid(BOULDERS[6].0, vec3(-32.0, 142.0, 0.0), 1.0, 1.0);
-    b.solid(BOULDERS[4].0, vec3(-14.0, -52.0, 0.0), 0.3, 1.0);
+    b.solid(BOULDERS[4].0, vec3(-20.0, -100.0, 0.0), 0.3, 1.0);
     let mut log = |x: f32, y: f32, z: f32, turn: f32, tilt: f32, scale: f32| {
         b.solid("log", vec3(x, y, z), turn, scale).tilt = tilt;
     };
     log(34.0, -158.0, 13.0, 3.3, 0.36, 1.0);
     // A log over from the wood to the yellow ring, and one to sit on.
-    log(60.0, -60.0, -1.0, 0.5, 0.0, 1.1);
+    log(64.0, -36.0, -1.0, 0.3, 0.0, 1.1);
+    // One that came down on the first red boulder: a run up it, and off the far side.
+    log(4.0, -65.0, 14.0, 3.13, 0.4, 1.1);
     log(150.0, 120.0, -1.0, 1.9, 0.0, 1.0);
     // The old tree. Its limbs go round it as stairs do.
     let limbs = [(20.5, 2.3, 0.04), (35.0, 1.1, 0.06), (49.0, -0.1, 0.08), (63.0, -1.3, 0.1), (77.0, -2.6, 0.16), (56.0, 3.0, 0.2)];
@@ -93,7 +95,15 @@ pub(super) fn build(b: &mut Build) {
     b.solid("log", vec3(96.0, -140.0, 9.8), std::f32::consts::FRAC_PI_2, 0.75);
     b.trick("under the fallen trunk", By::Under, Level::Easy, vec3(62.0, -140.0, 0.0), vec3(126.0, -140.0, 0.0));
     b.trick("over the cut trunks", By::Vault, Level::Easy, vec3(172.0, 0.0, 0.0), vec3(90.0, 0.0, 0.0));
+    let round: Vec<(Go, Vec3)> = (1..=YELLOW.len()).map(|k| (Go::Leap, top(&YELLOW[k % YELLOW.len()]))).collect();
+    b.flow("once round the yellow ring", Level::Easy, top(&YELLOW[0]), &round);
+    b.flow("up the trunk and round the red trail", Level::Wild, vec3(80.0, -65.0, 0.0), &[
+        (Go::Run, top(&RED[0])),
+        (Go::Leap, vec3(-150.0, -62.0, 37.0)),
+        (Go::Leap, vec3(-120.0, -131.0, 35.0)),
+        (Go::Leap, vec3(-36.0, -144.0, 35.5)),
+    ]);
     b.line("yellow, three to four", Level::Easy, top(&YELLOW[2]), top(&YELLOW[3]));
     b.line("blue, two to three", Level::Hard, top(&BLUE[1]), top(&BLUE[2]));
-    b.line("red, one to two", Level::Wild, top(&RED[0]), top(&RED[1]));
+    b.line("red, one to two", Level::Wild, vec3(-43.0, -65.0, 39.0), vec3(-150.0, -62.0, 36.0));
 }

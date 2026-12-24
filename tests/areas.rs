@@ -115,7 +115,8 @@ sprints! {
 }
 
 /// The areas made anew for the sprint. The others are as they were made for the run.
-const REMADE: [Area; 6] = [Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor, Area::Concrete];
+const REMADE: [Area; 9] =
+    [Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor, Area::Concrete, Area::Cliffs, Area::Wood, Area::Canyon];
 
 /// How many steps long the time for the press has to be in a line of each kind, at the
 /// least: a third of a second, an eighth, and a thirtieth.

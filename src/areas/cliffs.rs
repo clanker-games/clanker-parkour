@@ -32,9 +32,9 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the headland", Level::Easy, head);
 
     // The stacks: a leap, a longer one, and one that is caught by the hands.
-    let near = stack(b, -108.0, 122.0, 1, &[0.95, 0.85, 0.75, 0.7, 0.62]);
-    let next = stack(b, -9.0, 134.0, 2, &[0.8, 0.72, 0.66, 0.6]);
-    let far = stack(b, -205.0, 134.0, 0, &[0.7, 0.66, 0.6, 0.55, 0.5, 0.5]);
+    let near = stack(b, -112.0, 122.0, 1, &[0.95, 0.85, 0.75, 0.66, 0.54]);
+    let next = stack(b, -2.0, 134.0, 2, &[0.8, 0.72, 0.66, 0.6]);
+    let far = stack(b, -223.5, 165.0, 0, &[0.7, 0.66, 0.6, 0.55, 0.48, 0.42]);
     b.mark("the near stack", Level::Hard, near);
     b.mark("the low stack", Level::Hard, next);
     b.mark("the far stack", Level::Wild, far);
@@ -74,10 +74,16 @@ pub(super) fn build(b: &mut Build) {
     }
 
     // A fin of rock from the low stack to one more.
-    b.block(vec3(56.0, 146.0, BED), vec3(104.0, 6.0, 78.0), paint::SLATE);
-    let last = stack(b, 130.0, 136.0, 3, &[0.8, 0.72, 0.66, 0.6]);
-    b.trick("the fin", By::Along, Level::Wild, next + vec3(-2.0, 0.0, 0.0), last);
+    b.block(vec3(84.0, 146.0, BED), vec3(130.0, 6.0, 78.0), paint::SLATE);
+    let last = stack(b, 153.0, 136.0, 3, &[0.8, 0.72, 0.66, 0.6]);
+    b.trick("the fin", By::Along, Level::Hard, next + vec3(-12.0, 0.0, 0.0), last);
     b.line("off the headland", Level::Easy, head + vec3(4.0, 20.0, 0.0), near);
     b.line("to the low stack", Level::Hard, near, next);
     b.line("to the far stack", Level::Wild, near, far);
+    b.flow("along the sea", Level::Hard, head + vec3(6.0, -40.0, 0.0), &[
+        (Go::Leap, near + vec3(-8.0, -6.0, 0.0)),
+        (Go::Leap, next),
+        (Go::Along, last),
+        (Go::Leap, vec3(176.0, 82.0, 24.0)),
+    ]);
 }

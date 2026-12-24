@@ -16,7 +16,7 @@ const TOWERS: [Tall; 9] = [
     (-130.0, 4.0, 88.0, 92.0, 96.0),
     (-6.0, 8.0, 96.0, 96.0, 96.0),
     (122.0, 2.0, 92.0, 90.0, 108.0),
-    (-136.0, -116.0, 76.0, 88.0, 120.0),
+    (-135.0, -116.0, 78.0, 88.0, 120.0),
     (0.0, -112.0, 84.0, 92.0, 132.0),
     (137.0, -114.0, 82.0, 84.0, 150.0),
 ];
@@ -145,12 +145,12 @@ pub(super) fn build(b: &mut Build) {
     // The lift house of one at the back, with nothing to hold on its walls.
     b.block(vec3(-107.0, -81.0, 120.0), vec3(16.0, 16.0, 34.0), paint::PLASTER);
     b.trick("the lift house", By::Up, Level::Easy, vec3(-160.0, -81.0, 120.0), vec3(-109.0, -81.0, 154.0));
-    b.flow("over the tall houses and down to the street", Level::Hard, vec3(-140.0, -102.0, 120.0), &[
-        (Go::Leap, vec3(-34.0, -108.0, 132.0)),
-        (Go::Run, vec3(-35.0, -76.0, 132.0)),
-        (Go::Leap, vec3(-32.0, -22.0, 96.0)),
-        (Go::Run, vec3(-34.0, 30.0, 96.0)),
-        (Go::Leap, vec3(-38.0, 104.0, 84.0)),
+    b.flow("over the tall houses and down to the street", Level::Hard, vec3(-130.0, -102.0, 120.0), &[
+        (Go::Leap, vec3(-32.0, -104.0, 132.0)),
+        (Go::Run, vec3(-36.0, -76.0, 132.0)),
+        (Go::Leap, vec3(-48.0, -16.0, 96.0)),
+        (Go::Run, vec3(-49.0, 36.0, 96.0)),
+        (Go::Leap, vec3(-51.0, 106.0, 84.0)),
         (Go::Leap, vec3(-96.0, 122.0, 72.0)),
         (Go::Roll, vec3(-124.0, 194.0, 0.0)),
     ]);

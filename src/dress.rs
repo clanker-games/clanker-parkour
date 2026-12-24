@@ -797,7 +797,7 @@ impl Set<'_> {
         // Foam round what stands in the sea, and grass on the tops of it.
         let z = WATER + 0.14;
         let mut things: Vec<(&'static str, f32, f32, f32, f32, f32)> = Vec::new();
-        for (k, (x, y, wide)) in [(-108.0, 122.0, 3.7), (-9.0, 134.0, 3.1), (-205.0, 134.0, 2.8), (130.0, 136.0, 3.1)].into_iter().enumerate() {
+        for (k, (x, y, wide)) in [(-112.0, 122.0, 3.7), (-2.0, 134.0, 3.1), (-223.5, 165.0, 2.8), (153.0, 136.0, 3.1)].into_iter().enumerate() {
             things.push(("foam", x, y, z, k as f32, wide));
         }
         things.extend([("buoy", 60.0, 180.0, WATER, 0.0, 1.0), ("parasol_a", 154.0, 66.0, 5.3, 0.0, 1.0), ("parasol_b", 136.0, 62.0, 5.3, 0.4, 0.9)]);

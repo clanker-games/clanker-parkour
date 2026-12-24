@@ -6,10 +6,12 @@ use super::*;
 use crate::shapes::{BED as THICK, BEDS, BOULDERS};
 
 /// The river, from its pool to the sea in the west.
-pub const RIVER: [Rect; 3] = [
+pub const RIVER: [Rect; 4] = [
     Rect::new(-820.0, -306.0, 250.0, 58.0),
     Rect::new(-570.0, -316.0, 90.0, 52.0),
     Rect::new(-480.0, -350.0, 66.0, 86.0),
+    // Where it is widest, by the fin and the trunks.
+    Rect::new(-726.0, -316.0, 112.0, 80.0),
 ];
 
 /// Beds of rock on one another, each a size and a step in from the last. Gives how
@@ -25,9 +27,9 @@ fn mesa(b: &mut Build, x: f32, y: f32, first: usize, sizes: &[f32], lift: f32) -
 
 pub(super) fn build(b: &mut Build) {
     // Two rows of mesas with the gorge between them, some two meters wide.
-    let west = mesa(b, -120.0, -60.0, 0, &[1.65, 1.5, 1.3], 0.0);
-    mesa(b, -112.0, -140.0, 1, &[1.62, 1.45, 1.2], 0.4);
-    let east = mesa(b, 22.0, -52.0, 2, &[1.6, 1.5, 1.35], 0.2);
+    let west = mesa(b, -130.0, -60.0, 0, &[1.65, 1.5, 1.25], 0.0);
+    mesa(b, -130.0, -140.0, 1, &[1.62, 1.45, 1.2], 0.4);
+    let east = mesa(b, 22.0, -52.0, 2, &[1.6, 1.5, 1.25], 0.2);
     let ruin = mesa(b, 30.0, -138.0, 3, &[1.7, 1.55, 1.42], 0.0);
     // Sand blown up against the west one: the easy way up.
     b.solid("heap", vec3(-176.0, 0.0, -1.0), 0.0, 1.5);
@@ -46,14 +48,13 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the top of the arch", Level::Hard, vec3(-160.0, 66.0, leg + 6.0));
 
     // Stones over the river. The near row is a stroll, and the far one is not.
-    for (k, x) in [-60.0, -58.0, -63.0, -59.0].into_iter().enumerate() {
-        let y = 72.0 + 13.0 * k as f32;
+    for (k, x) in [-60.0, -58.0, -63.0, -59.0, -61.0].into_iter().enumerate() {
+        let y = 65.0 + 14.0 * k as f32;
         b.turned(vec3(x, y, BED), vec3(9.0, 8.0, 13.0 + (k % 2) as f32), 0.3 * k as f32, paint::GRANITE);
     }
-    for (x, y, high) in [(-10.0, 78.0, 15.0), (48.0, 78.0, 15.0)] {
-        b.solid("column", vec3(x, y, BED - 60.0 + high), 0.2, 1.0);
-    }
-    b.solid("log", vec3(76.0, 80.0, 0.0), 1.25, 1.2);
+    b.block(vec3(-9.0, 78.0, BED), vec3(32.0, 10.0, 15.0), paint::GRANITE);
+    b.solid("column", vec3(75.0, 78.0, BED - 60.0 + 15.0), 0.2, 1.0);
+    b.solid("log", vec3(104.0, 80.0, 0.0), 1.25, 1.2);
     // The pool, the fall into it, and what is behind the fall.
     let brim = mesa(b, 152.0, -46.0, 1, &[1.45, 1.35, 1.2], 0.0);
     b.seen(vec3(150.0, 15.0, WATER), vec3(26.0, 1.6, brim - WATER - 0.6), paint::WATER);
@@ -63,7 +64,7 @@ pub(super) fn build(b: &mut Build) {
     }
     duck(b, vec3(176.0, 40.0, 0.0));
     b.mark("over the waterfall", Level::Easy, vec3(152.0, -50.0, brim));
-    b.mark("the far mesa", Level::Easy, vec3(-126.0, -56.0, west));
+    b.mark("the far mesa", Level::Easy, vec3(-134.0, -56.0, west));
 
     // The ruins: rooms with no roofs, walls broken off as steps, and a gate.
     let mut r = b.from(vec3(30.0, -138.0, ruin), 0.15);
@@ -95,18 +96,27 @@ pub(super) fn build(b: &mut Build) {
     }
     b.block(vec3(218.0, -60.0, 41.0), vec3(66.0, 9.0, 4.0), paint::PLASTER);
 
-    // A fin of rock over the river, and a dead trunk wedged between two more.
-    b.block(vec3(-35.0, 93.0, BED), vec3(6.0, 74.0, 56.0), paint::RED_ROCK);
-    b.trick("the red fin", By::Along, Level::Easy, vec3(-27.0, 146.0, 0.0), vec3(-27.0, 48.0, 0.0));
-    for x in [-112.0, -86.0] {
-        b.block(vec3(x, 93.0, BED), vec3(6.0, 9.0, 42.0), paint::RED_ROCK);
+    // A fin of rock over the river, and dead trunks wedged between four more.
+    b.block(vec3(-35.0, 94.0, BED), vec3(6.0, 96.0, 56.0), paint::RED_ROCK);
+    b.trick("the red fin", By::Along, Level::Easy, vec3(-27.0, 158.0, 0.0), vec3(-27.0, 42.0, 0.0));
+    for y in [80.0, 108.0] {
+        for x in [-112.0, -86.0] {
+            b.block(vec3(x, y, BED), vec3(6.0, 9.0, 42.0), paint::RED_ROCK);
+        }
+        b.plank(vec3(-112.0, y, 21.0), vec3(-86.0, y, 21.0), 2.0, 2.0, paint::WOOD);
     }
-    b.plank(vec3(-112.0, 93.0, 21.0), vec3(-86.0, 93.0, 21.0), 2.0, 2.0, paint::WOOD);
-    b.trick("the wedged trunk", By::Swing, Level::Easy, vec3(-99.0, 142.0, 0.0), vec3(-99.0, 48.0, 0.0));
-    b.line("the stones", Level::Easy, vec3(-58.0, 85.0, -2.0), vec3(-63.0, 98.0, -3.0));
-    b.line("the two columns", Level::Hard, vec3(-10.0, 78.0, -1.0), vec3(48.0, 78.0, -1.0));
-    b.line("over the gorge", Level::Hard, vec3(-80.0, -60.0, west), vec3(-20.0, -56.0, east));
-    b.line("over its wide end", Level::Wild, vec3(-88.0, -140.0, 58.2), vec3(-14.0, -138.0, ruin));
+    b.trick("the wedged trunks", By::Swing, Level::Easy, vec3(-99.0, 158.0, 0.0), vec3(-99.0, 42.0, 0.0));
+    b.flow("from the ruins to the wood", Level::Hard, vec3(56.0, -112.0, ruin), &[
+        (Go::Run, vec3(22.0, -48.0, east)),
+        (Go::Leap, vec3(-100.0, -32.0, west)),
+        (Go::Roll, vec3(-100.0, 16.0, 0.0)),
+        (Go::Swing, vec3(-99.0, 148.0, 0.0)),
+        (Go::Run, vec3(-99.0, 188.0, 0.0)),
+    ]);
+    b.line("the stones", Level::Easy, vec3(-58.0, 79.0, -2.0), vec3(-63.0, 93.0, -3.0));
+    b.line("the flat stone to the column", Level::Hard, vec3(-20.0, 78.0, -1.0), vec3(77.0, 78.0, -1.0));
+    b.line("over the gorge", Level::Hard, vec3(-126.0, -36.0, west), vec3(-8.0, -35.0, east));
+    b.line("over its wide end", Level::Wild, vec3(-126.0, -140.0, 58.2), vec3(-8.0, -138.0, ruin));
 }
 
 /// A duck of gold, for whoever looks behind the water.

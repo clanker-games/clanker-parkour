@@ -211,7 +211,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                     }
                 }
             }
-            Mode::Way { .. } | Mode::Roll { .. } | Mode::Rise { .. } | Mode::Down { .. } => {}
+            Mode::Way { .. } | Mode::Roll { .. } | Mode::Rise { .. } | Mode::Down { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => {}
         }
         pressed |= now;
         did.clear();
