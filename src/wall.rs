@@ -168,7 +168,7 @@ impl Runner {
                 return;
             }
         } else {
-            if self.vel.z <= 0.0 && self.land(place, from.z, did) {
+            if self.vel.z <= 0.0 && self.land(place, moves, want, from.z, self.vel, did) {
                 return;
             }
             // The end of a sill, say, that the head or a shoulder runs into: hands go

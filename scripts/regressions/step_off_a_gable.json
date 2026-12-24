@@ -70,7 +70,24 @@
         "swing_rest": 0.985,
         "swing_most": 1.4,
         "swing_kick": 18.0,
-        "swing_wait": 24
+        "swing_wait": 24,
+        "slide_speed": 26.0,
+        "slide_end": 16.0,
+        "slide_ease": 26.0,
+        "slide_turn": 1.6,
+        "slide_most": 95.0,
+        "slide_crawl": 14.0,
+        "slide_least": 10,
+        "fall_safe": 56.0,
+        "fall_roll": 112.0,
+        "roll_from": 20.0,
+        "roll_early": 18,
+        "roll_again": 26,
+        "roll_speed": 26.0,
+        "roll_steps": 26,
+        "down_least": 36,
+        "down_most": 100,
+        "rise_steps": 20
       }
     }
   },

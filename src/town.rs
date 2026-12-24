@@ -449,7 +449,7 @@ impl Town {
     }
 
     pub fn place(&self) -> Place<'_> {
-        Place { solids: &self.solids, ledges: &self.ledges }
+        Place { solids: &self.solids, ledges: &self.ledges, wet: areas::wet }
     }
 
     /// Everything that can be made out from `eye`: what the haze hides whole and what

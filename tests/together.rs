@@ -116,6 +116,9 @@ struct Seen {
     along: usize,
     up: usize,
     swings: usize,
+    slides: usize,
+    rolls: usize,
+    falls: usize,
 }
 
 /// `players` friends play `end` frames from `world`, and all end on the world that a
@@ -147,6 +150,9 @@ fn one_world(world: World, holds: Holds, players: u32, end: u64, again: u64) -> 
                 Event::WallRan { up: false, .. } => seen.along += 1,
                 Event::WallRan { up: true, .. } => seen.up += 1,
                 Event::Swung { .. } => seen.swings += 1,
+                Event::Slid { .. } => seen.slides += 1,
+                Event::Rolled { .. } => seen.rolls += 1,
+                Event::Fell { .. } => seen.falls += 1,
                 _ => {}
             }
         }
@@ -194,6 +200,38 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
     }
     println!("{} vaults, {} runs along, {} up, {} swings", all.vaults, all.along, all.up, all.swings);
     assert!(all.vaults > 20 && all.along > 10 && all.up > 10 && all.swings > 10);
+}
+
+/// What a seat holds who comes down from high up at a run: on ahead, and drop, for a slide
+/// or a roll, pressed `press` steps in and again and again after that.
+fn tumbles(seat: u32, frame: u64, press: u64) -> Input {
+    let at = frame + u64::from(seat) * 3;
+    let input = Input { up: true, a: at % 97 < 3, left: at % 120 > 90, ..Input::NONE };
+    if at >= press && (at - press) % 48 < 26 { with_drop(input) } else { input }
+}
+
+#[test]
+fn four_friends_slide_roll_and_tumble_on_one_world() {
+    let mut all = Seen::default();
+    for (k, (_, start)) in Start::ALL.into_iter().enumerate() {
+        let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+        world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+        for (index, seat) in world.seats.iter_mut().enumerate() {
+            let seat = seat.as_mut().expect("four are in");
+            seat.runner.pos.z += [70.0, 95.0, 120.0, 160.0][(index + k) % 4];
+            seat.heading += 1.1 * k as f32;
+        }
+        for press in [20, 44, 52, 60, 66] {
+            let (_, state, seen) = one_world(world.clone(), (tumbles, press), 4, 300, 20);
+            let sent = serde_json::to_string(&state).unwrap().len();
+            assert!(sent < 12_000, "the state is {sent} bytes");
+            all.slides += seen.slides;
+            all.rolls += seen.rolls;
+            all.falls += seen.falls;
+        }
+    }
+    println!("{} slides, {} rolls, {} falls", all.slides, all.rolls, all.falls);
+    assert!(all.slides > 100 && all.rolls > 30 && all.falls > 100);
 }
 
 #[test]

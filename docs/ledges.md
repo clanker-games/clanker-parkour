@@ -27,7 +27,7 @@ Each can be changed, most by a number.
 | What does a push at the wall do? | Climbs after a quarter of a second, `push_steps`. 0 leaves it to jump alone. |
 | What does jump do on a ledge? | Up over it where there is room to stand, and a hop where there is not. Held to a side it leaps along, held back it leaps off. |
 | Do friends get in each other's way? | No. Any number hang in one place, and no runner's step reads another's. |
-| What does a fall cost? | Nothing yet. Out of the town is back to the start. |
+| What does a fall cost? | Up to 7 m nothing, to 14 m a roll, `docs/moves.md`. Out of the town is back to the start. |
 
 ## Open, and the owner's
 

@@ -42,8 +42,9 @@ fn key(at: Vec3) -> Key {
 /// Where a runner who stands at `from` ends by one try, or `Err` where they are
 /// held by nothing they can let go of.
 ///
-/// `held` is set where hands got hold of something on the way.
-fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut bool) -> Result<Option<Vec3>, Vec3> {
+/// `held` is set where hands got hold of something on the way. Where `falls` is false one
+/// who falls too hard gets nowhere.
+fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut bool, falls: bool) -> Result<Option<Vec3>, Vec3> {
     let place = town.place();
     let mut runner = Runner::new(from, way.angle());
     let mut did = Vec::new();
@@ -102,7 +103,7 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
             }
         }
         runner.step(place, moves, want, &mut did);
-        if runner.pos.z < -60.0 {
+        if runner.pos.z < -60.0 || !falls && matches!(runner.mode, Mode::Down { .. }) {
             // Out of the island, and back at the start.
             return Ok(None);
         }
@@ -120,7 +121,8 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
     // stuck.
     for step in 0..240 {
         runner.step(place, moves, Want { jump: step % 20 == 0, drop: true, ..Want::default() }, &mut did);
-        if runner.mode == Mode::Ground {
+        // Drop held at a run is a slide, which is as good as feet, and so is getting up.
+        if matches!(runner.mode, Mode::Ground | Mode::Slide { .. } | Mode::Rise { .. }) {
             return Ok(Some(runner.pos));
         }
     }
@@ -132,7 +134,8 @@ pub fn explore(town: &Town, moves: &Moves, start: Vec3, middle: Vec2, half: Vec2
     explore_over(town, moves, start, middle, half, f32::NEG_INFINITY, None)
 }
 
-/// The same by places over `low` alone, and no further once `until` is reached.
+/// The same by places over `low` alone, and no further once `until` is reached, which
+/// is then got to with no fall that is too hard.
 pub fn explore_over(
     town: &Town, moves: &Moves, start: Vec3, middle: Vec2, half: Vec2, low: f32, until: Option<Vec3>,
 ) -> Found {
@@ -166,7 +169,7 @@ pub fn explore_over(
                 if matches!(by, Try::Back) && !held {
                     continue;
                 }
-                match tries(town, moves, from, way, by, &mut held) {
+                match tries(town, moves, from, way, by, &mut held, until.is_none()) {
                     Ok(None) => {}
                     Ok(Some(to)) => {
                         let count = found.places.len() as u32;
@@ -258,6 +261,8 @@ pub fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, holds: bo
             Mode::Vault { from, way, end, top, .. } if left => return Some((from.ground() + way * end).at_height(top)),
             Mode::Vault { .. } => {}
             Mode::Wall { .. } => (left, want.jump) = (true, holds),
+            // Too far down: that is no line.
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return None,
         }
         runner.step(place, moves, want, &mut did);
     }
@@ -378,6 +383,7 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 return done.then_some(runner.pos + vec3(0.0, 0.0, RUNNER.reach));
             }
             Mode::Way { .. } => left = true,
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return None,
         }
         held = match (trick.by, runner.mode) {
             (By::Along | By::Up, Mode::Ground) => want.jump,

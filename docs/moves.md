@@ -1,6 +1,6 @@
 # Moves
 
-Vaults, wall runs and bar swings: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
+Vaults, slides, wall runs, bar swings, and what a fall does: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
 
 ## How each is done
 
@@ -18,8 +18,12 @@ Vaults, wall runs and bar swings: how each is done, which one it is when two are
 | Up on a bar | Hang still, then Space | A |
 | Along a bar | Hold to a side | Left stick |
 | Let go of any of them | Shift or C | B |
+| Slide | Shift or C at a run, and hold it | B |
+| Out of a slide | Let go, or Space for a jump out of it | The same with A |
+| Roll out of a far fall | Shift or C in the last third of a second before landing | B |
+| Up again after a fall that was too hard | Any way to go, or Space | Left stick or A |
 
-There is no new button. Jump tapped is a jump, and jump held is what puts feet on a wall.
+There is no new button. Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the button of all that goes down: over an edge to hang, off a hold, along the ground at a run, and over a shoulder as one lands.
 
 ## Which move it is
 
@@ -28,6 +32,8 @@ The same press in the same place always does the same thing, and nothing is draw
 1. **On the ground.** A press is a jump where the jump clears what is ahead, and a vault where it would run into it. So a press near something low is never a stumble.
 2. **In the air.** Feet that land come first, then hands on a ledge or a bar, then feet on a wall.
 3. **Drop, held, is none of them.**
+4. **Drop, pressed on the ground,** is a slide at a run, from 26 units a second. Slower, or at a run right at an edge a step or two ahead, it goes down over the edge to hang, as before. Along an edge at a run it is a slide.
+5. **Drop as one lands** is a roll where the fall was from 20 units or more and the press came in the last 18 steps, and else, held on at a run, a slide.
 
 What a player did not ask for:
 
@@ -48,6 +54,33 @@ What a player did not ask for:
 - Something low that is met in the air, at the knee, is gone on over or on to at a run where hands would else have caught it and stopped.
 - One who lands at the foot of a wall that leans is put beside it.
 
+## What a fall does
+
+A fall is measured by how hard it meets the ground, given as units fallen. A jump adds its own 10 to what it is off.
+
+| The fall | What it takes |
+|---|---|
+| Up to 56 (7 m), `fall_safe` | Nothing |
+| 56 to 112 (7 to 14 m), `fall_roll` | A roll, by drop in the last 18 steps (0.3 s) before landing. It keeps the speed. With no press, or one too early, the body goes limp |
+| Over 112 (14 m) | The body goes limp, roll or not |
+| Into water, from any height | Nothing |
+
+- Two floors of a building on the street are 48, and the roof of the flats and the top floor of the site are at 98 and 96: feet take the one, a roll the others, and nothing the towers.
+- **It is a new fall after every hold.** Hands on a ledge or a bar, or feet on a wall, on the way down begin it anew. Hands catch at any speed, also at the fastest fall, 220 units a second: what they want is the stick or the body turned at the wall, within 60 degrees, and drop not held. Feet that hit a sill too narrow to stand on, turned at its wall, go past it and hands take it.
+- A slope that goes the way of the fall takes some of it.
+- One who goes limp tumbles on as they fell, is up again after 36 steps at the earliest, as soon as they press anything, and stands 20 steps after that: about a second in all. They get up where they lie. Where there is no room to stand near, in a slot between walls, they are put where they came down.
+- Many presses are not better than one: a press counts for a roll only 26 steps after the last that did.
+- One who holds no way to go is never rolled off an edge.
+- The limp body, `src/fall.rs`, is thirteen points held apart by bones, stepped by the runner's own step against the same triangles as all else. It is in the state only while someone is down, so a match agrees on every tumble. It is not the engine's physics, as Clanker ATV's crashes are, since nothing else in this game is.
+
+## Slides
+
+- A slide goes under what has 8.4 units (1 m) or more of room, `LOW` in `src/slide.rs`. A run wants 14.4.
+- It keeps the run's speed and loses 26 units a second each second: some 43 units (5.5 m) from a full run on the level. Down a slope it gains, to 95 at most, and what it has over the run's speed is lost a little at a time after it, as off a bar.
+- Under something low one stays down whatever is held, and goes on at a crawl once the speed is gone, so nothing low holds anyone.
+- A jump out of it is as high as any. Near something low it is a vault. Off an edge it is a fall like any other, and hands catch once drop is let go. Up a ramp and off its end it throws one up a little.
+- Drop held on to the ground after a jump goes on as a slide.
+
 ## Bars are found, not marked
 
 `src/bar.rs` finds them from the ledges, which are found from the triangles. A bar is two ledges back to back, no more than 3.2 units apart, where what is between them is thin and a body has room to hang under it and swing a little each way. Rails on posts, pipes between roofs, scaffold poles, beams over lanes and the arms of a mast are all bars. A thin wall is none, a rung on a wall is none, and one with another right under it is none. Under a thick pipe the body hangs lower, `Bar::low`, so that it swings clear of it.
@@ -64,6 +97,11 @@ The finder has 67 bars on the island, and none had to be marked: `cargo run -q -
 | How long is a wall run? | 60 steps at most, and it sinks | `wall_steps`, `wall_gravity` |
 | How high up a wall? | An edge at 35 | `wall_up` |
 | What does letting go of a bar add? | 18 units a second along the swing | `swing_kick` |
+| How far is a fall that costs nothing? | 56, or 7 m. 0 takes falls out of the game | `fall_safe` |
+| And with a roll? | 112, or 14 m | `fall_roll` |
+| How well timed is a roll? | Within 18 steps, 0.3 s | `roll_early` |
+| How long is one down? | 36 steps, and 20 to get up | `down_least`, `rise_steps` |
+| How far is a slide? | 43 units on the level | `slide_ease` |
 
 ## Where to try each
 

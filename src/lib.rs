@@ -16,6 +16,7 @@ use town::{Town, town};
 
 pub mod areas;
 pub mod bar;
+pub mod fall;
 pub mod figure;
 pub mod gait;
 pub mod geom;
@@ -23,8 +24,10 @@ pub mod ledge;
 pub mod marks;
 pub mod people;
 pub mod pose;
+pub mod pose_low;
 pub mod runner;
 pub mod shapes;
+pub mod slide;
 pub mod town;
 pub mod vault;
 pub mod wall;
@@ -203,6 +206,11 @@ pub enum Event {
     Kicked { seat: u32 },
     Swung { seat: u32, bar: u32 },
     Flew { seat: u32 },
+    Slid { seat: u32 },
+    Rolled { seat: u32 },
+    /// Too hard a fall: they are down.
+    Fell { seat: u32 },
+    GotUp { seat: u32 },
     /// They fell out of the town and are back at the start.
     Returned { seat: u32 },
     Joined { seat: u32 },
@@ -263,7 +271,7 @@ impl Seat {
     }
 
     fn head(&self) -> Vec3 {
-        self.runner.shown() + vec3(0.0, 0.0, 13.0)
+        self.runner.shown() + vec3(0.0, 0.0, 13.0 - 6.5 * self.runner.low)
     }
 
     pub fn camera(&self, town: &Town, tuning: &Tuning) -> Camera3 {
@@ -345,9 +353,18 @@ impl World {
                 hints.push(Hint::key(buttons::A, "jump off"));
                 hints.push(Hint::key("{drop}", "let go"));
             }
+            Mode::Slide { .. } => {
+                hints.push(Hint::key(buttons::A, "jump"));
+                hints.push(Hint::key("{drop}", "let go to stand up"));
+            }
+            Mode::Down { .. } | Mode::Rise { .. } => hints.push(Hint::key(buttons::A, "get up")),
+            Mode::Air if seat.runner.falls_hard(&self.tuning.moves) => {
+                hints.push(Hint::key("{drop}", "just before you land: roll"));
+            }
             _ => {
                 hints.push(Hint::key(buttons::A, "jump, or hold to run on a wall"));
-                hints.push(Hint::key("{drop}", "hang from an edge"));
+                let slides = seat.runner.vel.ground().length() >= self.tuning.moves.slide_speed;
+                hints.push(Hint::key("{drop}", if slides { "slide" } else { "hang from an edge" }));
             }
         }
         hints.push(Hint::key("{ledges}", "show ledges"));
@@ -445,6 +462,10 @@ impl Game for World {
                 Did::Kicked => Event::Kicked { seat: id },
                 Did::Swung { bar } => Event::Swung { seat: id, bar },
                 Did::Flew => Event::Flew { seat: id },
+                Did::Slid => Event::Slid { seat: id },
+                Did::Rolled => Event::Rolled { seat: id },
+                Did::Fell => Event::Fell { seat: id },
+                Did::GotUp => Event::GotUp { seat: id },
             }));
             if seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
@@ -520,8 +541,8 @@ impl Game for World {
                 }
             }
             // A way over an edge passes nearer to it than a body stands.
-            if !matches!(runner.mode, Mode::Way { .. } | Mode::Vault { .. }) {
-                let mut slim = runner::RUNNER.body;
+            if !matches!(runner.mode, Mode::Way { .. } | Mode::Vault { .. } | Mode::Down { .. }) {
+                let mut slim = *runner.body();
                 slim.radius *= 0.6;
                 if !town.solids.fits(&slim, pos) {
                     return Err(format!("runner {index} is in something at {pos:?}, {:?}", runner.mode));
@@ -544,6 +565,9 @@ impl Game for World {
         goals.reach("along_a_wall", matches!(runner.mode, Mode::Wall { side, .. } if side != 0.0));
         goals.reach("up_a_wall", matches!(runner.mode, Mode::Wall { side: 0.0, .. }));
         goals.reach("under_a_bar", matches!(runner.mode, Mode::Swing { .. }));
+        goals.reach("in_a_slide", matches!(runner.mode, Mode::Slide { .. }));
+        goals.reach("in_a_roll", matches!(runner.mode, Mode::Roll { .. }));
+        goals.reach("down", matches!(runner.mode, Mode::Down { .. }));
         goals.reach("on_a_roof", runner.mode == Mode::Ground && runner.pos.z > 60.0);
     }
 

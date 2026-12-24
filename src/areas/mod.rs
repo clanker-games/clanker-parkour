@@ -39,6 +39,11 @@ pub const ISLE: Rect = Rect::new(-820.0, -580.0, 1640.0, 1160.0);
 pub const BED: f32 = -16.0;
 pub const WATER: f32 = -9.0;
 
+/// Whether there is water at `at`, seen from above.
+pub fn wet(at: Vec2) -> bool {
+    !ISLE.contains(at) || canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN).any(|rect| rect.contains(at))
+}
+
 /// The part of a full run that is enough for everything easy.
 pub const EASY: f32 = 0.75;
 

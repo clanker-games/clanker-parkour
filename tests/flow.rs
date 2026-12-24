@@ -173,7 +173,7 @@ fn what_is_not_a_run_at_it_is_no_vault() {
     let mut runner = stands(vec3(-60.0, 3.0, 0.0), EAST);
     assert!(yard.hold(&mut runner, go(EAST), 120).is_empty());
     let mut runner = run_to(&yard, 60.0, 12.0);
-    assert!(yard.hold(&mut runner, drop_with(NORTH), 60).is_empty());
+    assert_eq!(yard.hold(&mut runner, drop_with(NORTH), 60), [Did::Slid]);
     let mut only = low(8.0, 2.4);
     only.moves.vault_self = 0.0;
     let mut runner = run_to(&only, 60.0, 12.0);

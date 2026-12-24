@@ -82,3 +82,28 @@ swing_rest = 0.985       # what is left of the speed each step with nothing held
 swing_most = 1.4         # radians, the furthest out it goes
 swing_kick = 18.0        # units a second that letting go adds
 swing_wait = 24          # steps a press waits for the swing to go the stick's way
+
+# Under low things and along the ground, with drop pressed at a run
+slide_speed = 26.0       # units a second it takes. Slower, drop hangs from an edge
+slide_end = 16.0         # and slower than this one is up again
+slide_ease = 26.0        # units a second squared a slide loses on the level: 43 units of
+                         # it from a full run
+slide_turn = 1.6         # radians a second it can be turned
+slide_most = 95.0        # units a second, the fastest down a slope
+slide_crawl = 14.0       # and how fast one goes on under something with no speed left
+slide_least = 10         # steps a tap slides for
+
+# Falls. A fall is measured by how hard it lands, as units fallen: 8 are a meter, and
+# a jump adds its own 10 to what it is off
+fall_safe = 56.0         # units feet take by themselves, or 0 for any fall
+fall_roll = 112.0        # units a roll takes. Harder is too hard. No fall lands harder
+                         # than 151, by fall_most
+roll_from = 20.0         # units from which a press of drop is a roll at all
+roll_early = 18          # steps before landing a press of drop is a roll
+roll_again = 26          # steps until a next press counts, so that many are not better
+roll_speed = 26.0        # units a second the least it goes on with
+roll_steps = 26          # steps it takes
+down_least = 36          # steps one who fell too hard is down before any button gets
+                         # them up, or lying still does
+down_most = 100          # and at most
+rise_steps = 20          # steps getting up takes

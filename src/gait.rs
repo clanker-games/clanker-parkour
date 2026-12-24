@@ -30,6 +30,10 @@ enum Kind {
     Vault,
     Wall,
     Swing,
+    Slide,
+    Roll,
+    Down,
+    Rise,
 }
 
 impl Kind {
@@ -42,16 +46,20 @@ impl Kind {
             Mode::Vault { .. } => Kind::Vault,
             Mode::Wall { .. } => Kind::Wall,
             Mode::Swing { .. } => Kind::Swing,
+            Mode::Slide { .. } => Kind::Slide,
+            Mode::Roll { .. } => Kind::Roll,
+            Mode::Down { .. } => Kind::Down,
+            Mode::Rise { .. } => Kind::Rise,
         }
     }
 
     /// The steps a body takes to come into it from any other.
     fn blend(self) -> f32 {
         match self {
-            Kind::Vault | Kind::Hang => 5.0,
+            Kind::Vault | Kind::Hang | Kind::Roll | Kind::Down => 5.0,
             Kind::Way | Kind::Wall => 6.0,
-            Kind::Ground | Kind::Air => 8.0,
-            Kind::Swing => 9.0,
+            Kind::Ground | Kind::Air | Kind::Slide => 8.0,
+            Kind::Swing | Kind::Rise => 9.0,
         }
     }
 }

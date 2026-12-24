@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Slide: press drop at a run and hold it, under anything a meter up, down any slope, and off it into a jump, a vault or a drop.
+- Falls count. Up to 7 meters your feet take it. Up to 14, press drop just before you land to roll out of it with all your speed. Further, or too late, and you tumble, and are up again in a second. Water is soft from any height.
+- Hands still catch a ledge on the way down, however fast you fall: turn at the wall and do not hold drop. Feet that hit a window sill on the way are no fall, hands take it.
 - Runners run like people: feet push off and stay where they land, knees come up, arms swing, and the body leans into a start and a turn. Before, a foot slid along the ground on every step.
 - Four friends you can tell apart from across the island: an orange tee and a headband, a blue jumper and a yellow cap, a green top and a ponytail, a purple hoodie and a woolly hat.
 - Every move flows into the next: a jump leads with one leg, a landing gives at the knees, and hands and feet find their hold.

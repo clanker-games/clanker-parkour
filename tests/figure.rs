@@ -138,3 +138,45 @@ fn no_part_of_a_body_jumps_from_one_place_to_another() {
     // The most is one who leaps back off a wall, and is turned right round in nine steps.
     assert!(worst.iter().all(|most| most.0 < 3.5), "{worst:?}");
 }
+
+#[test]
+fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
+    // Down on to the open street from as high as the first number.
+    for (high, script, does) in [
+        (0.0, "up:60 up+drop:50 up:30", "slide"),
+        (90.0, "up:56 up+drop:6 up:70", "roll"),
+        (90.0, "up:62 wait:20 up:120", "down"),
+        (150.0, "wait:200 up:20", "down"),
+    ] {
+        let script = Script::parse_for::<World>(script).expect("a valid script");
+        let mut world = World::new(1, Tuning::default());
+        world.seats[0].as_mut().expect("a player").runner.pos.z += high;
+        let (mut last, mut did): (Option<(Runner, Joints)>, bool) = (None, false);
+        for frame in 0..script.len() {
+            world.step(&script.input_at(frame), &mut Vec::new());
+            let seat = world.seat(0).expect("a player");
+            did |= match seat.runner.mode {
+                Mode::Slide { .. } => does == "slide",
+                Mode::Roll { .. } => does == "roll",
+                Mode::Down { .. } => does == "down",
+                _ => false,
+            };
+            let joints = Joints::of(&seat.gait.shown, &seat.gait.frame(&seat.runner));
+            for (name, p) in [
+                ("hips", joints.hips), ("neck", joints.neck), ("a knee", joints.knees[0]), ("a knee", joints.knees[1]),
+                ("an ankle", joints.ankles[0]), ("an ankle", joints.ankles[1]), ("a wrist", joints.wrists[0]), ("a wrist", joints.wrists[1]),
+            ] {
+                assert!(p.z > -0.4, "{does} {frame}: {name} is at {}", p.z);
+            }
+            if let Some((was, before)) = &last {
+                let went = seat.runner.shown() - was.shown();
+                for (a, b) in [(before.hips, joints.hips), (before.neck, joints.neck), (before.knees[0], joints.knees[0]), (before.ankles[1], joints.ankles[1])] {
+                    let gone = (b - a - went).length();
+                    assert!(gone < 4.5, "{does} {frame}: a part jumps {gone}");
+                }
+            }
+            last = Some((seat.runner.clone(), joints));
+        }
+        assert!(did, "no {does}");
+    }
+}

@@ -198,7 +198,8 @@ fn one_who_falls_between_rocks_comes_out_by_themselves() {
                 let mut runner = Runner::new(at.at_height(130.0), 0.0);
                 runner.mode = Mode::Air;
                 let mut did = Vec::new();
-                for _ in 0..400 {
+                // Such a fall is a hard one: down, and up again.
+                for _ in 0..900 {
                     runner.step(place, &moves, Want { drop: true, ..Want::default() }, &mut did);
                     if runner.mode == Mode::Ground || runner.pos.z < -60.0 {
                         break;

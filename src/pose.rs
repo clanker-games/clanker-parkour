@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::bar::Bar;
 use crate::gait::Gait;
 use crate::geom::{cross, lerp, unit};
+use crate::pose_low;
 use crate::runner::{Mode, Place, RUNNER, Runner, WayEnd, hold};
 
 /// How long each part of a body is, in units.
@@ -268,13 +269,13 @@ impl Pose {
     }
 
     /// Puts a hand at `at`, its elbow toward `elbow`.
-    fn reach(&mut self, side: usize, at: Vec3, elbow: Vec3) {
+    pub(crate) fn reach(&mut self, side: usize, at: Vec3, elbow: Vec3) {
         self.hands[side] = at;
         self.elbows[side] = unit(elbow);
     }
 
     /// Puts a foot with its ankle at `at`, its toes `down` radians.
-    fn step(&mut self, side: usize, at: Vec3, down: f32) {
+    pub(crate) fn step(&mut self, side: usize, at: Vec3, down: f32) {
         self.ankles[side] = at;
         self.feet[side] = foot(down);
     }
@@ -704,5 +705,6 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
             let hands = bar_hands(bar, along, way, runner.slack).map(|at| tipped.place_in(at));
             (swinging(hands, speed, runner.stride).seen_from(&tipped, frame), air)
         }
+        Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => (pose_low::target(runner, frame), air),
     }
 }

@@ -1,6 +1,7 @@
 //! A runner: runs, jumps, catches a ledge, hangs, goes along it and round its
 //! corners, climbs up, hops to the next one, and drops or leaps off. Over low
-//! things is `vault.rs`, feet on walls `wall.rs`, and swinging `bar.rs`.
+//! things is `vault.rs`, under them `slide.rs`, feet on walls `wall.rs`, swinging
+//! `bar.rs`, and what a fall does `fall.rs`.
 //!
 //! Which move it is, where two could be:
 //!
@@ -9,6 +10,8 @@
 //! - In the air feet that land come first, then hands on a ledge or a bar, then feet
 //!   on a wall, and those only while jump is held.
 //! - Drop, held, is none of them.
+//! - Drop, pressed on the ground, is a slide at a run, and else down over an edge to
+//!   hang. Pressed just before a landing it is a roll.
 //!
 //! It is moved by a [`Want`], a way to go on the ground and two buttons, and knows
 //! nothing of a camera, a mouse or a view, so it is the same seen from behind or
@@ -22,9 +25,13 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::fall::{Lands, Limp};
 use crate::geom::{Body, Solids, lerp};
 use crate::ledge::{End, Hanger, Ledge, Ledges, LinkKind, stand_spot};
 use crate::vault::By;
+
+/// Feet lower than this where there is water are in it.
+const WATER: f32 = crate::areas::WATER - 2.0;
 
 /// How a runner is built, in units, 8 to a meter: 1.8 m tall, and 2.1 m from the
 /// feet to the hands over the head. It is not in the tuning, since the ledges are
@@ -111,6 +118,23 @@ pub struct Moves {
     pub swing_most: f32,
     pub swing_kick: f32,
     pub swing_wait: u32,
+    pub slide_speed: f32,
+    pub slide_end: f32,
+    pub slide_ease: f32,
+    pub slide_turn: f32,
+    pub slide_most: f32,
+    pub slide_crawl: f32,
+    pub slide_least: u32,
+    pub fall_safe: f32,
+    pub fall_roll: f32,
+    pub roll_from: f32,
+    pub roll_early: u32,
+    pub roll_again: u32,
+    pub roll_speed: f32,
+    pub roll_steps: u32,
+    pub down_least: u32,
+    pub down_most: u32,
+    pub rise_steps: u32,
 }
 
 /// What a player wants of their runner in a step.
@@ -143,6 +167,14 @@ pub enum Mode {
     /// was caught, which is the bar's `across` for a `side` of 1 and back for −1, and
     /// swinging at `speed`.
     Swing { bar: u32, along: f32, side: f32, angle: f32, speed: f32 },
+    /// Down on the ground and going on, for `step` steps, on what goes up at `tilt`
+    /// radians the way it goes.
+    Slide { step: u32, tilt: f32 },
+    /// Over the shoulder after a far fall.
+    Roll { step: u32, steps: u32 },
+    /// Limp, after a fall that was too hard, and on the way up again from that.
+    Down { step: u32 },
+    Rise { step: u32, steps: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -213,6 +245,20 @@ pub struct Runner {
     /// How far off `pos` it is drawn, for a hold it is brought to at once.
     #[serde(default)]
     pub slack: Vec3,
+    /// Steps a press of drop is still good for a slide, for a roll, and until a next one
+    /// counts for a roll again.
+    #[serde(default)]
+    pub drop_kept: u32,
+    #[serde(default)]
+    pub roll_kept: u32,
+    #[serde(default)]
+    pub roll_wait: u32,
+    /// How low its head is, from 0 on its feet to 1 on the ground, for the camera.
+    #[serde(default)]
+    pub low: f32,
+    /// The body of one who is down, as it lies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limp: Option<Box<Limp>>,
 }
 
 /// What a runner did in a step.
@@ -235,6 +281,12 @@ pub enum Did {
     Swung { bar: u32 },
     /// Off a bar that swung.
     Flew,
+    Slid,
+    /// Out of a far fall and on.
+    Rolled,
+    /// A fall that was too hard.
+    Fell,
+    GotUp,
 }
 
 /// What stands still, and the ledges found on it.
@@ -242,6 +294,8 @@ pub enum Did {
 pub struct Place<'a> {
     pub solids: &'a Solids,
     pub ledges: &'a Ledges,
+    /// Whether there is water there, seen from above: it is soft to fall into.
+    pub wet: fn(Vec2) -> bool,
 }
 
 /// The speed up that rises `height` against `gravity`.
@@ -304,6 +358,11 @@ impl Runner {
             wall_late: 0,
             kicked: 0,
             slack: Vec3::ZERO,
+            drop_kept: 0,
+            roll_kept: 0,
+            roll_wait: 0,
+            low: 0.0,
+            limp: None,
         }
     }
 
@@ -312,7 +371,7 @@ impl Runner {
         match self.mode {
             Mode::Hang { ledge, .. } => Some(ledge),
             Mode::Way { end: WayEnd::Hang { ledge, .. } | WayEnd::Stand { ledge }, .. } => Some(ledge),
-            Mode::Ground | Mode::Air | Mode::Vault { .. } | Mode::Wall { .. } | Mode::Swing { .. } => None,
+            _ => None,
         }
     }
 
@@ -345,6 +404,17 @@ impl Runner {
         } else {
             self.jump_kept.saturating_sub(1)
         };
+        // A press for a slide has to be held till it begins. One for a roll is a press, and
+        // those that come too fast after one another are none.
+        self.drop_kept = match want.drop {
+            true if pressed_drop => moves.jump_early.max(1),
+            true => self.drop_kept.saturating_sub(1),
+            false => 0,
+        };
+        (self.roll_kept, self.roll_wait) = (self.roll_kept.saturating_sub(1), self.roll_wait.saturating_sub(1));
+        if pressed_drop && self.roll_wait == 0 {
+            (self.roll_kept, self.roll_wait) = (moves.roll_early, moves.roll_again);
+        }
         (self.held_jump, self.held_drop) = (want.jump, want.drop);
         self.sunk *= 0.8;
         if self.sunk.abs() < 0.01 {
@@ -365,6 +435,20 @@ impl Runner {
             Mode::Vault { .. } => self.on_vault(place, moves, did),
             Mode::Wall { .. } => self.on_wall(place, moves, want, pressed_drop, did),
             Mode::Swing { .. } => self.swing(place, moves, want, pressed_drop, did),
+            Mode::Slide { .. } => self.on_slide(place, moves, want, did),
+            Mode::Roll { .. } => self.on_roll(place, want),
+            Mode::Down { .. } => self.on_down(place, moves, want, did),
+            Mode::Rise { .. } => self.on_rise(),
+        }
+        let low = match self.mode {
+            Mode::Slide { .. } | Mode::Down { .. } => true,
+            // Up again as it ends.
+            Mode::Roll { step, steps } => step * 10 < steps * 6,
+            _ => false,
+        };
+        self.low += (if low { 1.0 } else { 0.0 } - self.low) * 0.18;
+        if self.low < 0.01 {
+            self.low = 0.0;
         }
     }
 
@@ -377,7 +461,7 @@ impl Runner {
 
     /// Where the ground is for feet at `feet`: under the body's middle, or else
     /// under a foot beside it.
-    fn ground(place: Place<'_>, feet: Vec3, up: f32, down: f32) -> Option<f32> {
+    pub(crate) fn ground(&self, place: Place<'_>, feet: Vec3, up: f32, down: f32) -> Option<f32> {
         let look = |aside: Vec2| {
             let at = (feet.ground() + aside).at_height(feet.z + up);
             Some(place.solids.floor(at, up + down)?.at.z)
@@ -385,7 +469,7 @@ impl Runner {
         // A step down beside a slope would put the body into it: stay up on a foot
         // until there is room.
         if let Some(z) = look(Vec2::ZERO)
-            && (z >= feet.z - 0.5 || place.solids.fits(&RUNNER.body, feet.ground().at_height(z)))
+            && (z >= feet.z - 0.5 || place.solids.fits(self.body(), feet.ground().at_height(z)))
         {
             return Some(z);
         }
@@ -401,7 +485,7 @@ impl Runner {
     /// nothing low lifts it, and what it runs into takes only the speed into it.
     pub(crate) fn clear(&mut self, place: Place<'_>, level: bool) {
         for _ in 0..5 {
-            let Some(push) = place.solids.push(&RUNNER.body, self.pos) else {
+            let Some(push) = place.solids.push(self.body(), self.pos) else {
                 return;
             };
             let flat = push.way.ground();
@@ -433,8 +517,13 @@ impl Runner {
 
     fn run(&mut self, place: Place<'_>, moves: &Moves, want: Want, pressed_drop: bool, did: &mut Vec<Did>) {
         (self.below, self.wall, self.ran, self.kicked, self.wall_late) = (None, None, None, 0, 0);
+        // At a run a press is a slide, unless the run is at an edge.
         if pressed_drop && self.way_down(place, moves) {
             did.push(Did::Dropped);
+            return;
+        }
+        if self.drop_kept > 0 && self.slide(moves, did) {
+            self.on_slide(place, moves, want, did);
             return;
         }
         let gain = if want.go == Vec2::ZERO { moves.run_stop } else { moves.run_gain };
@@ -457,7 +546,7 @@ impl Runner {
         self.stride = wrapped(self.stride + self.vel.ground().length() * DT * 0.26);
         self.face(self.vel.ground(), 0.25);
         let step = RUNNER.body.lift;
-        match Self::ground(place, self.pos, step, step) {
+        match self.ground(place, self.pos, step, step) {
             Some(z) => {
                 self.sunk = (self.sunk + z - self.pos.z).clamp(-step, step);
                 self.pos.z = z;
@@ -474,7 +563,7 @@ impl Runner {
     }
 
     /// Jumps where a press is kept and the ground is there or only just gone.
-    fn jump(&mut self, moves: &Moves, did: &mut Vec<Did>) {
+    pub(crate) fn jump(&mut self, moves: &Moves, did: &mut Vec<Did>) {
         if self.jump_kept > 0 && self.off_ground <= moves.jump_late {
             self.jump_kept = 0;
             self.vel.z = rise(moves.jump_height, moves.gravity);
@@ -505,13 +594,14 @@ impl Runner {
         }
         self.vel.z = (self.vel.z - moves.gravity * DT).max(-moves.fall_most);
         let before = self.pos.z;
-        let (came, high) = (self.vel.ground(), self.vel.z);
+        let falls = self.vel;
+        let (came, high) = (falls.ground(), falls.z);
         self.pos = self.pos + self.vel * DT;
         self.clear(place, false);
         self.carry(came);
         let going = self.going(came);
         self.face(self.wall.unwrap_or(want.go), 0.12);
-        if self.vel.z <= 0.0 && self.land(place, before, did) {
+        if self.vel.z <= 0.0 && self.land(place, moves, want, before, falls, did) {
             return;
         }
         if !want.drop {
@@ -541,15 +631,21 @@ impl Runner {
         }
     }
 
-    /// Puts feet that came down from `before` on what is there, if anything is.
-    pub(crate) fn land(&mut self, place: Place<'_>, before: f32, did: &mut Vec<Did>) -> bool {
+    /// Puts feet that came down from `before` at a speed of `came` on what is there, if
+    /// anything is.
+    pub(crate) fn land(
+        &mut self, place: Place<'_>, moves: &Moves, want: Want, before: f32, came: Vec3, did: &mut Vec<Did>,
+    ) -> bool {
         let fell = (before - self.pos.z).max(0.0);
         // Feet that come down just short of a top are put on it.
-        if let Some(z) = Self::ground(place, self.pos, RUNNER.body.lift, 0.0)
+        if let Some(z) = self.ground(place, self.pos, RUNNER.body.lift, 0.0)
             && z <= before.max(self.pos.z + RUNNER.body.lift)
             && let Some((at, vel)) = self.beside(place, z)
         {
-            let speed = -self.vel.z;
+            let speed = (-came.z).max(0.0);
+            let normal = place.solids.floor(self.pos.ground().at_height(z + 1.0), 2.0).map_or(vec3(0.0, 0.0, 1.0), |hit| hit.normal);
+            let into = speed.min(-came.dot(normal)).max(0.0);
+            let soft = z < WATER && (place.wet)(at);
             (self.pos, self.vel) = (at.at_height(self.pos.z), vel.at_height(0.0));
             self.sunk = (z - self.pos.z - fell).clamp(0.0, RUNNER.body.lift);
             self.pos.z = z;
@@ -559,6 +655,17 @@ impl Runner {
             self.footing = z;
             (self.caught_up, self.hops_out) = (0, 0);
             did.push(Did::Landed { speed });
+            match self.lands(moves, into, soft) {
+                Lands::Rolls => self.roll(moves, did),
+                Lands::Falls => {
+                    if want.drop || moves.catch_held && !want.jump || !self.save_on_sill(place, moves, want, did) {
+                        self.go_limp(came, did);
+                    }
+                }
+                // Held on to the ground at a run, the button is a slide.
+                Lands::Fine if want.drop => _ = self.slide(moves, did),
+                Lands::Fine => {}
+            }
             return true;
         }
         false
@@ -575,7 +682,7 @@ impl Runner {
         there.pos.z = z;
         there.clear(place, true);
         let stands = (there.pos.ground() - here).length() < RUNNER.body.radius
-            && Self::ground(place, there.pos, 0.1, 0.1).is_some()
+            && there.ground(place, there.pos, 0.1, 0.1).is_some()
             && place.solids.fits(&RUNNER.body, there.pos);
         stands.then_some((there.pos.ground(), there.vel.ground()))
     }
@@ -685,16 +792,25 @@ impl Runner {
             did.push(Did::Swung { bar: ledge.bar.expect("one was taken") });
             return;
         }
-        // Where the body has no room, a little to a side.
+        if self.hang_from(place, moves, id, along) {
+            did.push(Did::Caught { ledge: id });
+        }
+    }
+
+    /// Goes to hang from a ledge, a little to a side where the body has no room.
+    pub(crate) fn hang_from(&mut self, place: Place<'_>, moves: &Moves, id: u32, along: f32) -> bool {
+        let Some(ledge) = place.ledges.get(id) else {
+            return false;
+        };
         for aside in [0.0, 1.5, -1.5, 3.0, -3.0] {
             let along = within(ledge, along + aside);
             let feet = RUNNER.feet(ledge.at(along), ledge.out);
             if place.solids.fits(&RUNNER.body, feet) {
                 self.go(self.pos, lerp(self.pos, feet, 0.5), feet, moves.catch_steps, WayEnd::Hang { ledge: id, along });
-                did.push(Did::Caught { ledge: id });
-                return;
+                return true;
             }
         }
+        false
     }
 
     /// Whether nothing is between the body and the edge at `p`.
@@ -743,9 +859,12 @@ impl Runner {
     /// From the edge of a top, turns and goes down to hang from it.
     fn way_down(&mut self, place: Place<'_>, moves: &Moves) -> bool {
         let mut best: Option<(f32, u32, f32)> = None;
+        let now = self.vel.ground();
+        let runs = now.length() >= moves.slide_speed;
         for id in place.ledges.near(self.pos.ground(), 6.0) {
             let ledge = place.ledges.get(id).expect("near gives ledges");
-            if !ledge.hang {
+            // Along an edge at a run no one means it.
+            if !ledge.hang || runs && now.dot(ledge.out) < moves.catch_facing * now.length() {
                 continue;
             }
             let along = within(ledge, ledge.nearest(self.pos.ground()));
