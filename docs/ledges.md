@@ -22,7 +22,7 @@ Each can be changed, most by a number.
 
 | Question | As built |
 |---|---|
-| Does it catch by itself, or only while a button is held? | By itself, when the stick or the body is at the wall. Holding drop catches nothing. |
+| Does it catch by itself, or only while a button is held? | By itself, when the stick or the body is at the wall. Holding drop catches nothing. `catch_held` in `tuning.toml` makes hands wait for jump to be held. |
 | When does it catch on the way up? | It waits until the jump is nearly spent, so a jump that clears an edge lands on it with its speed. |
 | What does a push at the wall do? | Climbs after a quarter of a second, `push_steps`. 0 leaves it to jump alone. |
 | What does jump do on a ledge? | Up over it where there is room to stand, and a hop where there is not. Held to a side it leaps along, held back it leaps off. |
@@ -35,12 +35,12 @@ Each can be changed, most by a number.
 2. Seen from behind or through the eyes. Both are there, `V` in the game, and the moves are the same in both.
 3. Friends passing through each other on a ledge, as now, or making room. Making room would move a friend who did not ask to be moved.
 4. A limit to how long one hangs. There is none, which suits a place to hang about in.
-5. What comes next: vaults and low walls at a run, wall runs, or friends giving each other a hand up. `depth` and `drop` are there for the first.
+5. What comes next. Vaults, wall runs and bar swings are done since 2026-12-24, `docs/moves.md`. Friends giving each other a hand up is one that is left.
 
 ## Checked, and not
 
 - `tests/ledges.rs`: which edges are ledges, on boxes turned every way, wings, a pitched roof wound at random, a tower, buried and flush things.
-- `tests/moves.rs`: every move, 125 jumps from as many places, all caught, and what is left alone.
+- `tests/moves.rs`: every move on a ledge, 125 jumps from as many places, all caught, and what is left alone.
 - `tests/town.rs`: every building made to be climbed is climbed from the street to its roof by presses alone, on the street and twelve more by a seed.
 - `tests/together.rs`: two and four friends over a late link that loses packets end on one world, hands on the same ledges.
 - `tests/areas.rs`: runners sent over the whole island by presses alone (2026-12-24, `docs/places.md`). It found cracks between rocks that held a body with nothing underfoot, so a runner now hops out of one, `hop_out`.

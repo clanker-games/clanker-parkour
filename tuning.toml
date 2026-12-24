@@ -19,6 +19,8 @@ look_speed = 0.0026      # radians the view turns for one count of the mouse
 run_speed = 50.0         # units a second at a full run
 run_gain = 220.0         # units a second squared, up to it
 run_stop = 420.0         # and with nothing held
+run_ease = 40.0          # units a second squared: how speed over the run's is lost by
+                         # one who runs on
 air_gain = 90.0          # how much the way can be changed in the air
 gravity = 160.0          # units a second squared
 fall_most = 220.0        # units a second, the fastest fall
@@ -35,6 +37,8 @@ catch_rise = 12.0        # units a second: going up faster than this, hands wait
 catch_facing = 0.5       # how squarely the stick or the body is at the wall, 1 is
                          # straight and 0.5 is 60 degrees off
 catch_steps = 6          # steps from the catch to hanging still
+catch_held = false       # false: hands catch by themselves. true: only while jump is
+                         # held
 
 # On a ledge
 clamber_height = 12.0    # units over the feet: lower than this it goes straight up
@@ -47,3 +51,34 @@ hop_height = 12.0        # units a hop up from a ledge rises
 leap_side = 44.0         # units a second to the side in a leap along
 leap_back = 48.0         # and away from the wall in a leap back
 leap_height = 6.0        # units either rises
+
+# Over low things: walls, rails, benches and boxes, at a run
+vault_speed = 25.0       # units a second it takes
+vault_height = 12.0      # units over the feet: the highest a press of jump goes over
+vault_self = 9.0         # and with no press, or 0 to leave it to jump alone
+vault_deep = 14.0        # units: what is deeper is gone up on and not over
+vault_drop = 20.0        # with no press, never over what has the ground further down
+                         # behind it than this
+vault_down = 20.0        # units a second down as it ends
+
+# On walls, with jump held
+wall_hold = 8            # steps jump is held before feet go on a wall. A tap never does
+wall_speed = 28.0        # units a second it takes
+wall_up = 18.0           # units up a wall the feet get, over where they last stood:
+                         # hands then hold an edge at 35
+wall_steps = 60          # the most steps along one
+wall_gravity = 0.35      # the part of gravity there is along one
+wall_rise = 22.0         # units a second up, the most a run along begins with
+wall_fall = 55.0         # falling faster than this, feet do not hold
+wall_kick = 44.0         # units a second away from the wall in a jump off it
+wall_kick_height = 8.0   # units that rises
+wall_most = 24.0         # and never higher than this over where feet last stood
+
+# On a bar
+swing_length = 12.0      # units: a longer swing is slower
+swing_gravity = 100.0    # units a second squared, on a bar
+swing_pump = 34.0        # what the stick adds, held the way it swings
+swing_rest = 0.985       # what is left of the speed each step with nothing held
+swing_most = 1.4         # radians, the furthest out it goes
+swing_kick = 18.0        # units a second that letting go adds
+swing_wait = 24          # steps a press waits for the swing to go the stick's way

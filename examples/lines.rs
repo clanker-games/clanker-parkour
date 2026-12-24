@@ -26,7 +26,7 @@ fn main() {
                     Part::new(Form::Block { size: vec3(80.0, 80.0, top) }, vec3(x, 0.0, top / 2.0), 0.0, paint::STONE, ("box", 0))
                 };
                 let town = Town::from_parts(vec![block(-40.0, 60.0), block(gap + 40.0, 60.0 + up)], Vec::new());
-                if explore::share(&town, moves, vec3(-14.0, 0.0, 60.0), vec3(gap + 14.0, 0.0, 60.0 + up)) > 0.3 {
+                if explore::share(&town, moves, vec3(-14.0, 0.0, 60.0), vec3(gap + 14.0, 0.0, 60.0 + up), false) > 0.3 {
                     far = gap;
                 }
             }
@@ -35,7 +35,8 @@ fn main() {
         println!("{up} up: a gap of {}, and slowly {}", far(&moves), far(&slow));
     }
     for line in &town().lines {
-        let of = |moves| explore::share(town(), moves, line.from, line.to) * 100.0;
-        println!("{:?} {:?} {}: {:.0} of 100, a little slower {:.0}, slowly {:.0}", line.area, line.level, line.name, of(&moves), of(&most), of(&slow));
+        let of = |moves| explore::share(town(), moves, line.from, line.to, false) * 100.0;
+        let held = |moves| explore::share(town(), moves, line.from, line.to, true) * 100.0;
+        println!("{:?} {:?} {}: {:.0} of 100, a little slower {:.0}, slowly {:.0}, and with jump held {:.0} {:.0} {:.0}", line.area, line.level, line.name, of(&moves), of(&most), of(&slow), held(&moves), held(&most), held(&slow));
     }
 }

@@ -29,6 +29,8 @@ enum Try {
     Leap,
     /// A jump at a wall, and off it backward from the hold.
     Back,
+    /// The same run as a leap, with jump held from it on, so that feet go on walls.
+    Feet,
 }
 
 fn key(at: Vec3) -> Key {
@@ -47,7 +49,7 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
     let (mut left, mut backed) = (false, false);
     for step in 0..600_u32 {
         let ground = runner.mode == Mode::Ground;
-        let hanging = matches!(runner.mode, Mode::Hang { .. });
+        let hanging = matches!(runner.mode, Mode::Hang { .. } | Mode::Swing { .. });
         if ground && (left || matches!(by, Try::Walk) && step >= 20) {
             // On something: stop there, unless that takes them off it.
             for _ in 0..12 {
@@ -74,6 +76,17 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
                     return Ok(None);
                 }
             }
+            Try::Feet if ground => {
+                let feet = runner.pos + vec3(0.0, 0.0, 1.0);
+                let ahead = (runner.pos.ground() + way * 2.6).at_height(feet.z);
+                let chest = runner.pos + vec3(0.0, 0.0, 9.0);
+                let wall = town.solids.ray(chest, chest + (way * 11.0).at_height(0.0)).is_some();
+                want.jump = runner.vel.length() > moves.run_speed * 0.8 && wall || town.solids.floor(ahead, 4.4).is_none();
+                if step > 70 {
+                    return Ok(None);
+                }
+            }
+            Try::Feet => want.jump = if hanging { step % 10 == 0 } else { true },
             Try::Leap => want.jump = hanging && step % 10 == 0,
             Try::Back => {
                 if hanging && !backed {
@@ -140,8 +153,8 @@ pub fn explore_over(
         let edge = !town.ledges.near(from.ground(), 24.0).is_empty();
         let (ways, list): (usize, &[Try]) = match (from.z.abs() < 1.0, edge) {
             (true, false) => (8, &[Try::Walk]),
-            (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap]),
-            (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back]),
+            (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap, Try::Feet]),
+            (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back, Try::Feet]),
         };
         let turned = (next % 5) as f32 * 0.1;
         for k in 0..ways {
@@ -204,14 +217,18 @@ impl Found {
                 }
             }
         }
-        let within = |p: &Vec3| (p.x - middle.x).abs() < half.x && (p.y - middle.y).abs() < half.y;
+        // Open ground at the very edge leads only to more of it that is not gone over.
+        let within = |p: &Vec3| {
+            let edge = if p.z.abs() < 1.0 { 20.0 } else { 0.0 };
+            (p.x - middle.x).abs() < half.x - edge && (p.y - middle.y).abs() < half.y - edge
+        };
         self.places.iter().zip(back).filter(|(p, back)| !back && within(p)).map(|(p, _)| *p).collect()
     }
 }
 
 /// One go at a line: a run at it, a jump as the edge comes, a hand on the stick in
 /// the air so as not to go past. Where their feet or their hands are next.
-fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3) -> Option<Vec3> {
+pub fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, holds: bool) -> Option<Vec3> {
     let place = town.place();
     let mut runner = Runner::new(from, way.angle());
     let mut did = Vec::new();
@@ -229,12 +246,17 @@ fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3) -> Option<Vec
             }
             Mode::Air => {
                 left = true;
+                want.jump = holds;
                 let gap = to.ground() - runner.pos.ground() - runner.vel.ground() * 0.2;
                 want.go = if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() };
             }
             // Hands on it are as good as feet: where those are.
-            Mode::Hang { .. } => return Some(runner.pos + vec3(0.0, 0.0, RUNNER.reach)),
+            Mode::Hang { .. } | Mode::Swing { .. } => return Some(runner.pos + vec3(0.0, 0.0, RUNNER.reach)),
             Mode::Way { .. } => left = true,
+            // Over something on the way: that is where they got to.
+            Mode::Vault { from, way, end, top, .. } if left => return Some((from.ground() + way * end).at_height(top)),
+            Mode::Vault { .. } => {}
+            Mode::Wall { .. } => (left, want.jump) = (true, holds),
         }
         runner.step(place, moves, want, &mut did);
     }
@@ -242,8 +264,9 @@ fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3) -> Option<Vec
 }
 
 /// The share of the goes at a line that make it: from places round where it starts,
-/// each a little to one side or the other of straight at where it ends.
-pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3) -> f32 {
+/// each a little to one side or the other of straight at where it ends. One who
+/// `holds` jump puts feet on what walls there are.
+pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3, holds: bool) -> f32 {
     let (mut goes, mut made) = (0, 0);
     let ahead = (to - from).ground().normalized();
     for back in 0..5 {
@@ -259,7 +282,7 @@ pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3) -> f32 {
                 let way = Vec2::from_angle((to.ground() - at).angle() + off);
                 goes += 1;
                 let long = (to - from).ground().length();
-                if let Some(end) = go(town, moves, floor.at, way, to)
+                if let Some(end) = go(town, moves, floor.at, way, to, holds)
                     && (end.z - to.z).abs() < 8.0
                     && (end.ground() - from.ground()).dot(ahead) > long * 0.5
                     && (end.ground() - to.ground()).length() < 26.0

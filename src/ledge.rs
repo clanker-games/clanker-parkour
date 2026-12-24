@@ -18,6 +18,7 @@
 
 use engine::prelude::*;
 
+use crate::bar::{self, Bar};
 use crate::geom::{Body, Solids, WALKABLE, corner_key, lerp};
 
 /// The least a hand needs on top of an edge, in from it. A tenth of a meter.
@@ -99,6 +100,8 @@ pub struct Ledge {
     pub stand: bool,
     pub at_a: Option<Link>,
     pub at_b: Option<Link>,
+    /// The bar it is a side of, by its number.
+    pub bar: Option<u32>,
 }
 
 impl Ledge {
@@ -115,6 +118,7 @@ impl Ledge {
             stand: false,
             at_a: None,
             at_b: None,
+            bar: None,
         }
     }
 
@@ -161,6 +165,7 @@ fn right_of(out: Vec2) -> Vec2 {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Ledges {
     list: Vec<Ledge>,
+    bars: Vec<Bar>,
     origin: (i32, i32),
     size: (i32, i32),
     cells: Vec<Vec<u32>>,
@@ -285,7 +290,22 @@ impl Ledges {
         for ledge in &mut list {
             finder.measure(ledge);
         }
-        Ledges::of(list)
+        let mut ledges = Ledges::of(list);
+        ledges.bars = bar::find(solids, hanger, &ledges);
+        for (number, bar) in ledges.bars.iter().enumerate() {
+            for side in bar.sides {
+                ledges.list[side as usize].bar.get_or_insert(number as u32);
+            }
+        }
+        ledges
+    }
+
+    pub fn bar(&self, id: u32) -> Option<&Bar> {
+        self.bars.get(id as usize)
+    }
+
+    pub fn bars(&self) -> &[Bar] {
+        &self.bars
     }
 
     /// The ledges of a list, sorted into the grid.

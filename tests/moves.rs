@@ -2,71 +2,12 @@
 //! climbs, hops, leaps and drops, and what it leaves alone.
 
 use engine::prelude::*;
-use parkour::Tuning;
 use parkour::geom::Solids;
-use parkour::ledge::{Ledges, LinkKind};
-use parkour::runner::{Did, Mode, Moves, Place, RUNNER, Runner, Want};
+use parkour::ledge::LinkKind;
+use parkour::runner::{Did, Mode, RUNNER, Runner, Want};
 
-const NORTH: Vec2 = vec2(0.0, -1.0);
-const SOUTH: Vec2 = vec2(0.0, 1.0);
-const EAST: Vec2 = vec2(1.0, 0.0);
-
-struct Yard {
-    solids: Solids,
-    ledges: Ledges,
-    moves: Moves,
-}
-
-impl Yard {
-    /// Boxes on a wide ground, each its middle on the ground and its size.
-    fn of(boxes: &[(Vec2, Vec3)]) -> Yard {
-        let mut solids = Solids::new();
-        solids.add_block(vec3(0.0, 0.0, -5.0), vec3(900.0, 900.0, 10.0), 0.0);
-        for (at, size) in boxes {
-            solids.add_block(at.at_height(size.z / 2.0), *size, 0.0);
-        }
-        Yard::with(solids)
-    }
-
-    fn with(mut solids: Solids) -> Yard {
-        solids.finish();
-        let ledges = Ledges::find(&solids, &RUNNER);
-        Yard { solids, ledges, moves: Tuning::default().moves }
-    }
-
-    fn step(&self, runner: &mut Runner, want: Want) -> Vec<Did> {
-        let mut did = Vec::new();
-        let place = Place { solids: &self.solids, ledges: &self.ledges };
-        runner.step(place, &self.moves, want, &mut did);
-        assert!(runner.pos.is_finite());
-        did
-    }
-
-    /// Steps `count` times with the same thing held.
-    fn hold(&self, runner: &mut Runner, want: Want, count: u32) -> Vec<Did> {
-        (0..count).flat_map(|_| self.step(runner, want)).collect()
-    }
-}
-
-fn go(way: Vec2) -> Want {
-    Want { go: way, ..Want::default() }
-}
-
-fn jump(way: Vec2) -> Want {
-    Want { go: way, jump: true, drop: false }
-}
-
-fn drop_with(way: Vec2) -> Want {
-    Want { go: way, jump: false, drop: true }
-}
-
-fn stands(at: Vec3, way: Vec2) -> Runner {
-    Runner::new(at, way.angle())
-}
-
-fn hangs(runner: &Runner) -> bool {
-    matches!(runner.mode, Mode::Hang { .. })
-}
+mod yard;
+use yard::{EAST, NORTH, SOUTH, Yard, drop_with, go, hangs, jump, stands};
 
 /// A wall 24 high to the north, its face at y = 0.
 fn wall() -> Yard {
@@ -87,7 +28,8 @@ fn a_jump_at_a_wall_out_of_reach_catches_its_top_and_a_push_climbs_it() {
     let yard = wall();
     let mut runner = stands(vec3(0.0, 40.0, 0.0), NORTH);
     yard.hold(&mut runner, go(NORTH), 40);
-    let did = yard.hold(&mut runner, jump(NORTH), 120);
+    let mut did = yard.hold(&mut runner, jump(NORTH), 1);
+    did.extend(yard.hold(&mut runner, go(NORTH), 119));
     assert!(matches!(did[..], [Did::Jumped, Did::Caught { .. }, Did::Climbed { .. }]), "{did:?}");
     assert_eq!((runner.mode, runner.pos.z), (Mode::Ground, 24.0));
     assert!(runner.pos.y < -10.0, "it runs on: {:?}", runner.pos);

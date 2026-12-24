@@ -1,6 +1,7 @@
-//! The game. So far it is its ledges: a street made by code whose ledges are found
-//! from its shape, and up to four runners who catch them, hang, go along them and
-//! climb, together. `docs/ledges.md` is the design.
+//! The game. So far it is its moves and places to do them in: an island made by code
+//! whose ledges and bars are found from its shape, and up to four runners who climb,
+//! vault, run on walls and swing over it together. `docs/ledges.md` and
+//! `docs/moves.md` are the design.
 //!
 //! Its tuning is `tuning.toml`, its asset files go in `assets/`, and its tests are
 //! in `tests/`. `cargo sim` runs it headless; `cargo play` opens its window.
@@ -13,6 +14,7 @@ use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use town::{Town, town};
 
 pub mod areas;
+pub mod bar;
 pub mod figure;
 pub mod geom;
 pub mod ledge;
@@ -20,6 +22,8 @@ pub mod marks;
 pub mod runner;
 pub mod shapes;
 pub mod town;
+pub mod vault;
+pub mod wall;
 
 /// The canvas, in pixels.
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
@@ -190,6 +194,11 @@ pub enum Event {
     Hopped { seat: u32 },
     Leapt { seat: u32 },
     Dropped { seat: u32 },
+    Vaulted { seat: u32, ledge: u32 },
+    WallRan { seat: u32, up: bool },
+    Kicked { seat: u32 },
+    Swung { seat: u32, bar: u32 },
+    Flew { seat: u32 },
     /// They fell out of the town and are back at the start.
     Returned { seat: u32 },
     Joined { seat: u32 },
@@ -246,7 +255,7 @@ impl Seat {
     }
 
     fn head(&self) -> Vec3 {
-        self.runner.pos + vec3(0.0, 0.0, 13.0 - self.runner.sunk)
+        self.runner.shown() + vec3(0.0, 0.0, 13.0)
     }
 
     pub fn camera(&self, town: &Town, tuning: &Tuning) -> Camera3 {
@@ -319,8 +328,17 @@ impl World {
                 hints.push(Hint::key("<>", "along"));
                 hints.push(Hint::key("{drop}", "drop"));
             }
+            Mode::Swing { .. } => {
+                hints.push(Hint::key("<>", "swing and go along"));
+                hints.push(Hint::key(buttons::A, "let go, or climb up when still"));
+                hints.push(Hint::key("{drop}", "drop"));
+            }
+            Mode::Wall { .. } => {
+                hints.push(Hint::key(buttons::A, "jump off"));
+                hints.push(Hint::key("{drop}", "let go"));
+            }
             _ => {
-                hints.push(Hint::key(buttons::A, "jump"));
+                hints.push(Hint::key(buttons::A, "jump, or hold to run on a wall"));
                 hints.push(Hint::key("{drop}", "hang from an edge"));
             }
         }
@@ -412,6 +430,11 @@ impl Game for World {
                 Did::Hopped => Event::Hopped { seat: id },
                 Did::Leapt => Event::Leapt { seat: id },
                 Did::Dropped => Event::Dropped { seat: id },
+                Did::Vaulted { ledge } => Event::Vaulted { seat: id, ledge },
+                Did::WallRan { up } => Event::WallRan { seat: id, up },
+                Did::Kicked => Event::Kicked { seat: id },
+                Did::Swung { bar } => Event::Swung { seat: id, bar },
+                Did::Flew => Event::Flew { seat: id },
             }));
             if seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
@@ -470,6 +493,12 @@ impl Game for World {
             {
                 return Err(format!("runner {index} holds ledge {ledge} of {}", town.ledges.len()));
             }
+            if let Mode::Swing { bar, along, angle, speed, .. } = runner.mode {
+                let bar = (town.ledges.bars().get(bar as usize)).ok_or_else(|| format!("runner {index} holds no bar"))?;
+                if !(0.0..=bar.length).contains(&along) || angle.abs() > 1.6 || !speed.is_finite() {
+                    return Err(format!("runner {index} swings from no place of a bar: {:?}", runner.mode));
+                }
+            }
             if let Mode::Hang { ledge, along, round } = runner.mode {
                 let (p, out) = runner::hold(&town.ledges, ledge, along, round)
                     .ok_or_else(|| format!("runner {index} hangs from no place of ledge {ledge}"))?;
@@ -479,7 +508,7 @@ impl Game for World {
                 }
             }
             // A way over an edge passes nearer to it than a body stands.
-            if !matches!(runner.mode, Mode::Way { .. }) {
+            if !matches!(runner.mode, Mode::Way { .. } | Mode::Vault { .. }) {
                 let mut slim = runner::RUNNER.body;
                 slim.radius *= 0.6;
                 if !town.solids.fits(&slim, pos) {
@@ -490,7 +519,8 @@ impl Game for World {
         Ok(())
     }
 
-    /// Hanging, on a roof, on the tower, and round a corner of a ledge.
+    /// Hanging, on a roof, round a corner of a ledge, over something, on a wall and
+    /// under a bar.
     fn goals(&self, goals: &mut Goals) {
         let Some(seat) = self.seat(0) else {
             return;
@@ -498,6 +528,10 @@ impl Game for World {
         let runner = &seat.runner;
         goals.reach("hanging", matches!(runner.mode, Mode::Hang { .. }));
         goals.reach("round_a_corner", matches!(runner.mode, Mode::Hang { round, .. } if round != 0.0));
+        goals.reach("over_something_low", matches!(runner.mode, Mode::Vault { .. }));
+        goals.reach("along_a_wall", matches!(runner.mode, Mode::Wall { side, .. } if side != 0.0));
+        goals.reach("up_a_wall", matches!(runner.mode, Mode::Wall { side: 0.0, .. }));
+        goals.reach("under_a_bar", matches!(runner.mode, Mode::Swing { .. }));
         goals.reach("on_a_roof", runner.mode == Mode::Ground && runner.pos.z > 60.0);
     }
 

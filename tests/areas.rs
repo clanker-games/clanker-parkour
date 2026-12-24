@@ -85,13 +85,16 @@ fn easy_hard_and_wild_lines_are_what_they_say() {
         }
     }
     for line in &town().lines {
-        let of = |moves| share(town(), moves, line.from, line.to);
-        let said = format!("{:?}, {}: {} {} {}", line.area, line.name, of(&full), of(&hard), of(&easy));
-        // Easy is made at an easy run, hard is not, and wild wants all there is.
-        match line.level {
-            Level::Easy => assert!(of(&easy) > 0.7, "{said}"),
-            Level::Hard => assert!(of(&full) > 0.5 && of(&easy) < 0.35, "{said}"),
-            Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
+        // By a jump alone, and with jump held, which puts feet on any wall there is.
+        for holds in [false, true] {
+            let of = |moves| share(town(), moves, line.from, line.to, holds);
+            let said = format!("{:?}, {}, holds {holds}: {} {} {}", line.area, line.name, of(&full), of(&hard), of(&easy));
+            // Easy is made at an easy run, hard is not, and wild wants all there is.
+            match line.level {
+                Level::Easy => assert!(of(&easy) > 0.7, "{said}"),
+                Level::Hard => assert!(of(&full) > 0.5 && of(&easy) < 0.35, "{said}"),
+                Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
+            }
         }
     }
 }
