@@ -37,7 +37,7 @@ pub(super) fn build(b: &mut Build) {
         Stack,
     }
     const HOUSES: [&[(f32, f32, f32, On)]; 5] = [
-        &[(-146.0, 40.0, 20.0, On::Vault), (-73.0, 32.0, 22.0, On::Flat), (28.0, 40.0, 20.0, On::Flat), (124.0, 44.0, 22.0, On::Dome)],
+        &[(-146.0, 40.0, 20.0, On::Vault), (-72.0, 30.0, 22.0, On::Flat), (28.0, 40.0, 20.0, On::Flat), (124.0, 44.0, 22.0, On::Dome)],
         &[(-148.0, 36.0, 24.0, On::Flat), (-46.0, 44.0, 20.0, On::Vault), (6.0, 38.0, 23.0, On::Dome), (108.0, 42.0, 20.0, On::Flat), (152.0, 30.0, 25.0, On::Stack)],
         &[(-140.0, 44.0, 20.0, On::Vault), (-52.0, 40.0, 25.0, On::Stack), (4.0, 48.0, 20.0, On::Flat), (132.0, 40.0, 22.0, On::Dome)],
         &[(-146.0, 40.0, 24.0, On::Stack), (-42.0, 46.0, 21.0, On::Vault), (18.0, 36.0, 24.0, On::Dome), (114.0, 50.0, 20.0, On::Flat)],
@@ -142,4 +142,10 @@ pub(super) fn build(b: &mut Build) {
     b.line("over the stairs", Level::Hard, vec3(44.0, front(0) + 15.0, 20.0), vec3(-73.0, front(0) + 15.0, 22.0));
     b.line("from the bells to the mill", Level::Hard, vec3(-14.0, -150.0, top + 47.0), vec3(72.0, -148.0, top + 44.0));
     b.line("the broken bridge", Level::Wild, vec3(130.0, -46.0, 45.0), vec3(250.0, -46.0, 45.0));
+
+    // An old wall with a window in it, and a beam over a low wall on the first terrace.
+    b.slot(vec3(-116.0, 136.0, 0.0), 16.0, (10.0, 8.0, 14.0), paint::PLASTER, paint::STONE);
+    b.trick("the window in the old wall", By::Dive, Level::Easy, vec3(-156.0, 136.0, 0.0), vec3(-50.0, 136.0, 0.0));
+    b.under_bar(vec3(-88.0, 72.0, 15.0), 16.0, (6.0, 16.0), [paint::STONE, paint::WOOD, paint::BLUE, paint::PLASTER]);
+    b.trick("the beam on the terrace", By::Bar, Level::Easy, vec3(-120.0, 72.0, 15.0), vec3(-56.0, 72.0, 15.0));
 }

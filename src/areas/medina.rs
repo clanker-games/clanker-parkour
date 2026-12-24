@@ -164,4 +164,11 @@ pub(super) fn build(b: &mut Build) {
     // A plank over to the stairs on the houses next door.
     b.plank(vec3(158.0, 98.0, 42.4), vec3(213.0, 102.0, 48.0), 5.0, 1.6, paint::WOOD);
     b.mark("the far roof by the plank", Level::Easy, vec3(148.0, 98.0, 42.0));
+
+    // A hole in the town's wall, and a loom to go under.
+    let mut hole = b.from(vec3(177.0, -66.0, 0.0), std::f32::consts::FRAC_PI_2);
+    hole.slot(Vec3::ZERO, 16.0, (10.0, 7.5, 16.0), paint::RED_ROCK, paint::SAND);
+    hole.trick("the hole in the town wall", By::Dive, Level::Easy, vec3(-40.0, 0.0, 0.0), vec3(66.0, 0.0, 0.0));
+    b.under_bar(vec3(98.0, 130.0, 0.0), 17.0, (6.5, 16.0), [paint::WOOD, paint::WOOD, paint::ORANGE, paint::TEAL]);
+    b.trick("the loom", By::Bar, Level::Easy, vec3(66.0, 130.0, 0.0), vec3(130.0, 130.0, 0.0));
 }

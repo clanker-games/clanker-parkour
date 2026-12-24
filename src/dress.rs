@@ -364,11 +364,11 @@ impl Set<'_> {
         for k in 0..30 {
             let x = -long + 14.0 + 25.6 * k as f32;
             // None on the walk over, nor at the ends.
-            if (x + 160.0).abs() > 14.0 && (x - 108.0).abs() > 14.0 {
+            if (x + 108.0).abs() > 14.0 && (x - 66.0).abs() > 14.0 {
                 self.mark(vec3(x, 0.0, 0.18), vec3(11.0, 1.2, 0.3), 0.0, paint::WHITE);
             }
         }
-        for x in [-160.0, 108.0] {
+        for x in [-108.0, 66.0] {
             for k in 0..8 {
                 self.mark(vec3(x, -26.0 + 7.4 * k as f32, 0.18), vec3(14.0, 3.6, 0.3), 0.0, paint::WHITE);
             }
@@ -383,15 +383,16 @@ impl Set<'_> {
                 }
             }
         }
-        for (x, y) in [(-268.0, 14.0), (-84.0, -12.0), (62.0, 15.0), (232.0, -13.0)] {
+        for (x, y) in [(-284.0, 14.0), (-84.0, -12.0), (40.0, -15.0), (232.0, -13.0)] {
             self.put("manhole", vec3(x, y, 0.36), 0.0, 1.0);
         }
-        for (x, y, turn) in [(-205.0, 16.0, 0.0), (-205.0, -16.0, PI), (160.0, 16.0, 0.0), (262.0, -16.0, PI)] {
+        for (x, y, turn) in [(-205.0, -16.0, PI), (222.0, 16.0, 0.0), (262.0, -16.0, PI)] {
             self.put("arrow", vec3(x, y, 0.36), turn, 1.1);
         }
-        for (x, y, scale) in [(-140.0, -21.0, 0.3), (30.0, 22.0, 0.35), (212.0, 24.0, 0.28)] {
+        for (x, y, scale) in [(-140.0, -21.0, 0.3), (30.0, -20.0, 0.35), (212.0, 24.0, 0.28)] {
             self.put("puddle", vec3(x, y, 0.36), x, scale);
         }
+        self.traffic();
         // Flags from house to house, each line in three that hang as one.
         for x in [-226.0, -62.0, 172.0] {
             for (y, z, tilt) in [(-38.0, 56.6, -0.16), (0.0, 53.6, 0.0), (38.0, 56.6, 0.16)] {
@@ -401,6 +402,73 @@ impl Set<'_> {
         let ground = Rect::new(-TOWN.x / 2.0, -TOWN.y / 2.0, TOWN.x, TOWN.y);
         self.by_walls(ground, 170, &["grass_a", "grass_b", "flowers_a", "bush_a", "pot_c", "pot_b"], &[paint::STONE], 3.0, (0.7, 1.0));
         self.scatter(ground, 60, &["petals", "litter", "grass_b"], &[paint::STONE], 9.0, (0.6, 1.0));
+    }
+
+    /// What stands in the lane: glass, doors, lamps and wheels on the buses and the lorry,
+    /// and lamps on the light over the walk.
+    fn traffic(&mut self) {
+        let (lane, half) = (23.5, 8.5);
+        for (from, to, bus) in [(-226.0, -150.0, true), (-66.0, 34.0, false), (98.0, 164.0, true)] {
+            let long: f32 = to - from;
+            for side in [-1.0, 1.0] {
+                let y = lane + side * (half + 0.05);
+                if bus {
+                    // Glass all along with a post every so often, and a band under it.
+                    let count = (long / 12.0) as usize;
+                    for k in 0..count {
+                        let x = from + long * (k as f32 + 0.5) / count as f32;
+                        self.mark(vec3(x, y, 14.6), vec3(long / count as f32 - 1.8, 0.3, 6.4), 0.0, paint::GLASS);
+                    }
+                    self.mark(vec3((from + to) / 2.0, y, 8.6), vec3(long, 0.2, 1.4), 0.0, paint::WHITE);
+                    if side < 0.0 {
+                        for x in [from + 30.0, to - 5.5] {
+                            self.mark(vec3(x, y - 0.1, 10.6), vec3(7.0, 0.3, 14.4), 0.0, paint::SLATE);
+                            self.mark(vec3(x, y - 0.3, 11.0), vec3(0.5, 0.2, 13.0), 0.0, paint::WHITE);
+                        }
+                    }
+                } else {
+                    // Boards round a load, and the cab at its front.
+                    for k in 0..7 {
+                        let x = from + 4.0 + 12.6 * k as f32;
+                        self.mark(vec3(x, y, 12.6), vec3(1.2, 0.5, 18.6), 0.0, paint::STONE);
+                    }
+                    self.mark(vec3(to - 8.0, y, 14.6), vec3(9.0, 0.3, 6.0), 0.0, paint::GLASS);
+                    self.mark(vec3(to - 15.2, y, 12.4), vec3(1.0, 0.5, 19.0), 0.0, paint::SLATE);
+                }
+                let wheels: &[f32] = if bus { &[12.0, -13.0] } else { &[10.0, 20.0, -9.0] };
+                for &off in wheels {
+                    let x = if off > 0.0 { from + off } else { to + off };
+                    // Two squares across each other are round enough from a roof.
+                    for turn in [0.0, PI / 4.0] {
+                        let mut part = Part::new(Form::Block { size: vec3(5.4, 0.8, 5.4) }, vec3(x, y, 3.9), 0.0, paint::ROAD, ("dress", self.parts.len() as u32));
+                        (part.tilt, part.hard) = (turn, false);
+                        self.parts.push(part);
+                    }
+                    self.mark(vec3(x, y + side * 0.45, 3.9), vec3(2.0, 0.2, 2.0), 0.0, paint::STONE);
+                }
+            }
+            // The ends: glass across, and lamps low down.
+            for (x, way, lamp) in [(to, 1.0, paint::WHITE), (from, -1.0, paint::ORANGE)] {
+                if bus || way > 0.0 {
+                    self.mark(vec3(x + way * 0.05, lane, 14.4), vec3(0.3, 14.0, 7.4), 0.0, paint::GLASS);
+                }
+                for side in [-1.0, 1.0] {
+                    self.mark(vec3(x + way * 0.1, lane + side * 6.2, 5.6), vec3(0.3, 2.4, 1.8), 0.0, lamp);
+                }
+            }
+        }
+        for x in [-260.0, -245.0] {
+            for side in [-1.0, 1.0] {
+                for turn in [0.0, PI / 4.0] {
+                    let mut part = Part::new(Form::Block { size: vec3(5.0, 1.0, 5.0) }, vec3(x, lane + side * 5.4, 3.6), 0.0, paint::ROAD, ("dress", self.parts.len() as u32));
+                    (part.tilt, part.hard) = (turn, false);
+                    self.parts.push(part);
+                }
+            }
+        }
+        for (k, color) in [paint::BRICK, paint::GOLD, paint::TEAL].into_iter().enumerate() {
+            self.mark(vec3(-106.6, 37.0, 48.0 - 3.0 * k as f32), vec3(1.2, 2.2, 2.2), 0.0, color);
+        }
     }
 
     /// Shallows and foam all along the land.

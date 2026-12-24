@@ -175,6 +175,12 @@ pub(super) fn build(b: &mut Build) {
     ]);
     // A box from the harbor, half way back there.
     b.block(vec3(158.0, 151.0, 0.0), vec3(48.0, 20.0, 20.0), paint::GOLD);
+
+    // A gap in a hoarding, and a scaffold pole over a row of bricks.
+    b.slot(vec3(-12.0, -132.0, 0.0), 17.0, (11.0, 7.0, 15.0), paint::BLUE, paint::WOOD);
+    b.trick("the gap in the hoarding", By::Dive, Level::Easy, vec3(-52.0, -132.0, 0.0), vec3(54.0, -132.0, 0.0));
+    b.under_bar(vec3(34.0, 40.0, 0.0), 17.0, (8.0, 17.0), [paint::BRICK, paint::BLUE, paint::GOLD, paint::BLUE]);
+    b.trick("the pole over the bricks", By::Bar, Level::Easy, vec3(2.0, 40.0, 0.0), vec3(66.0, 40.0, 0.0));
 }
 
 /// Someone got it up there.

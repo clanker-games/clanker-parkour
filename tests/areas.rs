@@ -28,14 +28,26 @@ fn sprint(part: f32) -> Moves {
     moves
 }
 
+/// The areas and the street in the middle of them.
+fn everywhere() -> impl Iterator<Item = Area> {
+    Area::ALL.into_iter().chain([Area::Street])
+}
+
 fn start_of(area: Area) -> Start {
+    if area == Area::Street {
+        return Start::Street;
+    }
     Start::ALL.into_iter().map(|(_, start)| start).find(|start| start.area() == Some(area)).expect("each has one")
 }
 
 /// How far round its middle an area is gone over. The arm of the crane goes on over
 /// the next one.
 fn half(area: Area) -> Vec2 {
-    vec2(215.0, if area == Area::Site { 236.0 } else { 200.0 })
+    match area {
+        Area::Street => vec2(370.0, 200.0),
+        Area::Site => vec2(215.0, 236.0),
+        _ => vec2(215.0, 200.0),
+    }
 }
 
 /// Everything in an area is reached from its start and left again: all of it at a
@@ -77,12 +89,13 @@ areas! {
     all_of_the_cliffs_are_climbed_and_left Cliffs
     all_of_the_wood_is_climbed_and_left Wood
     all_of_the_canyon_is_climbed_and_left Canyon
+    all_of_the_street_is_climbed_and_left Street
 }
 
 #[test]
 #[ignore = "as long as all the areas again: cargo test --release --test areas -- --ignored"]
 fn what_is_easy_is_reached_at_three_quarters_of_the_run() {
-    for area in Area::ALL {
+    for area in everywhere() {
         let found = explore(town(), &moves(EASY), start_of(area).slot(0).0, area.at(), half(area));
         for mark in town().marks.iter().filter(|mark| mark.area == area && mark.level == Level::Easy) {
             assert!(found.reached(mark.at), "{area:?}: {} is not easy", mark.name);
@@ -112,11 +125,8 @@ sprints! {
     a_sprint_leaves_no_one_stuck_on_the_cliffs Cliffs
     a_sprint_leaves_no_one_stuck_in_the_wood Wood
     a_sprint_leaves_no_one_stuck_in_the_canyon Canyon
+    a_sprint_leaves_no_one_stuck_on_the_street Street
 }
-
-/// The areas made anew for the sprint. The others are as they were made for the run.
-const REMADE: [Area; 9] =
-    [Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor, Area::Concrete, Area::Cliffs, Area::Wood, Area::Canyon];
 
 /// How many steps long the time for the press has to be in a line of each kind, at the
 /// least: a third of a second, an eighth, and a thirtieth.
@@ -130,14 +140,14 @@ fn press(level: Level) -> u32 {
 fn easy_lines_are_for_a_run_and_hard_and_wild_ones_want_a_sprint() {
     let (run, easy, fast) = (moves(1.0), moves(EASY), sprint(1.0));
     let town = town();
-    for area in REMADE {
+    for area in everywhere() {
         for level in [Level::Easy, Level::Hard, Level::Wild] {
             let lines = town.lines.iter().any(|line| line.area == area && line.level == level);
             let tricks = town.tricks.iter().any(|trick| trick.area == area && trick.level == level);
             assert!(lines || tricks, "{area:?} has nothing {level:?}");
         }
     }
-    for line in town.lines.iter().filter(|line| REMADE.contains(&line.area)) {
+    for line in &town.lines {
         let of = |moves, holds| window(town, moves, line.from, line.to, holds);
         let (slowly, runs, sprints) = (of(&easy, false), of(&run, false), of(&fast, false));
         let said = format!("{:?}, {}: {slowly} steps to press in at three quarters of a run, {runs} at a run, {sprints} at a sprint", line.area, line.name);
@@ -155,13 +165,16 @@ fn easy_lines_are_for_a_run_and_hard_and_wild_ones_want_a_sprint() {
 fn tricks_are_done_by_their_own_move_and_by_no_jump_at_a_sprint_either() {
     let (slow, run, most, fast) = (moves(HARD), moves(1.0), sprint(HARD), sprint(1.0));
     let town = town();
-    for area in Area::ALL {
-        assert!(town.tricks.iter().any(|trick| trick.area == area), "{area:?} has none");
+    for area in everywhere() {
+        // Each place has a spot to dive, one to go under a bar, and one more at the least.
+        let has = |by: By| town.tricks.iter().any(|trick| trick.area == area && trick.by == by);
+        assert!(has(By::Dive) && has(By::Bar), "{area:?} has no spot for one of them");
+        assert!(town.tricks.iter().filter(|trick| trick.area == area).count() > 2, "{area:?} has too few");
     }
     for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing, By::Under, By::Dive, By::Bar] {
         assert!(town.tricks.iter().any(|trick| trick.by == by), "there is none by {by:?}");
     }
-    for trick in town.tricks.iter().filter(|trick| REMADE.contains(&trick.area)) {
+    for trick in &town.tricks {
         let of = |moves| does(town, moves, trick);
         let said = format!("{:?}, {}: {} at nine tenths of a run, {} at a run, {} at nine tenths of a sprint, {} at a sprint", trick.area, trick.name, of(&slow), of(&run), of(&most), of(&fast));
         assert!(of(&fast) > 0.5, "{said}");
@@ -179,6 +192,9 @@ fn tricks_are_done_by_their_own_move_and_by_no_jump_at_a_sprint_either() {
 fn flows_go_on_at_a_sprint_from_end_to_end() {
     let (run, fast) = (moves(1.0), sprint(1.0));
     let town = town();
+    for area in everywhere() {
+        assert!(town.flows.iter().any(|flow| flow.area == area), "{area:?} has none");
+    }
     for flow in &town.flows {
         let flown = fly(town, &fast, flow);
         let far: f32 = (flow.legs.iter()).fold((0.0, flow.from), |(far, from), leg| (far + (leg.1 - from).ground().length(), leg.1)).0;

@@ -319,6 +319,10 @@ pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3, holds: bool) -> f
     made as f32 / (goes as f32).max(1.0)
 }
 
+/// A `when` of a dive or of the way under a bar that is over this is for one over a gap: the
+/// jump comes at the edge, and the second press so many steps after it as is over this.
+const GAP: f32 = 100.0;
+
 /// One go at a trick by its own move, which `when` times: how far out a swing is let
 /// go of, how many steps on a wall a kick comes, how far off a wall the jump is. Where
 /// their feet or their hands are next, once they have done it.
@@ -337,6 +341,7 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
     let mut into = Vec2::ZERO;
     let mut flown = 0;
     // Those that go on over the ground from one to the next.
+    let second = if when > GAP { (when - GAP) as i32 } else { 0 };
     let on_and_on = matches!(trick.by, By::Vault | By::Under | By::Dive | By::Bar);
     for step in 0..900 {
         let gap = to.ground() - runner.pos.ground();
@@ -367,8 +372,10 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 want.jump = match trick.by {
                     By::Under => false,
                     By::Dive | By::Bar => {
+                        // As a wall comes, or over a gap to it as the edge does.
                         let knee = runner.pos + vec3(0.0, 0.0, 5.0);
-                        town.solids.ray(knee, knee + (way * when).at_height(0.0)).is_some()
+                        let near = town.solids.ray(knee, knee + (way * when).at_height(0.0)).is_some();
+                        if when > GAP { edge(runner.pos) } else { near }
                     }
                     By::Vault => {
                         // A press only for what is too high to go over without.
@@ -400,8 +407,8 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 left = true;
                 want.jump = held;
                 // Sprint is let go of, and pressed anew.
-                want.sprint = trick.by != By::Dive || flown > 8;
-                want.drop = trick.by == By::Bar && (6..10).contains(&flown);
+                want.sprint = trick.by != By::Dive || flown > second.max(8);
+                want.drop = trick.by == By::Bar && (second.max(6)..second.max(6) + 4).contains(&flown);
                 want.go = match trick.by {
                     By::Dive | By::Bar => way,
                     By::Along if !done => (way + into * 0.8).normalized(),
@@ -469,8 +476,8 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
         By::Up => &[7.0, 10.0, 13.0],
         By::Swing => &[0.3, 0.55, 0.8],
         By::Under => &[4.0, 9.0, 14.0],
-        By::Dive => &[14.0, 18.0, 22.0, 26.0, 30.0, 34.0],
-        By::Bar => &[11.0, 14.0, 17.0, 20.0],
+        By::Dive => &[14.0, 18.0, 22.0, 26.0, 30.0, 34.0, GAP + 12.0, GAP + 20.0, GAP + 28.0, GAP + 34.0],
+        By::Bar => &[11.0, 14.0, 17.0, 20.0, GAP + 14.0, GAP + 22.0, GAP + 28.0, GAP + 34.0, GAP + 40.0],
     };
     let ahead = (trick.to - trick.from).ground().normalized();
     let long = (trick.to - trick.from).ground().length();

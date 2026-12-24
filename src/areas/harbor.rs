@@ -154,6 +154,12 @@ pub(super) fn build(b: &mut Build) {
     b.block(vec3(-172.0, 62.0, 0.0), BOX, paint::TEAL);
     b.block(vec3(-161.0, 62.0, 20.0), BOX, paint::WHITE);
     b.mark("the boxes by the quay", Level::Easy, vec3(-164.0, 62.0, 40.0));
+
+    // A box with a slot cut through it, and a pole over a stack of planks on the quay.
+    b.slot(vec3(-60.0, -33.0, 0.0), 16.0, (10.0, 7.0, 16.0), paint::TEAL, paint::BLUE);
+    b.trick("the slot on the quay", By::Dive, Level::Easy, vec3(-100.0, -33.0, 0.0), vec3(6.0, -33.0, 0.0));
+    b.under_bar(vec3(104.0, -8.0, 0.0), 17.0, (7.0, 16.0), [paint::WOOD, paint::ORANGE, paint::WHITE, paint::ROAD]);
+    b.trick("the pole on the quay", By::Bar, Level::Easy, vec3(72.0, -8.0, 0.0), vec3(136.0, -8.0, 0.0));
 }
 
 /// A bath with a view.

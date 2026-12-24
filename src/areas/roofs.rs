@@ -158,4 +158,11 @@ pub(super) fn build(b: &mut Build) {
     b.line("up to the highest roof", Level::Wild, vec3(8.0, -109.0, 132.0), vec3(106.0, -109.0, 150.0));
     b.line("up to the back roof", Level::Hard, vec3(-130.0, -102.0, 120.0), vec3(-33.0, -104.0, 132.0));
     b.mark("the first roof of the front row's end", Level::Easy, vec3(136.0, 124.0, 72.0));
+
+    // A shutter half down in the back lane, and a pipe over a vent on the end roof.
+    let mut lane = b.from(vec3(56.0, -96.0, 0.0), FRAC_PI_2);
+    lane.slot(Vec3::ZERO, 16.0, (10.0, 7.5, 16.0), paint::TEAL, paint::SLATE);
+    lane.trick("the shutter in the back lane", By::Dive, Level::Easy, vec3(-40.0, 0.0, 0.0), vec3(66.0, 0.0, 0.0));
+    b.under_bar(vec3(112.0, 120.0, 72.0), 16.0, (7.0, 16.5), [paint::STONE, paint::SLATE, paint::GOLD, paint::SLATE]);
+    b.trick("the pipe over the vent", By::Bar, Level::Easy, vec3(80.0, 120.0, 72.0), vec3(144.0, 120.0, 72.0));
 }

@@ -86,4 +86,15 @@ pub(super) fn build(b: &mut Build) {
         (Go::Along, last),
         (Go::Leap, vec3(176.0, 82.0, 24.0)),
     ]);
+
+    // A slab with an eye in it, and driftwood over a stone.
+    b.slot(vec3(-54.0, -80.0, 0.0), 16.0, (10.0, 8.0, 18.0), paint::GRANITE, paint::GRANITE);
+    b.trick("the eye in the slab", By::Dive, Level::Easy, vec3(-94.0, -80.0, 0.0), vec3(12.0, -80.0, 0.0));
+    b.under_bar(vec3(36.0, -114.0, 0.0), 16.0, (6.0, 16.0), [paint::GRANITE, paint::WOOD, paint::WOOD, paint::WOOD]);
+    b.trick("the driftwood", By::Bar, Level::Easy, vec3(4.0, -114.0, 0.0), vec3(68.0, -114.0, 0.0));
+    // Two flat rocks with a slab on the edge of the far one: over the gap and through it.
+    b.block(vec3(-85.0, -156.0, 0.0), vec3(54.0, 24.0, 10.0), paint::GRANITE);
+    b.block(vec3(22.0, -156.0, 0.0), vec3(70.0, 24.0, 10.0), paint::GRANITE);
+    b.slot(vec3(-10.5, -156.0, 10.0), 17.0, (5.0, 9.0, 16.0), paint::GRANITE, paint::GRANITE);
+    b.trick("over the gap and through the slab", By::Dive, Level::Hard, vec3(-104.0, -156.0, 10.0), vec3(48.0, -156.0, 10.0));
 }

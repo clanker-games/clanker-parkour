@@ -29,12 +29,13 @@ pub(super) fn build(b: &mut Build) {
     gym.mark("the stand in the middle", Level::Easy, vec3(0.0, 0.0, 20.0));
     gym.mark("the highest wall of the park", Level::Hard, vec3(-54.0, 8.0, 34.0));
 
-    // Boxes of ply, in a line that opens as it goes.
+    // Boxes of ply, in a line that opens as it goes: a step, a jump, and at the end a
+    // sprint along the longest.
     let mut x = 16.0;
-    for (k, (gap, high)) in [(0.0, 7.0), (11.0, 7.0), (15.0, 10.0), (24.0, 13.0), (44.0, 13.0)].into_iter().enumerate() {
-        x += gap + 6.0;
-        b.turned(vec3(x, -70.0 + (k % 2) as f32 * 5.0, 0.0), vec3(12.0, 14.0, high), 0.05 * k as f32, paint::BAMBOO);
-        x += 6.0;
+    for (k, (gap, long, high)) in [(0.0, 10.0, 7.0), (10.0, 10.0, 7.0), (14.0, 10.0, 10.0), (22.0, 22.0, 13.0), (59.0, 14.0, 13.0)].into_iter().enumerate() {
+        x += gap;
+        b.block(vec3(x + long / 2.0, -70.0 + (k % 2) as f32 * 3.0, 0.0), vec3(long, 14.0, high), paint::BAMBOO);
+        x += long;
     }
 
     // The playground. A tower with a slide down it and a net of bars up it.
@@ -94,11 +95,11 @@ pub(super) fn build(b: &mut Build) {
     }
 
     // The long one, at the height of a table: how far is on the ground between.
-    for (x, wide) in [(-112.0, 40.0), (-34.0, 18.0)] {
-        b.block(vec3(x, 150.0, 0.0), vec3(wide, 14.0, 20.0), paint::BAMBOO);
+    for (x, wide) in [(-135.0, 42.0), (-33.0, 20.0)] {
+        b.block(vec3(x, 156.0, 0.0), vec3(wide, 14.0, 20.0), paint::BAMBOO);
     }
-    for k in 0..6 {
-        b.seen(vec3(-88.0 + 8.0 * k as f32, 150.0, -0.2), vec3(1.4, 14.0, 0.5), paint::WHITE);
+    for k in 0..8 {
+        b.seen(vec3(-108.0 + 8.0 * k as f32, 156.0, -0.2), vec3(1.4, 14.0, 0.5), paint::WHITE);
     }
     // Low walls in a row, to go over in one run.
     for (k, high) in [6.0, 8.0, 9.0, 7.0].into_iter().enumerate() {
@@ -113,23 +114,13 @@ pub(super) fn build(b: &mut Build) {
     // Two walls with a slot in each, too low for a jump and too high for a slide: head first,
     // and a roll between them.
     for (x, sill, gap, color) in [(62.0, 10.0, 8.0, paint::GOLD), (160.0, 11.0, 7.0, paint::TEAL)] {
-        b.block(vec3(x, -152.0, 0.0), vec3(3.0, 32.0, sill), paint::STONE);
-        b.block(vec3(x, -152.0, sill + gap), vec3(3.0, 32.0, 14.0), color);
-        for y in [-169.5, -134.5] {
-            b.block(vec3(x, y, 0.0), vec3(5.0, 3.0, sill + gap + 14.0), paint::STONE);
-        }
+        b.slot(vec3(x, -152.0, 0.0), 32.0, (sill, gap, 14.0), color, paint::STONE);
     }
     b.trick("the two letter boxes", By::Dive, Level::Easy, vec3(24.0, -152.0, 0.0), vec3(194.0, -152.0, 0.0));
     // Frames with a bar over a low wall, to go under it feet first: a board over the bar
     // leaves no way over.
     for (k, (x, sill, color)) in [(62.0, 6.0, paint::ORANGE), (112.0, 7.0, paint::TEAL), (162.0, 8.0, paint::GOLD)].into_iter().enumerate() {
-        let top = 15.6 + k as f32;
-        b.block(vec3(x, -91.0, 0.0), vec3(2.0, 20.0, sill), paint::STONE);
-        b.plank(vec3(x, -101.0, top), vec3(x, -81.0, top), 1.4, 1.4, paint::BLUE);
-        b.block(vec3(x, -91.0, top + 4.2), vec3(2.0, 20.0, 11.0), color);
-        for y in [-102.0, -80.0] {
-            b.block(vec3(x, y, 0.0), vec3(2.4, 2.4, top + 15.2), paint::WOOD);
-        }
+        b.under_bar(vec3(x, -91.0, 0.0), 20.0, (sill, 15.6 + k as f32), [paint::STONE, paint::BLUE, color, paint::WOOD]);
     }
     b.trick("the three frames", By::Bar, Level::Easy, vec3(30.0, -91.0, 0.0), vec3(196.0, -91.0, 0.0));
     // Three bars from box to box.
@@ -141,15 +132,24 @@ pub(super) fn build(b: &mut Build) {
     }
     b.trick("the three bars", By::Swing, Level::Easy, vec3(8.0, -70.0, 12.0), vec3(8.0, 62.0, 12.0));
     // A painted wall between two stands.
-    b.block(vec3(98.0, -124.0, 0.0), vec3(130.0, 4.0, 44.0), paint::TEAL);
-    for x in [45.0, 151.0] {
+    b.block(vec3(98.0, -124.0, 0.0), vec3(150.0, 4.0, 44.0), paint::TEAL);
+    for x in [25.0, 167.0] {
         b.block(vec3(x, -113.0, 0.0), vec3(30.0, 18.0, 10.0), paint::STONE);
     }
-    b.seen(vec3(98.0, -121.9, 14.0), vec3(60.0, 0.4, 2.0), paint::GOLD);
-    b.trick("the painted wall", By::Along, Level::Hard, vec3(40.0, -115.0, 10.0), vec3(142.0, -115.0, 10.0));
-    b.line("the third box", Level::Easy, vec3(45.0, -65.0, 7.0), vec3(72.0, -70.0, 10.0));
-    b.line("the fifth box", Level::Hard, vec3(108.0, -65.0, 13.0), vec3(164.0, -70.0, 13.0));
-    b.line("the long one", Level::Wild, vec3(-104.0, 150.0, 20.0), vec3(-34.0, 150.0, 20.0));
+    b.seen(vec3(98.0, -121.9, 14.0), vec3(90.0, 0.4, 2.0), paint::GOLD);
+    b.trick("the painted wall", By::Along, Level::Hard, vec3(18.0, -115.0, 10.0), vec3(162.0, -115.0, 10.0));
+    b.line("the third box", Level::Easy, vec3(40.0, -67.0, 7.0), vec3(65.0, -70.0, 10.0));
+    b.line("the fifth box", Level::Hard, vec3(94.0, -67.0, 13.0), vec3(184.0, -70.0, 13.0));
+    b.line("the long one", Level::Wild, vec3(-148.0, 156.0, 20.0), vec3(-32.0, 156.0, 20.0));
+    b.flow("over the low walls and out along the boxes", Level::Hard, vec3(-176.0, -116.0, 0.0), &[
+        (Go::Vault, vec3(-50.0, -116.0, 0.0)),
+        (Go::Run, vec3(-28.0, -78.0, 0.0)),
+        (Go::Leap, vec3(8.0, -68.0, 12.0)),
+        (Go::Leap, vec3(41.0, -67.0, 7.0)),
+        (Go::Leap, vec3(65.0, -69.0, 10.0)),
+        (Go::Leap, vec3(98.0, -68.0, 13.0)),
+        (Go::Leap, vec3(182.0, -69.0, 13.0)),
+    ]);
 }
 
 /// A horse on a spring, in the middle of the ring, to balance on.

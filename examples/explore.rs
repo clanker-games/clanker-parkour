@@ -3,6 +3,7 @@
 //! who never quite runs flat out, `RUN=1` for one who runs and never sprints, and else
 //! they run and sprint.
 
+use parkour::areas::Area;
 use parkour::town::town;
 use parkour::{Start, Tuning};
 
@@ -21,13 +22,18 @@ fn main() {
         moves.sprint_speed = moves.run_speed;
     }
     for (name, start) in Start::ALL {
-        let Some(area) = start.area() else {
+        let street = (start == Start::Street).then_some(Area::Street);
+        let Some(area) = start.area().or(street) else {
             continue;
         };
         if !named.is_empty() && !named.iter().any(|one| one == name) {
             continue;
         }
-        let half = engine::prelude::vec2(215.0, if name == "site" { 236.0 } else { 200.0 });
+        let half = match name {
+            "street" => engine::prelude::vec2(370.0, 200.0),
+            "site" => engine::prelude::vec2(215.0, 236.0),
+            _ => engine::prelude::vec2(215.0, 200.0),
+        };
         let found = explore::explore(town(), &moves, start.slot(0).0, area.at(), half);
         let highest = found.places.iter().fold(0.0_f32, |z, p| z.max(p.z));
         println!("{name}: {} places, the highest {highest:.1}", found.places.len());

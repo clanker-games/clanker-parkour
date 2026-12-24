@@ -117,6 +117,12 @@ pub(super) fn build(b: &mut Build) {
     b.line("the flat stone to the column", Level::Hard, vec3(-20.0, 78.0, -1.0), vec3(77.0, 78.0, -1.0));
     b.line("over the gorge", Level::Hard, vec3(-126.0, -36.0, west), vec3(-8.0, -35.0, east));
     b.line("over its wide end", Level::Wild, vec3(-126.0, -140.0, 58.2), vec3(-8.0, -138.0, ruin));
+
+    // A slot worn through a red wall, and an old gate over a sill.
+    b.slot(vec3(-62.0, 24.0, 0.0), 16.0, (10.0, 7.5, 18.0), paint::RED_ROCK, paint::RED_ROCK);
+    b.trick("the slot in the red wall", By::Dive, Level::Easy, vec3(-102.0, 24.0, 0.0), vec3(4.0, 24.0, 0.0));
+    b.under_bar(vec3(152.0, -114.0, 0.0), 16.0, (7.0, 16.0), [paint::PLASTER, paint::WOOD, paint::WOOD, paint::PLASTER]);
+    b.trick("the old gate", By::Bar, Level::Easy, vec3(120.0, -114.0, 0.0), vec3(184.0, -114.0, 0.0));
 }
 
 /// A duck of gold, for whoever looks behind the water.

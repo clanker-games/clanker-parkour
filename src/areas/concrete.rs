@@ -159,4 +159,16 @@ pub(super) fn build(b: &mut Build) {
     ]);
     // A gangway from the end of a deck to the harbor.
     b.plank(vec3(168.0, 71.0, 48.2), vec3(222.0, 70.0, 40.4), 5.0, 1.6, paint::WOOD);
+
+    // A slot in a wall by itself, and a rail over a low one.
+    let mut wall = b.from(vec3(-184.0, -74.0, 0.0), FRAC_PI_2);
+    wall.slot(Vec3::ZERO, 17.0, (12.0, 6.5, 16.0), paint::CONCRETE, paint::CONCRETE);
+    wall.trick("the slot in the wall", By::Dive, Level::Easy, vec3(-40.0, 0.0, 0.0), vec3(66.0, 0.0, 0.0));
+    b.under_bar(vec3(144.0, 0.0, 0.0), 17.0, (8.0, 16.5), [paint::CONCRETE, paint::ORANGE, paint::CONCRETE, paint::CONCRETE]);
+    b.trick("the rail over the low wall", By::Bar, Level::Easy, vec3(112.0, 0.0, 0.0), vec3(176.0, 0.0, 0.0));
+    // The same over a gap: from block to block, and under the rail on the far one.
+    b.block(vec3(66.0, -160.0, 0.0), vec3(52.0, 24.0, 10.0), paint::CONCRETE);
+    b.block(vec3(164.0, -160.0, 0.0), vec3(48.0, 24.0, 10.0), paint::CONCRETE);
+    b.under_bar(vec3(142.0, -160.0, 10.0), 18.0, (4.0, 15.0), [paint::CONCRETE, paint::ORANGE, paint::CONCRETE, paint::CONCRETE]);
+    b.trick("over the gap and under the rail", By::Bar, Level::Hard, vec3(48.0, -160.0, 10.0), vec3(180.0, -160.0, 10.0));
 }

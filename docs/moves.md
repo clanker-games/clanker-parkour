@@ -140,7 +140,7 @@ Name a place in its area with `b.trick`, `By::Dive` or `By::Bar`, and `tests/are
 
 `src/bar.rs` finds them from the ledges, which are found from the triangles. A bar is two ledges back to back, no more than 3.2 units apart, where what is between them is thin and a body has room to hang under it and swing a little each way. Rails on posts, pipes between roofs, scaffold poles, beams over lanes and the arms of a mast are all bars. A thin wall is none, a rung on a wall is none, and one with another right under it is none. Under a thick pipe the body hangs lower, `Bar::low`, so that it swings clear of it.
 
-The finder has 67 bars on the island, and none had to be marked: `cargo run -q --release --example bars` lists them. A round pole is found where its mesh has a top flat enough for a hand, and one that is steep is not a bar.
+The finder has 69 bars on the island, and none had to be marked: `cargo run -q --release --example bars` lists them. A round pole is found where its mesh has a top flat enough for a hand, and one that is steep is not a bar.
 
 ## Choices made while building
 
@@ -168,18 +168,21 @@ The finder has 67 bars on the island, and none had to be marked: `cargo run -q -
 
 Put a name from the first column at `start` in `tuning.toml` to begin there. Each place is named in the code by `b.trick`, and `cargo run -q --release --example lines -- named` says how often a scripted runner does it.
 
-| `start` | Vault | Along or up a wall | Swing | Slide |
-|---|---|---|---|---|
-| `hill` | Over the walls of the square (easy) | The whitewashed wall (hard) | | |
-| `medina` | | Over the dye vats (easy), up the low house (easy) | | |
-| `roofs` | | Up the lift house (easy) | The pipe in the lane (hard) | |
-| `site` | | The sheet piles over the pit (easy) | The pole over the pit (easy) | Under the boards by the fence (easy) |
-| `harbor` | A jump off the quay wall (wild) | | The boom over the dock (wild) | Under the box on blocks (easy) |
-| `concrete` | The low walls in one run, down the rails (easy) | The leaning wall, low and high, and the back of the flats (easy) | | The undercroft (easy) |
-| `park` | The row of low walls (easy) | The painted wall (hard) | The three bars (easy) | The three gates (easy), and the slide of the playground |
-| `cliffs` | | The fin (wild) | | |
-| `wood` | Over the cut trunks (easy) | | | Under the fallen trunk (easy) |
-| `canyon` | | The red fin (easy) | The wedged trunk (easy) | |
+| `start` | Vault | Along or up a wall | Swing | Slide | Dive | Under a bar |
+|---|---|---|---|---|---|---|
+| `street` | | | The light over the walk (hard) | | The works in the road | The barrier at the end |
+| `hill` | Over the walls of the square | The whitewashed wall (hard) | | | The window in the old wall | The beam on the terrace |
+| `medina` | | Over the dye vats, up the low house | | | The hole in the town wall | The loom |
+| `roofs` | | Up the lift house | The pipe in the lane (hard) | | The shutter in the back lane | The pipe over the vent |
+| `site` | | The sheet piles over the pit | The two poles over the pit | Under the boards by the fence | The gap in the hoarding | The pole over the bricks |
+| `harbor` | A jump off the quay wall (wild) | | The boom over the dock (hard) | Under the box on blocks | The slot on the quay | The pole on the quay |
+| `concrete` | The low walls in one run, down the rails | The leaning wall, low and high, and the back of the flats | | The undercroft | The slot in the wall | The rail over the low wall, and over the gap and under the rail (hard) |
+| `park` | The row of low walls | The painted wall (hard) | The three bars | The three gates, and the slide of the playground | The two letter boxes | The three frames |
+| `cliffs` | | The fin (hard) | | | The eye in the slab, and over the gap and through the slab (hard) | The driftwood |
+| `wood` | Over the cut trunks | | | Under the fallen trunk | Between the slabs | The branch over the stone |
+| `canyon` | | The red fin | The two wedged trunks | | The slot in the red wall | The old gate |
+
+What says nothing is easy, and is done at a run.
 
 The park has all of them within a few steps, and is the place to learn them. With the park ahead, the three gates are to the right of its start. To the left are the two letter boxes, slots of 1 m and 0.9 m to dive through with a roll between, and behind the painted wall three frames, each a bar over a low wall, to go under feet first.
 
@@ -194,7 +197,7 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 | A swing on a bar half way | 96 | 72 | 68 | 58 |
 | A run along a wall | 126 (15.75 m) | 100 (12.5 m) | 92 | 74 |
 
-**The areas were made for the run**, and a sprint makes easy what was hard or wild in them: three quarters of a sprint is a full run. All ten wild jumps and all eleven hard ones are made at a sprint every time or nearly, but for two that are made some six times in ten at either speed, the top floor to the crane on the site and blue, two to three, in the wood. The boom and the quay wall of the harbor and the fin of the cliffs go the same way. Two walls that a jump did not get past can be left alone now, the sheet piles of the site and the red fin of the canyon: a jump at a sprint makes them nearly nine times in ten. No gap yet wants a sprint.
+**The areas are made for the sprint.** What is easy is for a run, and what is hard or wild wants the sprint and a press at the right step: `docs/places.md`, "The areas", and the sizes at the top of `src/areas/mod.rs`. What each move is for wants that move: no jump at a sprint does any of the 52 places in the table. `b.flow` names a long line of one move after another, and `tests/explore/flows.rs` runs it.
 
 ## Checked, and not
 
@@ -206,8 +209,8 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 - `sim fuzz`: 780 runs from the street and every area with dives in one press of five, none failed.
 - At a sprint, too, all of every area is climbed and left again, with no one stuck (`tests/areas.rs`, `--ignored`, four minutes), and every line and trick is made. Two of the four in the rollback matches sprint.
 - Four players who hold anything at all, a sprint for seven tenths of it, a minute each, 900 times over the island: a body is in something for a moment, under a second, no more often than with no sprint, at the same few rocks.
-- `tests/areas.rs`: a scripted runner does each of the 27 places by its own move, and a jump alone does none of them, but for the sheet piles, where one in seven gets over. The easy ones are made at three quarters of the run, the hard ones not, the wild ones not at nine tenths. The gaps for a jump are as hard as before, also for one who holds jump all the way, and all of the island is still climbed and left again.
-- `tests/together.rs`: four players at once who slide, roll and tumble all over the island, 650 slides, 80 rolls and 200 falls, and four at once at each of the 27 places, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
+- `tests/areas.rs`: a scripted runner does each of the 52 places by its own move, and a jump alone does none of them, at a run or at a sprint. The easy ones are made at nine tenths of a run, the hard ones at no run, and the one wild one not at nine tenths of a sprint. All of the island is climbed and left again.
+- `tests/together.rs`: four players at once who slide, roll and tumble all over the island, 650 slides, 80 rolls and 200 falls, and four at once at each place in the table, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
 - Four players who hold anything at all, a minute each, 480 times over the island: 43,000 slides, 870 falls and 380 rolls, no one down for more than 101 steps, and a step of all four takes 0.011 ms. In one of them a body was squeezed under a boulder in the wood for a few steps, a hair into the ground, and hopped out: that was so before and is left.
 - `sim fuzz`: 900 runs of random input from the street and every area, none failed. Random input is seldom under a bar, so swings rest on the tests above.
 - **No person has played it.** How a move feels, whether 8 steps of holding is right, whether a vault with no press is welcome, and whether the camera is good along a wall are for hands to say. Nor was it played in a window, in a browser or with a gamepad here.

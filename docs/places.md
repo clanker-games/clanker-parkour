@@ -23,20 +23,21 @@ From all of it together, and what was built by:
 
 To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge. The places made for a vault, a wall run or a swing, two or so in each area, are in the table of `docs/moves.md`, "Where to try each".
 
-**Easy is for a run, and hard and wild are for a sprint.** An easy line is made at three quarters of a run. A hard one is not made at a run at all, and at a sprint there is an eighth to a third of a second to press jump in. A wild one leaves a tenth or less, 2 to 7 steps. No place is behind a hard line alone: everything named is got to at a run too, by a longer way. It is so in the hill, the old town, the tall houses, the site, the harbor and the flats, and the others are still as they were made for the run.
+**Easy is for a run, and hard and wild are for a sprint.** An easy line is made at three quarters of a run. A hard one is not made at a run at all, and at a sprint there is an eighth to a third of a second to press jump in. A wild one leaves a tenth or less, 2 to 7 steps. No place is behind a hard line alone: everything named is got to at a run too, by a longer way.
 
 | `start` | What it is | From | Easy, hard, wild |
 |---|---|---|---|
+| `street` | Houses either side of a road, two buses and a lorry in a row, a light, a footbridge | Any town | From a trailer up on to a bus. From the lorry to the next bus, 8 m. Off a roof over the whole road to boards on poles, 12 m and 6 down |
 | `hill` | White houses with domes, and older stone ones, stacked up a slope. Stairs, bell wall, mill | Santorini, Matera | House to house, 1.5 m. Over the stairs, 8 m, and off the bell wall to a ring of the mill, 47 up. The broken bridge to the old town, 9 m |
 | `medina` | Flat roofs at one height, lanes a jump wide, courtyards, a market, a tall tower | Fez, Marrakech | Over a lane, 1.5 m. Between the gate's towers, 7.8 m off 3 m of run-up, with the lintel to land on. The broken bridge, back |
 | `roofs` | Nine tall houses, pipes and coolers, bamboo scaffold, stairs outside | Hong Kong, Tokyo | Down to the sign, 3 m. Up to the back roof, 7 m and 1.5 up. Up to the highest, 6.8 m and 2.3 up |
 | `site` | Floors with no walls, scaffold, pipes, a pit, a crane to walk out on | Scaffolds of Newcastle and São Paulo, a cable factory in Prescot | The pallets. The hut to the pipes. Along a beam of the top floor and off it to the crane's mast, 9.5 m |
 | `harbor` | Boxes in rows, a boat, posts in the water, a harbor crane, a lighthouse | Istanbul, Hamburg | The second post, 2.6 m. Off the end of the first raft to a post, 8 m. Off the second, 9 m, the post no wider than a stride |
 | `concrete` | Low walls, rails down a slope, a leaning wall, a maze of blocks, a sculpture, flats with decks | London, Lisses and Évry, Madrid, Brighton | Wall to wall, 2 m. Off the tip of the sculpture to the flats, 9.5 m and 3 down. Roof to roof, 9 m |
-| `park` | Walls and bars round a middle, boxes, a slide, bars, swings, a ring of posts | Gerlev, Copenhagen, playgrounds | The third box, 1.9 m. The fifth, 5.5 m. The long one, 6.3 m, marked on the ground |
-| `cliffs` | A headland, stacks in the sea, a causeway of columns, rocks to jump in from | Wales, Malta, the Giant's Causeway | Off the headland. To the low stack. To the far stack |
-| `wood` | Boulders with trails in yellow, blue and red, logs, one big old tree | Fontainebleau, climbing figs and oaks | Yellow three to four. Blue two to three. Red one to two |
-| `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. Over the gorge. Over its wide end |
+| `park` | Walls and bars round a middle, boxes, a slide, bars, swings, a ring of posts | Gerlev, Copenhagen, playgrounds | The third box, 1.8 m. The fifth, 7.4 m off a box under 3 m long. The long one, 8.9 m, marked on the ground |
+| `cliffs` | A headland, stacks in the sea, a causeway of columns, rocks to jump in from | Wales, Malta, the Giant's Causeway | Off the headland. To the low stack, 8 m and 1.7 down. To the far stack, 9 m on to a top 3 m wide |
+| `wood` | Boulders with trails in yellow, blue and red, logs, one big old tree | Fontainebleau, climbing figs and oaks | Yellow three to four. Blue two to three, 5.8 m. Red one to two, nearly 9 m, off a trunk that came down on the first |
+| `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. From the flat stone to the column, 7.6 m, and over the gorge, 8 m. Over its wide end, 8 m and up |
 
 **Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, and a gangway from the flats to the quay. The broken bridge between the hill and the old town is one more, for those who can.
 
@@ -49,7 +50,13 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 | `roofs`, the back row | over the tall houses and down to the street | Up over a lane, down three roofs, and a roll into the street from 9 m |
 | `site`, the gate | through the site to the harbor | Up the ramp, along the boards, off their end to a stack of pallets, round the huts and over two boxes |
 | `harbor`, the top of the stacks | down the boxes and over the boat | Two boxes down, on to the wheelhouse, a swing on the yard, a float, the quay |
-| `concrete`, the roof of the flats | off the flats and out to sea | Roof to roof, a roll on to the harbor's boxes from 7 m, a raft, a post |
+| `concrete`, the roof of the flats | off the flats and out to sea | Roof to roof, a roll on to the harbor's boxes from 7 m, a raft, a post. The hardest of them |
+| `park`, the row of low walls | over the low walls and out along the boxes | Four walls in one run, five boxes, and a sprint along the longest to the last |
+| `cliffs`, the headland | along the sea | Three stacks and a run along the fin |
+| `wood`, a yellow boulder | once round the yellow ring | All eight and back to the first, at a run too: the one easy line of them |
+| `wood`, the fallen trunk | up the trunk and round the red trail | Up on the first red boulder and all four without the ground. Wild |
+| `canyon`, the ruins | from the ruins to the wood | Off the highest mesa, over the gorge, a roll, and two wedged trunks over the river |
+| `street`, by the trailer | down the street over the traffic | A trailer, a bus, a swing on the light, the lorry under the footbridge, a bus, and on to the site |
 
 **To find:** a chair on the third red boulder, another on the far stack, one on the highest roof and one at the end of the crane's arm, a gold duck, a bath, a piano, a cat, a horse on a spring, and a shopping trolley.
 
@@ -90,20 +97,21 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 
 ## Checked, and not
 
-- `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. All 57 marks are got to, all 31 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
+- `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. The street is gone over too, since it was made anew. All 61 marks are got to, all 35 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
 - The same test found places between rocks where a body hung with nothing underfoot and could not leave. A runner now hops out of them, `hop_out` in `src/runner.rs`, the one change to the moves.
-- Each line is run at a hundred or so times: easy ones are made at three quarters of the run, hard ones are not, and wild ones are missed at nine tenths of it. That is with no sprint, which came later and makes nearly all of them easy: "The areas were made for the run" in `docs/moves.md`.
+- Each of the 35 lines is run at with the press at every step there is. The easy ones have a quarter of a second for it at three quarters of a run, the hard and the wild ones none at all at a run, also with jump held, and at a sprint 8 to 19 steps and 2 to 7.
+- Each of the 12 long lines is run from end to end by a runner who tries every press of every leg: at a sprint all are gone with no wait, and at a run only the yellow ring is.
 - Since the moves were added, `tests/areas.rs` also has a runner hold jump all the way, and none of the gaps gets easier by it.
 - The ledge finder needed no change. Each boulder and bed of rock gives one ring of ledges that goes all the way round, `tests/ledges.rs`. Domes and heaps of sand give none, since they have no edge.
 - On the open ground nothing stands between 3.3 and 5.9 units high, which would trip a run. The causeway, which goes up by feet, is left out of that.
-- `sim fuzz`: 1,320 runs of random input, 120 from each area and the street, none failed, and 900 more since the moves were added.
+- Before the island was made for the sprint, `sim fuzz`: 1,320 runs of random input, 120 from each area and the street, none failed, and 900 more since the moves were added.
 - Four players in each area over a late link end on one world.
 - What it costs is in the table, by `examples/time.rs` on the machine it was built on.
 
 | | The street before | The island | The island dressed |
 |---|---|---|---|
-| Parts, triangles, ledges | 805, 10,296, 852 | 2,896, 37,810, 5,874 | the same |
-| Of them only seen, and the dress | | 573 | 573 and 2,763 |
+| Parts, triangles, ledges | 805, 10,296, 852 | 3,096, 40,286, 6,377 | the same |
+| Of them only seen, and the dress | | 573 | 573 and 2,936 |
 | Made at the start, ledges and all | 0.16 s | 0.6 s | 0.6 s |
 | A step of four runners | 0.003 ms | 0.003 ms | 0.007 ms, with the bodies' poses |
 | A frame of 640×360 by the processor | 4.5 ms | 5 to 8 ms | 8 to 14 ms |

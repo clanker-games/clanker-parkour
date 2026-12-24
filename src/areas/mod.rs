@@ -45,6 +45,7 @@ mod medina;
 mod park;
 mod roofs;
 mod site;
+mod street;
 mod wood;
 
 /// Where the land ends, and the sea begins, on every side.
@@ -198,7 +199,7 @@ pub const WAYS: [Way; 5] = [
     Way { name: "the gangway from the flats", from: "the first deck", to: "the boxes by the quay" },
 ];
 
-/// The areas, the street apart.
+/// The areas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Area {
     Hill,
@@ -211,9 +212,12 @@ pub enum Area {
     Cliffs,
     Wood,
     Canyon,
+    /// The street in the middle, whose houses are the town's own: `src/town.rs`.
+    Street,
 }
 
 impl Area {
+    /// All round the street.
     pub const ALL: [Area; 10] = [
         Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor,
         Area::Concrete, Area::Park, Area::Cliffs, Area::Wood, Area::Canyon,
@@ -232,6 +236,7 @@ impl Area {
             Area::Cliffs => vec2(-600.0, 390.0),
             Area::Wood => vec2(-600.0, 20.0),
             Area::Canyon => vec2(-600.0, -370.0),
+            Area::Street => Vec2::ZERO,
         }
     }
 
@@ -248,6 +253,7 @@ impl Area {
             Area::Cliffs => (vec2(60.0, -120.0), vec2(20.0, 100.0)),
             Area::Wood => (vec2(180.0, 0.0), vec2(0.0, 10.0)),
             Area::Canyon => (vec2(20.0, 165.0), vec2(-30.0, -80.0)),
+            Area::Street => (vec2(-300.0, 0.0), vec2(0.0, 0.0)),
         }
     }
 
@@ -264,6 +270,7 @@ impl Area {
             Area::Cliffs => "cliffs",
             Area::Wood => "wood",
             Area::Canyon => "canyon",
+            Area::Street => "street",
         }
     }
 
@@ -380,6 +387,29 @@ impl Build<'_> {
         self.block(foot + vec3(0.0, 0.0, UNDER), size, paint);
         for side in [-1.0, 1.0] {
             self.block(foot + vec3(0.0, side * (size.y / 2.0 - 1.5), 0.0), vec3(size.x, 3.0, UNDER), sides);
+        }
+    }
+
+    /// A wall across the way, `wide`, with a slot in it to dive through: `sill` over the
+    /// foot, `gap` high, and `over` more on it so that no one gets over it.
+    fn slot(&mut self, foot: Vec3, wide: f32, (sill, gap, over): (f32, f32, f32), paint: Color, sides: Color) {
+        self.block(foot, vec3(3.0, wide, sill), sides);
+        self.block(foot + vec3(0.0, 0.0, sill + gap), vec3(3.0, wide, over), paint);
+        for side in [-1.0, 1.0] {
+            self.block(foot + vec3(0.0, side * (wide / 2.0 + 1.5), 0.0), vec3(5.0, 3.0, sill + gap + over), sides);
+        }
+    }
+
+    /// A bar whose top is `top` over the foot, over a wall of `sill`, to go under feet first:
+    /// what is on it leaves no way over, and hands their room.
+    fn under_bar(&mut self, foot: Vec3, wide: f32, (sill, top): (f32, f32), colors: [Color; 4]) {
+        let [wall, bar, over, posts] = colors;
+        let half = wide / 2.0;
+        self.block(foot, vec3(2.0, wide, sill), wall);
+        self.plank(foot + vec3(0.0, -half, top), foot + vec3(0.0, half, top), 1.4, 1.4, bar);
+        self.block(foot + vec3(0.0, 0.0, top + 4.2), vec3(2.0, wide, 11.0), over);
+        for side in [-1.0, 1.0] {
+            self.block(foot + vec3(0.0, side * (half + 1.0), 0.0), vec3(2.4, 2.4, top + 15.2), posts);
         }
     }
 
@@ -551,11 +581,11 @@ fn land(parts: &mut Vec<Part>) {
     }
 }
 
-/// Everything but the street, with what is named on it.
+/// Everything but the houses of the street, with what is named on it.
 pub fn build(parts: &mut Vec<Part>) -> Named {
     land(parts);
     let mut named = Named::default();
-    for area in Area::ALL {
+    for area in Area::ALL.into_iter().chain([Area::Street]) {
         let mut b = Build { parts, named: &mut named, area, at: area.at().at_height(0.0), turn: 0.0 };
         match area {
             Area::Hill => hill::build(&mut b),
@@ -568,6 +598,7 @@ pub fn build(parts: &mut Vec<Part>) -> Named {
             Area::Cliffs => cliffs::build(&mut b),
             Area::Wood => wood::build(&mut b),
             Area::Canyon => canyon::build(&mut b),
+            Area::Street => street::build(&mut b),
         }
     }
     named

@@ -106,4 +106,10 @@ pub(super) fn build(b: &mut Build) {
     b.line("yellow, three to four", Level::Easy, top(&YELLOW[2]), top(&YELLOW[3]));
     b.line("blue, two to three", Level::Hard, top(&BLUE[1]), top(&BLUE[2]));
     b.line("red, one to two", Level::Wild, vec3(-43.0, -65.0, 39.0), vec3(-150.0, -62.0, 36.0));
+
+    // Slabs that lean on one another with a slot between, and a branch over a stone.
+    b.slot(vec3(-102.0, 56.0, 0.0), 14.0, (10.0, 8.0, 15.0), paint::GRANITE, paint::GRANITE);
+    b.trick("between the slabs", By::Dive, Level::Easy, vec3(-142.0, 56.0, 0.0), vec3(-44.0, 56.0, 0.0));
+    b.under_bar(vec3(50.0, 128.0, 0.0), 15.0, (6.5, 15.5), [paint::GRANITE, paint::WOOD, paint::BAMBOO, paint::WOOD]);
+    b.trick("the branch over the stone", By::Bar, Level::Easy, vec3(18.0, 128.0, 0.0), vec3(82.0, 128.0, 0.0));
 }
