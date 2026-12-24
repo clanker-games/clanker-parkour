@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
+use parkour::areas::By;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
 use parkour::{DROP, Event, SEATS, SPRINT, Start, Tuning, World};
@@ -127,6 +128,8 @@ struct Seen {
     slides: usize,
     rolls: usize,
     falls: usize,
+    dives: usize,
+    unders: usize,
 }
 
 /// `players` friends play `end` frames from `world`, and all end on the world that a
@@ -161,6 +164,8 @@ fn one_world(world: World, holds: Holds, players: u32, end: u64, again: u64) -> 
                 Event::Slid { .. } => seen.slides += 1,
                 Event::Rolled { .. } => seen.rolls += 1,
                 Event::Fell { .. } => seen.falls += 1,
+                Event::Dived { .. } => seen.dives += 1,
+                Event::WentUnder { .. } => seen.unders += 1,
                 _ => {}
             }
         }
@@ -199,7 +204,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
             let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
             // What one who joins is sent.
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 8000, "the state is {sent} bytes");
+            assert!(sent < 9000, "the state is {sent} bytes");
             all.vaults += seen.vaults;
             all.along += seen.along;
             all.up += seen.up;
@@ -241,6 +246,61 @@ fn four_friends_slide_roll_and_tumble_on_one_world() {
     }
     println!("{} slides, {} rolls, {} falls", all.slides, all.rolls, all.falls);
     assert!(all.slides > 100 && all.rolls > 30 && all.falls > 100);
+}
+
+/// What a seat holds who runs on and jumps every so often, and `press` steps after each jump
+/// presses sprint anew, two of them, or drop, and drop again for a roll, now and then too late.
+fn dives(seat: u32, frame: u64, press: u64) -> Input {
+    let at = frame + u64::from(seat) * 5;
+    let since = at % 62;
+    let input = Input { up: true, a: since < 3, left: at % 250 > 225, ..Input::NONE };
+    let first = (press..press + 4).contains(&since);
+    let last = (press + 14..press + 18).contains(&since) && !at.is_multiple_of(5);
+    match seat.is_multiple_of(2) {
+        true if first => with_sprint(input),
+        _ if first || last => with_drop(input),
+        _ => input,
+    }
+}
+
+#[test]
+fn four_friends_dive_and_go_under_bars_on_one_world() {
+    let mut all = Seen::default();
+    let mut go = |mut world: World, places: &dyn Fn(usize) -> Option<(Vec3, f32)>| {
+        world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+        for (index, seat) in world.seats.iter_mut().enumerate() {
+            let seat = seat.as_mut().expect("four are in");
+            if let Some((at, heading)) = places(index) {
+                seat.runner = Runner::new(at, heading);
+                seat.heading = heading;
+            }
+        }
+        for press in [7, 10, 13] {
+            let (_, state, seen) = one_world(world.clone(), (dives, press), 4, 300, 20);
+            let sent = serde_json::to_string(&state).unwrap().len();
+            assert!(sent < 12_000, "the state is {sent} bytes");
+            all.dives += seen.dives;
+            all.unders += seen.unders;
+            all.rolls += seen.rolls;
+            all.falls += seen.falls;
+        }
+    };
+    for (_, start) in Start::ALL {
+        go(World::new(1, Tuning { start, ..Tuning::default() }), &|_| None);
+    }
+    // At each place that is made for one of them, a stride apart.
+    for trick in town().tricks.iter().filter(|trick| matches!(trick.by, By::Dive | By::Bar)) {
+        let way = (trick.to - trick.from).ground();
+        for back in 0..6 {
+            let at = |index: usize| {
+                let back = way.normalized() * (index as f32 * -2.0 - back as f32 * 5.0);
+                Some((trick.from + back.at_height(0.0), way.angle()))
+            };
+            go(World::new(1, Tuning::default()), &at);
+        }
+    }
+    println!("{} dives, {} ways under a bar, {} rolls, {} falls", all.dives, all.unders, all.rolls, all.falls);
+    assert!(all.dives > 100 && all.unders > 10 && all.rolls > 30 && all.falls > 30);
 }
 
 #[test]

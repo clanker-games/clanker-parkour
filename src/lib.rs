@@ -17,6 +17,7 @@ use town::{Town, town};
 pub mod areas;
 pub mod bar;
 pub mod details;
+pub mod dive;
 pub mod dress;
 pub mod fall;
 pub mod figure;
@@ -26,11 +27,13 @@ pub mod ledge;
 pub mod marks;
 pub mod people;
 pub mod pose;
+pub mod pose_dive;
 pub mod pose_low;
 pub mod runner;
 pub mod shapes;
 pub mod slide;
 pub mod town;
+pub mod under;
 pub mod vault;
 pub mod wall;
 
@@ -223,6 +226,8 @@ pub enum Event {
     /// Too hard a fall: they are down.
     Fell { seat: u32 },
     GotUp { seat: u32 },
+    Dived { seat: u32 },
+    WentUnder { seat: u32 },
     /// They fell out of the town and are back at the start.
     Returned { seat: u32 },
     Joined { seat: u32 },
@@ -373,8 +378,17 @@ impl World {
                 hints.push(Hint::key("{drop}", "let go to stand up"));
             }
             Mode::Down { .. } | Mode::Rise { .. } => hints.push(Hint::key(buttons::A, "get up")),
+            Mode::Dive { .. } => hints.push(Hint::key("{drop}", "just before you land: roll")),
+            Mode::Under { .. } => {}
+            Mode::Crawl { .. } => hints.push(Hint::key("<>", "crawl out")),
             Mode::Air if seat.runner.falls_hard(&self.tuning.moves) => {
                 hints.push(Hint::key("{drop}", "just before you land: roll"));
+                hints.push(Hint::key("{sprint}", "dive"));
+            }
+            Mode::Air => {
+                hints.push(Hint::key("{sprint}", "dive, then roll"));
+                hints.push(Hint::key("{drop}", "at a bar: under it"));
+                hints.push(Hint::key(buttons::A, "hold to run on a wall"));
             }
             _ => {
                 hints.push(Hint::key(buttons::A, "jump, hold to run on a wall"));
@@ -487,6 +501,8 @@ impl Game for World {
                 Did::Rolled => Event::Rolled { seat: id },
                 Did::Fell => Event::Fell { seat: id },
                 Did::GotUp => Event::GotUp { seat: id },
+                Did::Dived => Event::Dived { seat: id },
+                Did::WentUnder => Event::WentUnder { seat: id },
             }));
             if seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
@@ -589,6 +605,9 @@ impl Game for World {
         goals.reach("at_a_sprint", runner.mode == Mode::Ground && runner.rush > 0.9);
         goals.reach("in_a_slide", matches!(runner.mode, Mode::Slide { .. }));
         goals.reach("in_a_roll", matches!(runner.mode, Mode::Roll { .. }));
+        goals.reach("in_a_dive", matches!(runner.mode, Mode::Dive { .. }));
+        goals.reach("on_their_front", matches!(runner.mode, Mode::Crawl { .. }));
+        goals.reach("under_and_through", matches!(runner.mode, Mode::Under { .. }));
         goals.reach("down", matches!(runner.mode, Mode::Down { .. }));
         goals.reach("on_a_roof", runner.mode == Mode::Ground && runner.pos.z > 60.0);
     }
@@ -600,7 +619,14 @@ impl Game for World {
             "right+a", "down+a", "drop", "up+drop", "up+sprint", "up+sprint", "up+sprint+a", "up+sprint+drop",
         ];
         let turn = if rng.chance(0.4) { format!("~{},0 ", rng.range_i32(-900, 900)) } else { String::new() };
-        let script = format!("{turn}{}:{} wait", held[rng.index(held.len())], rng.range_i32(2, 70));
+        let script = if rng.chance(0.2) {
+            // A jump, and head first or feet first out of it, and a roll in time or not.
+            let press = ["sprint", "sprint", "drop"][rng.index(3)];
+            let (after, roll) = (rng.range_i32(6, 24), rng.range_i32(2, 40));
+            format!("{turn}up:{} up+a:3 up:{after} up+{press}:3 up:{roll} up+drop:3 up:20 wait", rng.range_i32(10, 40))
+        } else {
+            format!("{turn}{}:{} wait", held[rng.index(held.len())], rng.range_i32(2, 70))
+        };
         let script = Script::parse_for::<World>(&script)
             .unwrap_or_else(|error| panic!("a stretch of running is a script: {error:?}"));
         Some(Move::new(script))

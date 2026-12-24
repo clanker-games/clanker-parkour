@@ -97,6 +97,21 @@ slide_most = 95.0        # units a second, the fastest down a slope
 slide_crawl = 14.0       # and how fast one goes on under something with no speed left
 slide_least = 10         # steps a tap slides for
 
+# Head first, with sprint pressed anew in the air
+dive_after = 5           # steps after a jump before a press is one: a press with the jump is
+                         # for the sprint
+dive_speed = 26.0        # units a second the least it goes at
+dive_down = 20.0         # units a second it goes down by at once, which is what keeps it from
+                         # getting anyone further than a jump
+dive_turn = 0.7          # radians a second it can be turned
+dive_nudge = 2.0         # units it is led up, down or aside round the edge of a gap
+
+# Feet first under a bar, with drop pressed in the air
+under_early = 12         # steps a press still counts until hands reach the bar
+under_speed = 25.0       # units a second it takes
+under_kick = 6.0         # units a second that letting go adds
+under_up = 16.0          # units a second up as hands let go
+
 # Falls. A fall is measured by how hard it lands, as units fallen: 8 are a meter, and
 # a jump adds its own 10 to what it is off
 fall_safe = 56.0         # units feet take by themselves, or 0 for any fall

@@ -15,7 +15,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::geom::{Body, cross, unit};
+use crate::geom::{Body, cross, lerp, unit};
 use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, Want};
 
 /// The joints of a body, the left one of two first.
@@ -109,6 +109,27 @@ impl TryFrom<Vec<f32>> for Limp {
 
 impl Limp {
     /// Goes limp at `feet`, facing `heading`, with `came` as the speed of the fall.
+    /// Goes limp with its chest at `chest`, laid out head first the way `fore`, and hitting
+    /// something at `came`. Nothing of it begins in a wall.
+    fn flat(place: Place<'_>, chest: Vec3, fore: Vec2, came: Vec3, stood: Vec3) -> Limp {
+        // Head up a little, and behind where the ball of the dive was, which it has come through.
+        let at = FALLING.map(|joint| {
+            let along = (joint.z - 12.6).min(1.6);
+            let up = -(joint.x - 0.6) * 0.5 + (along * 0.12).max(-0.9);
+            let to = chest + (fore * along + fore.perpendicular() * (joint.y * 0.8)).at_height(up);
+            match place.solids.ray(chest, to) {
+                Some(hit) => lerp(chest, to, (hit.share - 0.15).max(0.0)),
+                None => to,
+            }
+        });
+        // Over the head: hips and legs come up as the chest stops.
+        let was = at.map(|p| {
+            let behind = (chest - p).ground().dot(fore).max(0.0);
+            p - (came + vec3(0.0, 0.0, behind * 3.4)) * DT
+        });
+        Limp { at, was, stood }
+    }
+
     fn new(feet: Vec3, heading: f32, came: Vec3) -> Limp {
         let fore = Vec2::from_angle(heading);
         let at = FALLING.map(|joint| {
@@ -313,6 +334,22 @@ impl Runner {
     /// Goes limp where it came down with `came`.
     pub(crate) fn go_limp(&mut self, came: Vec3, did: &mut Vec<Did>) {
         self.limp = Some(Box::new(Limp::new(self.pos, self.heading, came)));
+        self.mode = Mode::Down { step: 0 };
+        self.vel = Vec3::ZERO;
+        (self.roll_kept, self.drop_kept, self.jump_kept) = (0, 0, 0);
+        did.push(Did::Fell);
+    }
+
+    /// Goes limp out of a dive that went `way`, down on its face. `stood` is where there is
+    /// room to stand, if it comes to that.
+    pub(crate) fn go_limp_flat(&mut self, place: Place<'_>, stood: Vec3, way: Vec2, did: &mut Vec<Did>) {
+        let fore = if way.length() > 1.0 { way.normalized() } else { Vec2::from_angle(self.heading) };
+        self.heading = fore.angle();
+        let chest = self.pos + vec3(0.0, 0.0, (crate::dive::DIVE.lift + crate::dive::DIVE.height) * 0.5);
+        let limp = Limp::flat(place, chest, fore, self.vel, stood);
+        // Drawn on from where it was.
+        self.moved_at_once(limp.middle() - vec3(0.0, 0.0, 7.0 - 5.5 * self.low));
+        self.limp = Some(Box::new(limp));
         self.mode = Mode::Down { step: 0 };
         self.vel = Vec3::ZERO;
         (self.roll_kept, self.drop_kept, self.jump_kept) = (0, 0, 0);

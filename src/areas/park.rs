@@ -110,6 +110,28 @@ pub(super) fn build(b: &mut Build) {
         b.gate(vec3(-58.0 - 36.0 * k as f32, -152.0, 0.0), vec3([3.0, 3.0, 9.0][k], 30.0, 16.0), color, paint::STONE);
     }
     b.trick("the three gates", By::Under, Level::Easy, vec3(-24.0, -152.0, 0.0), vec3(-150.0, -152.0, 0.0));
+    // Two walls with a slot in each, too low for a jump and too high for a slide: head first,
+    // and a roll between them.
+    for (x, sill, gap, color) in [(62.0, 10.0, 8.0, paint::GOLD), (160.0, 11.0, 7.0, paint::TEAL)] {
+        b.block(vec3(x, -152.0, 0.0), vec3(3.0, 32.0, sill), paint::STONE);
+        b.block(vec3(x, -152.0, sill + gap), vec3(3.0, 32.0, 14.0), color);
+        for y in [-169.5, -134.5] {
+            b.block(vec3(x, y, 0.0), vec3(5.0, 3.0, sill + gap + 14.0), paint::STONE);
+        }
+    }
+    b.trick("the two letter boxes", By::Dive, Level::Easy, vec3(24.0, -152.0, 0.0), vec3(194.0, -152.0, 0.0));
+    // Frames with a bar over a low wall, to go under it feet first: a board over the bar
+    // leaves no way over.
+    for (k, (x, sill, color)) in [(62.0, 6.0, paint::ORANGE), (112.0, 7.0, paint::TEAL), (162.0, 8.0, paint::GOLD)].into_iter().enumerate() {
+        let top = 15.6 + k as f32;
+        b.block(vec3(x, -91.0, 0.0), vec3(2.0, 20.0, sill), paint::STONE);
+        b.plank(vec3(x, -101.0, top), vec3(x, -81.0, top), 1.4, 1.4, paint::BLUE);
+        b.block(vec3(x, -91.0, top + 4.2), vec3(2.0, 20.0, 11.0), color);
+        for y in [-102.0, -80.0] {
+            b.block(vec3(x, y, 0.0), vec3(2.4, 2.4, top + 15.2), paint::WOOD);
+        }
+    }
+    b.trick("the three frames", By::Bar, Level::Easy, vec3(30.0, -91.0, 0.0), vec3(196.0, -91.0, 0.0));
     // Three bars from box to box.
     for y in [-66.0, 66.0] {
         b.block(vec3(8.0, y, 0.0), vec3(16.0, 24.0, 12.0), paint::BAMBOO);

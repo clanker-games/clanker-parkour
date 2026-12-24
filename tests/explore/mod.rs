@@ -58,7 +58,8 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
         if ground && (left || matches!(by, Try::Walk) && step >= 20) {
             // On something: stop there, unless that takes them off it.
             for _ in 0..12 {
-                runner.step(place, moves, Want::default(), &mut did);
+                // Sprint is held on to, since a press of it anew in the air is a dive.
+                runner.step(place, moves, Want { sprint: true, ..Want::default() }, &mut did);
             }
             if runner.mode == Mode::Ground {
                 return Ok(Some(runner.pos));
@@ -277,7 +278,7 @@ pub fn go(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, holds: bo
             Mode::Vault { .. } => {}
             Mode::Wall { .. } => (left, want.jump) = (true, holds),
             // Too far down: that is no line.
-            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return None,
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => return None,
         }
         runner.step(place, moves, want, &mut did);
     }
@@ -332,6 +333,9 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
     };
     let to = trick.to;
     let mut into = Vec2::ZERO;
+    let mut flown = 0;
+    // Those that go on over the ground from one to the next.
+    let on_and_on = matches!(trick.by, By::Vault | By::Under | By::Dive | By::Bar);
     for step in 0..900 {
         let gap = to.ground() - runner.pos.ground();
         let toward = |lead: f32| {
@@ -339,18 +343,19 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() }
         };
         let mut want = Want { go: way, jump: false, drop: false, sprint: true };
-        if matches!(trick.by, By::Vault | By::Under) && done && gap.dot(way) < 4.0 {
+        flown = if runner.mode == Mode::Air { flown + 1 } else { 0 };
+        if on_and_on && done && gap.dot(way) < 4.0 {
             return Some(runner.pos.ground().at_height(to.z));
         }
         match runner.mode {
             Mode::Ground => {
-                if left && done && !matches!(trick.by, By::Vault | By::Under) {
+                if left && done && !on_and_on {
                     return Some(runner.pos);
                 }
-                if step > 400 || left && trick.by != By::Vault {
+                if step > 400 || left && !(on_and_on && (done || trick.by == By::Vault)) {
                     return None;
                 }
-                let least = if done && trick.by == By::Under { 0.2 } else { 0.9 };
+                let least = if done && trick.by == By::Under { 0.2 } else if done { 0.5 } else { 0.9 };
                 if step > 14 && runner.vel.length() < least * moves.run_speed {
                     return None;
                 }
@@ -359,6 +364,10 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 }
                 want.jump = match trick.by {
                     By::Under => false,
+                    By::Dive | By::Bar => {
+                        let knee = runner.pos + vec3(0.0, 0.0, 5.0);
+                        town.solids.ray(knee, knee + (way * when).at_height(0.0)).is_some()
+                    }
                     By::Vault => {
                         // A press only for what is too high to go over without.
                         let knee = runner.pos + vec3(0.0, 0.0, moves.vault_self + 0.5);
@@ -388,7 +397,11 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             Mode::Air => {
                 left = true;
                 want.jump = held;
+                // Sprint is let go of, and pressed anew.
+                want.sprint = trick.by != By::Dive || flown > 8;
+                want.drop = trick.by == By::Bar && (6..10).contains(&flown);
                 want.go = match trick.by {
+                    By::Dive | By::Bar => way,
                     By::Along if !done => (way + into * 0.8).normalized(),
                     By::Up | By::Vault => way,
                     _ => toward(0.2),
@@ -412,7 +425,13 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 done = true;
                 want.drop = low(runner.pos, 3.0) || !town.solids.fits(&RUNNER.body, runner.pos);
             }
-            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return None,
+            // The roll, as the ground comes.
+            Mode::Dive { .. } if trick.by == By::Dive => {
+                want.drop = runner.vel.z < 0.0 && town.solids.floor(runner.pos, 9.0).is_some();
+            }
+            Mode::Roll { .. } if trick.by == By::Dive => {}
+            Mode::Under { .. } if trick.by == By::Bar => {}
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => return None,
         }
         held = match (trick.by, runner.mode) {
             (By::Along | By::Up, Mode::Ground) => want.jump,
@@ -428,6 +447,8 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             By::Up => *did == Did::WallRan { up: true },
             By::Swing => *did == Did::Flew,
             By::Under => *did == Did::Slid,
+            By::Dive => *did == Did::Rolled,
+            By::Bar => *did == Did::WentUnder,
         });
         if runner.pos.z < -60.0 {
             return None;
@@ -446,6 +467,8 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
         By::Up => &[7.0, 10.0, 13.0],
         By::Swing => &[0.3, 0.55, 0.8],
         By::Under => &[4.0, 9.0, 14.0],
+        By::Dive => &[14.0, 18.0, 22.0, 26.0, 30.0, 34.0],
+        By::Bar => &[11.0, 14.0, 17.0, 20.0],
     };
     let ahead = (trick.to - trick.from).ground().normalized();
     let long = (trick.to - trick.from).ground().length();

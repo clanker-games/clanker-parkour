@@ -5,7 +5,7 @@
 
 use engine::prelude::*;
 use parkour::geom::Solids;
-use parkour::runner::{Did, Mode, RUNNER, Runner, Want};
+use parkour::runner::{Did, Mode, Runner, Want};
 
 mod yard;
 use yard::{EAST, NORTH, SOUTH, Yard, drop_with, go, hangs, jump, stands};
@@ -635,8 +635,6 @@ fn a_body_is_never_in_anything_whatever_is_pressed() {
     }
     let yard = blocks(&list);
     assert_eq!(yard.ledges.bars().len(), 6);
-    let mut slim = RUNNER.body;
-    slim.radius *= 0.6;
     let mut rng = Rng::new(5);
     let (mut vaults, mut walls, mut swings, mut kicks) = (0, 0, 0, 0);
     for _ in 0..60 {
@@ -661,6 +659,8 @@ fn a_body_is_never_in_anything_whatever_is_pressed() {
                 }
             }
             if !matches!(runner.mode, Mode::Way { .. }) {
+                let mut slim = *runner.body();
+                slim.radius *= 0.6;
                 assert!(yard.solids.fits(&slim, runner.pos), "in something at step {step}: {runner:?}");
             }
         }

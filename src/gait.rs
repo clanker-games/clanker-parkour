@@ -34,6 +34,9 @@ enum Kind {
     Roll,
     Down,
     Rise,
+    Dive,
+    Crawl,
+    Under,
 }
 
 impl Kind {
@@ -50,6 +53,9 @@ impl Kind {
             Mode::Roll { .. } => Kind::Roll,
             Mode::Down { .. } => Kind::Down,
             Mode::Rise { .. } => Kind::Rise,
+            Mode::Dive { .. } => Kind::Dive,
+            Mode::Crawl { .. } => Kind::Crawl,
+            Mode::Under { .. } => Kind::Under,
         }
     }
 
@@ -57,8 +63,8 @@ impl Kind {
     fn blend(self) -> f32 {
         match self {
             Kind::Vault | Kind::Hang | Kind::Roll | Kind::Down => 5.0,
-            Kind::Way | Kind::Wall => 6.0,
-            Kind::Ground | Kind::Air | Kind::Slide => 8.0,
+            Kind::Way | Kind::Wall | Kind::Under => 6.0,
+            Kind::Ground | Kind::Air | Kind::Slide | Kind::Dive | Kind::Crawl => 8.0,
             Kind::Swing | Kind::Rise => 9.0,
         }
     }

@@ -13,6 +13,9 @@ v0.3, dated today, and commits nothing. -->
 
 - Sprint: hold Shift, or RT on a gamepad, to go a third faster for as long as you like. Jumps, vaults, wall runs, slides and rolls all keep the speed, so a leap off a sprint gets over gaps a run never did.
 - Slide: press drop at a run and hold it, under anything a meter up, down any slope, and off it into a jump, a vault or a drop.
+- Dive: press sprint again in the air and go head first, through windows, slots and gaps no jump fits through. Your hands hold nothing until you are down, and you land it with a roll, or on your face.
+- Underbar: jump at a bar and press drop to grab it and shoot feet first through the gap below, over whatever stands there.
+- In the park, two walls with a slot to dive through, and three frames to go under.
 - Places to slide in the park, the site, the harbor, the flats and the wood: three gates in a row, an undercroft, a box up on blocks, a trunk that never got to the ground.
 - Falls count. Up to 7 meters your feet take it. Up to 14, press drop just before you land to roll out of it with all your speed. Further, or too late, and you tumble, and are up again in a second. Water is soft from any height.
 - Hands still catch a ledge on the way down, however fast you fall: turn at the wall and do not hold drop. Feet that hit a window sill on the way are no fall, hands take it.

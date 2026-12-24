@@ -1,7 +1,8 @@
 //! A runner: runs, jumps, catches a ledge, hangs, goes along it and round its
 //! corners, climbs up, hops to the next one, and drops or leaps off. Over low
 //! things is `vault.rs`, under them `slide.rs`, feet on walls `wall.rs`, swinging
-//! `bar.rs`, and what a fall does `fall.rs`.
+//! `bar.rs`, feet first under a bar `under.rs`, head first through a gap `dive.rs`, and
+//! what a fall does `fall.rs`.
 //!
 //! Which move it is, where two could be:
 //!
@@ -9,7 +10,9 @@
 //!   vault where it would run into it.
 //! - In the air feet that land come first, then hands on a ledge or a bar, then feet
 //!   on a wall, and those only while jump is held.
-//! - Drop, held, is none of them.
+//! - Drop, held, is none of them. Pressed there by one who comes at a bar it is the way
+//!   under it.
+//! - Sprint, pressed in the air, is a dive, and that holds nothing until it is over.
 //! - Drop, pressed on the ground, is a slide at a run, and else down over an edge to
 //!   hang. Pressed just before a landing it is a roll.
 //!
@@ -31,7 +34,7 @@ use crate::ledge::{End, Hanger, Ledge, Ledges, LinkKind, stand_spot};
 use crate::vault::By;
 
 /// Feet lower than this where there is water are in it.
-const WATER: f32 = crate::areas::WATER - 2.0;
+pub(crate) const WATER: f32 = crate::areas::WATER - 2.0;
 
 /// How a runner is built, in units, 8 to a meter: 1.8 m tall, and 2.1 m from the
 /// feet to the hands over the head. It is not in the tuning, since the ledges are
@@ -127,6 +130,15 @@ pub struct Moves {
     pub slide_most: f32,
     pub slide_crawl: f32,
     pub slide_least: u32,
+    pub dive_after: u32,
+    pub dive_speed: f32,
+    pub dive_down: f32,
+    pub dive_turn: f32,
+    pub dive_nudge: f32,
+    pub under_early: u32,
+    pub under_speed: f32,
+    pub under_kick: f32,
+    pub under_up: f32,
     pub fall_safe: f32,
     pub fall_roll: f32,
     pub roll_from: f32,
@@ -178,6 +190,15 @@ pub enum Mode {
     /// Limp, after a fall that was too hard, and on the way up again from that.
     Down { step: u32 },
     Rise { step: u32, steps: u32 },
+    /// Head first through the air. It began `from` feet there, and has been `held` `near`
+    /// one place for so many steps.
+    Dive { step: u32, from: Vec3, near: Vec3, held: u32 },
+    /// On one's front, where there is no room for more.
+    Crawl { step: u32 },
+    /// Feet first under a bar `edge` ahead of `from`, with what is `wide` of it and its top
+    /// at `top`: `low` is where feet that stood would be as the body is under it, and `end`
+    /// how far on hands let go.
+    Under { from: Vec3, way: Vec2, speed: f32, edge: f32, wide: f32, top: f32, low: f32, end: f32, step: u32 },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -225,6 +246,8 @@ pub struct Runner {
     pub stride: f32,
     pub held_jump: bool,
     pub held_drop: bool,
+    #[serde(default)]
+    pub held_sprint: bool,
     /// Steps jump has been held for.
     #[serde(default)]
     pub jump_for: u32,
@@ -256,6 +279,9 @@ pub struct Runner {
     pub roll_kept: u32,
     #[serde(default)]
     pub roll_wait: u32,
+    /// Steps a press of drop in the air is still good for the way under a bar.
+    #[serde(default)]
+    pub under_kept: u32,
     /// How low its head is, from 0 on its feet to 1 on the ground, for the camera.
     #[serde(default)]
     pub low: f32,
@@ -293,6 +319,10 @@ pub enum Did {
     /// A fall that was too hard.
     Fell,
     GotUp,
+    /// Head first.
+    Dived,
+    /// Feet first under a bar.
+    WentUnder,
 }
 
 /// What stands still, and the ledges found on it.
@@ -356,6 +386,7 @@ impl Runner {
             stride: 0.0,
             held_jump: false,
             held_drop: false,
+            held_sprint: false,
             jump_for: 0,
             footing: pos.z,
             carried: Vec2::ZERO,
@@ -367,6 +398,7 @@ impl Runner {
             drop_kept: 0,
             roll_kept: 0,
             roll_wait: 0,
+            under_kept: 0,
             low: 0.0,
             rush: 0.0,
             limp: None,
@@ -422,7 +454,12 @@ impl Runner {
         if pressed_drop && self.roll_wait == 0 {
             (self.roll_kept, self.roll_wait) = (moves.roll_early, moves.roll_again);
         }
-        (self.held_jump, self.held_drop) = (want.jump, want.drop);
+        self.under_kept = match self.mode {
+            Mode::Air if pressed_drop => moves.under_early,
+            _ => self.under_kept.saturating_sub(1),
+        };
+        let pressed_sprint = want.sprint && !self.held_sprint;
+        (self.held_jump, self.held_drop, self.held_sprint) = (want.jump, want.drop, want.sprint);
         self.sunk *= 0.8;
         if self.sunk.abs() < 0.01 {
             self.sunk = 0.0;
@@ -436,7 +473,13 @@ impl Runner {
         self.wall_late = self.wall_late.saturating_sub(1);
         match self.mode {
             Mode::Ground => self.run(place, moves, want, pressed_drop, did),
-            Mode::Air => self.fly(place, moves, want, did),
+            Mode::Air => {
+                if pressed_sprint && self.dive(place, moves, want, did) {
+                    self.on_dive(place, moves, want, did);
+                } else {
+                    self.fly(place, moves, want, did);
+                }
+            }
             Mode::Hang { .. } => self.hang(place, moves, want, pressed_drop, did),
             Mode::Way { .. } => self.on_way(place, moves, want),
             Mode::Vault { .. } => self.on_vault(place, moves, did),
@@ -446,9 +489,12 @@ impl Runner {
             Mode::Roll { .. } => self.on_roll(place, want),
             Mode::Down { .. } => self.on_down(place, moves, want, did),
             Mode::Rise { .. } => self.on_rise(),
+            Mode::Dive { .. } => self.on_dive(place, moves, want, did),
+            Mode::Crawl { .. } => self.on_crawl(place, moves, want),
+            Mode::Under { .. } => self.on_under(place, moves),
         }
         let low = match self.mode {
-            Mode::Slide { .. } | Mode::Down { .. } => true,
+            Mode::Slide { .. } | Mode::Down { .. } | Mode::Dive { .. } | Mode::Crawl { .. } => true,
             // Up again as it ends.
             Mode::Roll { step, steps } => step * 10 < steps * 6,
             _ => false,
@@ -620,6 +666,9 @@ impl Runner {
         let going = self.going(came);
         self.face(self.wall.unwrap_or(want.go), 0.12);
         if self.vel.z <= 0.0 && self.land(place, moves, want, before, falls, did) {
+            return;
+        }
+        if self.under_kept > 0 && self.under(place, moves, want, going, did) {
             return;
         }
         if !want.drop {

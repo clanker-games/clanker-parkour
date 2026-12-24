@@ -12,6 +12,8 @@ use engine::prelude::*;
 
 use crate::geom::Body;
 use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, Want, wrapped};
+use crate::dive::{DIVE, FLAT};
+use crate::under::MID;
 use crate::vault::By;
 
 /// The body of one who slides or rolls: a meter high, and as good at going over a curb.
@@ -26,10 +28,14 @@ const TURNS: f32 = 2.4;
 const THROWN: (f32, f32) = (-80.0, 26.0);
 
 impl Runner {
-    /// The body it has now: low for one who slides or rolls.
+    /// The body it has now: low for one who slides or rolls, and a ball for one who lies
+    /// flat in the air or on the ground.
     pub fn body(&self) -> &'static Body {
         match self.mode {
             Mode::Slide { .. } | Mode::Roll { .. } => &LOW,
+            Mode::Dive { .. } => &DIVE,
+            Mode::Crawl { .. } => &FLAT,
+            Mode::Under { .. } => &MID,
             _ => &RUNNER.body,
         }
     }
@@ -112,7 +118,7 @@ impl Runner {
         let level = self.vel.ground();
         self.stride = wrapped(self.stride + level.length() * DT * 0.1);
         self.face(level, 0.3);
-        let step = LOW.lift;
+        let step = self.body().lift;
         if let Some(z) = self.ground(place, self.pos, step, step) {
             self.sunk = (self.sunk + z - self.pos.z).clamp(-step, step);
             self.pos.z = z;
@@ -122,7 +128,11 @@ impl Runner {
             return;
         }
         if !self.has_room(place) {
-            // The ground ends under something low: there is no way out there.
+            // The ground ends under something low, a window say: out of it where there is
+            // room for a whole body just past it, and else there is no way out there.
+            if level.length() > 0.5 && self.out_of_hole(place, level.normalized()) {
+                return;
+            }
             self.pos = from;
             self.vel = Vec3::ZERO;
             return;

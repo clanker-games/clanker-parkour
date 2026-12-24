@@ -1,6 +1,6 @@
 # Moves
 
-The sprint, vaults, slides, wall runs, bar swings, and what a fall does: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
+The sprint, vaults, slides, dives, wall runs, bar swings, the way under a bar, and what a fall does: how each is done, which one it is when two are possible, and what is still open. Written 2026-12-24. Ledges are in `docs/ledges.md`. The numbers are in `[moves]` of `tuning.toml` and can be changed while playing. 8 units are a meter.
 
 ## How each is done
 
@@ -22,11 +22,14 @@ The sprint, vaults, slides, wall runs, bar swings, and what a fall does: how eac
 | Slide | Ctrl or C at a run, and hold it | B |
 | Out of a slide | Let go, or Space for a jump out of it | The same with A |
 | Roll out of a far fall | Ctrl or C in the last third of a second before landing | B |
+| Dive, head first | Shift in the air, pressed anew if it was held | RT, pressed anew |
+| Roll out of a dive | As out of a far fall, whatever the height. With no roll it is a fall on the face | B |
+| Underbar, feet first under a bar | Jump at the bar, and Ctrl or C as it comes near | B |
 | Up again after a fall that was too hard | Any way to go, or Space | Left stick or A |
 
 **In a browser it is C alone.** Ctrl with W, the way ahead, shuts the page there, and no page can keep a browser from it: the engine does ask for the keys that reach it, and this one never does. Only a full screen that the page itself asks for, with the browser's keyboard lock, has it, in Chrome and the browsers made from it, and the engine asks for neither on a computer. `drop_action` in `src/lib.rs` is where the two differ, and hints name what is bound.
 
-Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the button of all that goes down: over an edge to hang, off a hold, along the ground at a run, and over a shoulder as one lands.
+Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the button of all that goes down: over an edge to hang, off a hold, along the ground at a run, under a bar in the air, and over a shoulder as one lands. Sprint is the ground's, and a new press of it in the air is the dive.
 
 ## The sprint
 
@@ -41,7 +44,7 @@ Jump tapped is a jump, and jump held is what puts feet on a wall. Drop is the bu
 The same press in the same place always does the same thing, and nothing is drawn from chance.
 
 1. **On the ground.** A press is a jump where the jump clears what is ahead, and a vault where it would run into it. So a press near something low is never a stumble.
-2. **In the air.** Feet that land come first, then hands on a ledge or a bar, then feet on a wall.
+2. **In the air.** Feet that land come first, then the way under a bar where drop was just pressed, then hands on a ledge or a bar, then feet on a wall.
 3. **Drop, held, is none of them.**
 4. **Drop, pressed on the ground,** is a slide at a run, from 26 units a second. Slower, or at a run right at an edge a step or two ahead, it goes down over the edge to hang, as before. Along an edge at a run it is a slide.
 5. **Drop as one lands** is a roll where the fall was from 20 units or more and the press came in the last 18 steps, and else, held on at a run, a slide.
@@ -52,6 +55,8 @@ What a player did not ask for:
 - A tap of jump beside a wall never becomes a wall run. It takes 8 steps of holding, `wall_hold`, and a run.
 - Letting go of a bar with the stick ahead never throws them back. If the swing is on its way back the press waits for it to turn, up to 24 steps, and then does nothing.
 - A second press as a vault begins is the vault's own. Only once the hand is on it is a press a jump off it.
+
+6. **Sprint, pressed in the air,** is a dive, and nothing else is until that is over. Not within 5 steps of the jump, `dive_after`, where both buttons were meant for the ground, nor with the ground 12 steps off or nearer, where it is for the sprint that comes.
 
 ## How they join up
 
@@ -92,6 +97,45 @@ A fall is measured by how hard it meets the ground, given as units fallen. A jum
 - A jump out of it is as high as any. Near something low it is a vault. Off an edge it is a fall like any other, and hands catch once drop is let go. Up a ramp and off its end it throws one up a little.
 - Drop held on to the ground after a jump goes on as a slide.
 
+## The dive
+
+`src/dive.rs`. A fresh press of sprint in the air lays the body out head first, and what has to fit through is then a ball 4.8 units (0.6 m) thick and as wide, `DIVE`, where a jump wants 14.4 (1.8 m).
+
+- **It is a commitment.** Hands take no ledge and no bar and feet no wall until it is over. It turns by 0.7 radians a second and no more. It wants the roll press, in the last 18 steps as ever, at any height: with none the body goes limp, laid out as it was, and is up again in about a second.
+- **It is no better jump.** What lies flat has further to go down, so it is sent down for it, `dive_down`. A dive lands where the jump would have, or up to a tenth short of it for an early press. Over a gap a jump gets further than any dive, since hands take the far edge.
+- **It keeps the speed,** also through the roll. From standing it goes at 26.
+- **The limits of a fall hold.** With a roll 14 m, counted as any other fall, and past that nothing helps. Water is soft.
+- **It is led in.** What it meets up to 2 units off a gap it goes round, `dive_nudge`. What it meets askew it slides along. Square on, it is thrown down.
+- **A sill or a low floor does not stop it.** Over one it goes on with what a slide would have left.
+- **It never holds anyone.** One who comes to rest where there is no room to kneel goes on along on their front, `Mode::Crawl`, the way the stick says, or by themselves with nothing held, and out of a hole in a wall into the air. So does a slide now that ends at a window.
+
+## Under a bar
+
+`src/under.rs`. Drop pressed in the air, up to 12 steps before hands get to a bar, is the way under it: hands on the bar, legs through first, let go once the head is through, and on running with 6 units a second more.
+
+- **What is a bar for it** is asked of the ledges as it is pressed: up to 3.2 thick and wide, 5 to 18 units over the feet, 10 ahead at most, come at within 53 degrees, at 25 units a second or more. Rails too low to swing on are, and so are the bars one swings on.
+- **It does not begin unless it ends well:** all of the way is looked at first, with room to stand up behind it. Where there is none the press does what it did.
+- **It gets in nothing's way.** With no press hands take a high bar and swing, on a bar drop lets go, and on the ground it is the slide.
+- Held on, drop is a slide as feet are down again.
+
+## Sizes, for whoever builds a place
+
+In units, 8 to a meter. The ground is where the jump is from.
+
+| | Least | Good | Easy |
+|---|---|---|---|
+| A slot for a dive, high | 5 (0.63 m) | 6 | 7 to 8 |
+| The same, wide | 5.2 | 7 | 10 or more |
+| Its foot, over the ground | 3 at a run, 6 at a sprint | 8 to 14 | 10 to 13 |
+| Behind it, to land and roll | 45 at a run | 60 | 95 at a sprint, to the next slot |
+| Under a bar, from the bar down to what is below it | 5 (0.63 m) | 6 | 7 or more |
+| The top of that bar, over the ground | 11 | 14 to 27 | 15 to 18 |
+| Behind the bar, clear and high enough to stand in | 9 | 12 | 25 |
+
+A jump or a vault gets over what is lower than some 24, so a slot or a frame wants something over it: a board 4.2 over the bar leaves hands their room, and no one fits through there. A slot whose foot is on the ground and that is 8.4 high or more is a slide's.
+
+Name a place in its area with `b.trick`, `By::Dive` or `By::Bar`, and `tests/areas.rs` holds it to being made by that move and by no jump.
+
 ## Bars are found, not marked
 
 `src/bar.rs` finds them from the ledges, which are found from the triangles. A bar is two ledges back to back, no more than 3.2 units apart, where what is between them is thin and a body has room to hang under it and swing a little each way. Rails on posts, pipes between roofs, scaffold poles, beams over lanes and the arms of a mast are all bars. A thin wall is none, a rung on a wall is none, and one with another right under it is none. Under a thick pipe the body hangs lower, `Bar::low`, so that it swings clear of it.
@@ -113,6 +157,10 @@ The finder has 67 bars on the island, and none had to be marked: `cargo run -q -
 | How well timed is a roll? | Within 18 steps, 0.3 s | `roll_early` |
 | How long is one down? | 36 steps, and 20 to get up | `down_least`, `rise_steps` |
 | How far is a slide? | 43 units on the level, and 84 from a sprint | `slide_ease` |
+| Does a dive go by itself where a gap is ahead? | No, it is a press | `SPRINT` in `src/lib.rs` |
+| Is a low dive soft? | No, each wants a roll | `end_dive` in `src/dive.rs` |
+| How well aimed must a dive be? | Within 2 units of the gap | `dive_nudge` |
+| What does the way under a bar add? | 6 units a second | `under_kick` |
 | Is a sprint held or switched on? | Held, and nothing limits it | `SPRINT` in `src/lib.rs` |
 | How fast is it? | 68, over the run's 50. The run's own number takes it out | `sprint_speed` |
 
@@ -133,7 +181,7 @@ Put a name from the first column at `start` in `tuning.toml` to begin there. Eac
 | `wood` | Over the cut trunks (easy) | | | Under the fallen trunk (easy) |
 | `canyon` | | The red fin (easy) | The wedged trunk (easy) | |
 
-The park has all four within a few steps, and is the place to learn them. The three gates are to the right of its start, with the park ahead.
+The park has all of them within a few steps, and is the place to learn them. With the park ahead, the three gates are to the right of its start. To the left are the two letter boxes, slots of 1 m and 0.9 m to dive through with a roll between, and behind the painted wall three frames, each a bar over a low wall, to go under feet first.
 
 To try a fall: `start = "tower"` and climb, or `site`, whose floors are at 24, 48, 72 and 96, so the first two are free, and the others want a roll.
 
@@ -153,6 +201,9 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 - `tests/flow.rs`: each move alone, from many distances and angles, by presses early and late, and the joins: a vault into the next, off a vault, a wall into a catch, a kick from wall to wall, a bar into a bar, a bar into a wall. The same press in the same place ends the same.
 - `tests/falls.rs`: slides under gaps of every height from anywhere, what is under something low, slopes; a landing from each height with a press at every step before it; some 2,600 falls too hard, over walls, steps, slots and edges, all up again; hands at the fastest fall.
 - `tests/sprint.rs`: how fast, how soon, what keeps it, catches and thin walls at it, the keys, and the view.
+- `tests/dive.rs`: when a press is a dive, how far it goes, slots of each size from where a jump and a press are early or late, the roll and its limits, that it holds nothing, the way out of slots that are long, closed or high up, some 1,700 dives into heaps of blocks and 11,700 all over the island with anything held after, all up again. Bars from 14 to 22 up over walls of each height, by presses early and late, and 7,000 ways under what is thin on the island, each with room to stand at its end.
+- `tests/together.rs`: four who dive and go under bars from every start, 440 dives and 65 ways under a bar, over the late link, end on one world.
+- `sim fuzz`: 780 runs from the street and every area with dives in one press of five, none failed.
 - At a sprint, too, all of every area is climbed and left again, with no one stuck (`tests/areas.rs`, `--ignored`, four minutes), and every line and trick is made. Two of the four in the rollback matches sprint.
 - Four players who hold anything at all, a sprint for seven tenths of it, a minute each, 900 times over the island: a body is in something for a moment, under a second, no more often than with no sprint, at the same few rocks.
 - `tests/areas.rs`: a scripted runner does each of the 27 places by its own move, and a jump alone does none of them, but for the sheet piles, where one in seven gets over. The easy ones are made at three quarters of the run, the hard ones not, the wild ones not at nine tenths. The gaps for a jump are as hard as before, also for one who holds jump all the way, and all of the island is still climbed and left again.

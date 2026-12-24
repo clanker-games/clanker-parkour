@@ -16,7 +16,10 @@
 //! off a vault over 56. `examples/lines.rs` measures it. All that is at a run: a sprint gets
 //! a third further, 70 for a jump on the level.
 //! A slide goes under what has 8.4 or more under it, 9.6 here, and 43 far on the level; a run
-//! wants 14.4. Off anything over 56 a landing wants a roll, and over 112 nothing helps.
+//! wants 14.4. A dive goes through a slot 5 high or more, 7 for one that is easy, with its
+//! foot 6 to 14 up, and the way under a bar wants 5 between the bar and what is below it,
+//! with the top of the bar 14 to 22 over the ground one jumps from: `docs/moves.md` has it
+//! all. Off anything over 56 a landing wants a roll, and over 112 nothing helps.
 //! Nothing stands 3.2 to 6 high where feet go, since that is what trips a run:
 //! lower is stepped on, and higher is seen and jumped.
 
@@ -106,6 +109,10 @@ pub enum By {
     Swing,
     /// Under what a run does not fit under, with no speed lost to speak of.
     Under,
+    /// Head first through a gap that a jump does not fit through, and a roll.
+    Dive,
+    /// Feet first under a bar, over what is below it.
+    Bar,
 }
 
 /// A place that wants a vault, a wall run or a swing: what friends set each other once
