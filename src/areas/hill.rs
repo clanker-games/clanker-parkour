@@ -37,7 +37,7 @@ pub(super) fn build(b: &mut Build) {
         Stack,
     }
     const HOUSES: [&[(f32, f32, f32, On)]; 5] = [
-        &[(-146.0, 40.0, 20.0, On::Vault), (-62.0, 44.0, 22.0, On::Flat), (24.0, 40.0, 20.0, On::Flat), (124.0, 44.0, 22.0, On::Dome)],
+        &[(-146.0, 40.0, 20.0, On::Vault), (-73.0, 32.0, 22.0, On::Flat), (28.0, 40.0, 20.0, On::Flat), (124.0, 44.0, 22.0, On::Dome)],
         &[(-148.0, 36.0, 24.0, On::Flat), (-46.0, 44.0, 20.0, On::Vault), (6.0, 38.0, 23.0, On::Dome), (108.0, 42.0, 20.0, On::Flat), (152.0, 30.0, 25.0, On::Stack)],
         &[(-140.0, 44.0, 20.0, On::Vault), (-52.0, 40.0, 25.0, On::Stack), (4.0, 48.0, 20.0, On::Flat), (132.0, 40.0, 22.0, On::Dome)],
         &[(-146.0, 40.0, 24.0, On::Stack), (-42.0, 46.0, 21.0, On::Vault), (18.0, 36.0, 24.0, On::Dome), (114.0, 50.0, 20.0, On::Flat)],
@@ -75,7 +75,7 @@ pub(super) fn build(b: &mut Build) {
     b.seen(vec3(64.0, front(1) + 17.0, RISE + 0.0), vec3(12.0, 12.0, 0.4), paint::WATER);
     // On top: the bell wall, and a mill whose sails are arms to hang from.
     let top = RISE * 4.0;
-    let mut bell = b.from(vec3(0.0, -150.0, top), 0.0);
+    let mut bell = b.from(vec3(-8.0, -150.0, top), 0.0);
     for x in [-22.0, 0.0, 22.0] {
         bell.block(vec3(x, 0.0, 0.0), vec3(8.0, 8.0, 23.0), paint::WHITE);
     }
@@ -85,7 +85,7 @@ pub(super) fn build(b: &mut Build) {
         bell.seen(vec3(x, 0.0, 14.0), vec3(6.0, 5.0, 7.0), paint::GOLD);
     }
     bell.block(vec3(0.0, 0.0, 44.0), vec3(32.0, 8.0, 3.0), paint::WHITE);
-    bell.block(vec3(0.0, 0.0, 47.0), vec3(5.0, 5.0, 14.0), paint::BLUE);
+    bell.block(vec3(-13.5, 0.0, 47.0), vec3(5.0, 5.0, 14.0), paint::BLUE);
     bell.mark("over the bells", Level::Hard, vec3(8.0, 0.0, 47.0));
     let mut mill = b.from(vec3(84.0, -146.0, top), 0.0);
     let scale = 0.55;
@@ -105,7 +105,7 @@ pub(super) fn build(b: &mut Build) {
     mill.block(vec3(0.0, 14.0, 50.0), vec3(3.0, 6.0, 3.0), paint::WOOD);
     mill.mark("under the mill's cap", Level::Wild, vec3(0.0, 0.0, high + 0.62 * 16.0));
 
-    b.mark("the first white roof", Level::Easy, vec3(24.0, front(0) + 15.0, 20.0));
+    b.mark("the first white roof", Level::Easy, vec3(28.0, front(0) + 15.0, 20.0));
     b.mark("the top of the hill", Level::Easy, vec3(-60.0, -150.0, top));
     b.mark("the stone chimney house", Level::Hard, vec3(-151.6, front(3) + 11.0, RISE * 3.0 + 41.0));
     // A cat, asleep on a roof.
@@ -113,21 +113,33 @@ pub(super) fn build(b: &mut Build) {
     b.seen(cat, vec3(5.0, 3.0, 2.2), paint::ORANGE);
     b.seen(cat + vec3(2.6, 0.6, 0.4), vec3(2.2, 2.4, 2.4), paint::ORANGE);
 
-    // What is left of a bridge to the old town.
-    b.block(vec3(173.0, -46.0, 0.0), vec3(6.0, 9.0, 41.0), paint::PLASTER);
-    b.block(vec3(174.0, -46.0, 41.0), vec3(8.0, 10.0, 4.0), paint::PLASTER);
+    // What is left of a bridge to the old town: one foot of it, and bars up the wall of the
+    // hill for whoever falls short.
+    b.block(vec3(203.0, -46.0, 0.0), vec3(7.0, 9.0, 12.0), paint::PLASTER);
+    b.block(vec3(166.0, -46.0, 45.0), vec3(8.0, 10.0, 0.6), paint::STONE);
+    b.rungs(vec3(170.0, -66.0, 0.0), 0.0, 12.0, [23.5, 34.0], paint::WOOD);
     // Low white walls on the square at the top, and a tall one at the foot of the hill.
     for (k, high) in [7.0, 9.0, 6.0, 8.0].into_iter().enumerate() {
         b.block(vec3(-52.0 + 24.0 * k as f32, -112.0, top), vec3(3.0, 22.0, high), paint::WHITE);
     }
     b.trick("over the walls of the square", By::Vault, Level::Easy, vec3(-68.0, -112.0, top), vec3(40.0, -112.0, top));
-    b.block(vec3(112.0, 134.0, 0.0), vec3(126.0, 4.0, 40.0), paint::WHITE);
-    b.seen(vec3(112.0, 136.0, 0.0), vec3(126.0, 0.6, 7.0), paint::BLUE);
-    for (x, wide) in [(61.0, 24.0), (163.0, 24.0)] {
+    b.block(vec3(101.0, 134.0, 0.0), vec3(148.0, 4.0, 40.0), paint::WHITE);
+    b.seen(vec3(101.0, 136.0, 0.0), vec3(148.0, 0.6, 7.0), paint::BLUE);
+    for (x, wide) in [(23.0, 34.0), (163.0, 24.0)] {
         b.block(vec3(x, 146.0, 0.0), vec3(wide, 20.0, 10.0), paint::CHALK);
     }
-    b.trick("the whitewashed wall", By::Along, Level::Hard, vec3(57.0, 142.0, 10.0), vec3(163.0, 142.0, 10.0));
+    b.trick("the whitewashed wall", By::Along, Level::Hard, vec3(12.0, 142.0, 10.0), vec3(163.0, 142.0, 10.0));
+    // Down over the houses: from the square up on a roof, over the whole row before it to a
+    // terrace that comes out to meet one, and off its edge to the foot of the hill.
+    b.block(vec3(108.0, 14.5, RISE * 2.0), vec3(38.0, 19.0, 5.0), paint::WHITE);
+    b.flow("down over the white houses", Level::Hard, vec3(98.0, -150.0, top), &[
+        (Go::Run, vec3(98.0, -84.0, 65.0)),
+        (Go::Leap, vec3(98.0, 22.0, 35.0)),
+        (Go::Run, vec3(94.0, 48.0, 35.0)),
+        (Go::Run, vec3(90.0, 116.0, 0.0)),
+    ]);
     b.line("to the chimney house", Level::Easy, vec3(-8.0, front(2) + 15.0, 50.0), vec3(-38.0, front(2) + 15.0, 55.0));
-    b.line("over the stairs", Level::Hard, vec3(24.0, front(0) + 15.0, 20.0), vec3(-62.0, front(0) + 15.0, 22.0));
-    b.line("the broken bridge", Level::Wild, vec3(174.0, -46.0, 45.0), vec3(233.0, -46.0, 45.0));
+    b.line("over the stairs", Level::Hard, vec3(44.0, front(0) + 15.0, 20.0), vec3(-73.0, front(0) + 15.0, 22.0));
+    b.line("from the bells to the mill", Level::Hard, vec3(-14.0, -150.0, top + 47.0), vec3(72.0, -148.0, top + 44.0));
+    b.line("the broken bridge", Level::Wild, vec3(130.0, -46.0, 45.0), vec3(250.0, -46.0, 45.0));
 }

@@ -64,30 +64,39 @@ pub(super) fn build(b: &mut Build) {
     crane.mark("the end of the harbor crane", Level::Hard, vec3(0.0, 140.0, top + 12.0));
 
     // The boat at the quay, a jump from it, with a house and a mast.
-    let mut boat = b.from(vec3(-46.0, 62.0, WATER - 3.0), 0.06);
+    let mut boat = b.from(vec3(-46.0, 68.0, WATER - 3.0), 0.06);
     boat.solid("hull", Vec3::ZERO, 0.0, 1.0);
     boat.block(vec3(-24.0, 0.0, HULL.2), vec3(26.0, 18.0, 17.0), paint::WHITE);
     boat.block(vec3(-26.0, 0.0, HULL.2 + 17.0), vec3(16.0, 12.0, 11.0), paint::BLUE);
     boat.block(vec3(12.0, 0.0, HULL.2), vec3(2.6, 2.6, 58.0), paint::WOOD);
-    boat.plank(vec3(12.0, -13.0, HULL.2 + 40.0), vec3(12.0, 13.0, HULL.2 + 40.0), 2.0, 2.0, paint::WOOD);
+    boat.plank(vec3(12.0, -13.0, HULL.2 + 49.0), vec3(12.0, 13.0, HULL.2 + 49.0), 2.0, 2.0, paint::WOOD);
     boat.block(vec3(28.0, 0.0, HULL.2), vec3(12.0, 12.0, 7.0), paint::WOOD);
+    // A float at its bow, for whoever comes off the yard.
+    b.block(vec3(18.0, 57.0, -3.0), vec3(30.0, 24.0, 4.0), paint::WOOD);
+    let mut boat = b.from(vec3(-46.0, 68.0, WATER - 3.0), 0.06);
     boat.mark("the boat's wheelhouse", Level::Easy, vec3(-26.0, 0.0, HULL.2 + 28.0));
 
-    // Posts out from the quay: each gap is longer than the last, and the last is
-    // only just caught.
-    let mut y = 30.0;
-    for (k, gap) in [15.0, 21.0, 30.0, 44.0].into_iter().enumerate() {
-        const POST: f32 = 9.0;
-        y += gap + POST / 2.0;
-        b.block(vec3(-116.0 + 2.0 * k as f32, y, BED), vec3(POST, POST, 17.0), paint::WOOD);
-        b.seen(vec3(-116.0 + 2.0 * k as f32, y, 0.9), vec3(POST + 0.6, POST + 0.6, 0.3), paint::WHITE);
-        y += POST / 2.0;
+    // Posts out from the quay to two rafts, each long enough to run on, and off the end of
+    // each one post more: the first wants a sprint and the last all of it.
+    const POST: f32 = 9.0;
+    let post = |b: &mut Build, x: f32, y: f32, color: Color| {
+        b.block(vec3(x, y, BED), vec3(POST, POST, 17.0), paint::WOOD);
+        b.seen(vec3(x, y, 0.9), vec3(POST + 0.6, POST + 0.6, 0.3), color);
+    };
+    post(b, -116.0, 49.5, paint::WHITE);
+    post(b, -114.0, 79.5, paint::WHITE);
+    for (y, color) in [(114.0, paint::BLUE), (154.0, paint::ORANGE)] {
+        b.block(vec3(-118.0, y, -3.0), vec3(42.0, 10.0, 4.0), paint::WOOD);
+        for x in [-132.0, -104.0] {
+            b.block(vec3(x, y, BED), vec3(4.0, 4.0, 13.0), paint::WOOD);
+        }
+        b.seen(vec3(-99.0, y, 0.9), vec3(2.0, 10.0, 0.3), color);
     }
-    b.block(vec3(-51.0, y - 4.5, BED), vec3(9.0, 9.0, 17.0), paint::WOOD);
-    b.seen(vec3(-51.0, y - 4.5, 0.9), vec3(9.6, 9.6, 0.3), paint::ORANGE);
-    b.mark("the fourth post", Level::Hard, vec3(-110.0, y - 4.5, 1.0));
+    post(b, -30.5, 114.0, paint::BLUE);
+    post(b, -21.5, 154.0, paint::ORANGE);
+    b.mark("the fourth post", Level::Hard, vec3(-30.5, 114.0, 1.0));
     // A raft past them, to lie on, and the way back up.
-    b.block(vec3(-80.0, y + 32.0, WATER - 1.0), vec3(40.0, 22.0, 3.0), paint::WOOD);
+    b.block(vec3(-80.0, 186.0, WATER - 1.0), vec3(40.0, 22.0, 3.0), paint::WOOD);
     for x in [-128.0, 0.0, 120.0] {
         b.block(vec3(x, 36.0, BED), vec3(12.0, 13.0, 8.0), paint::STONE);
     }
@@ -117,13 +126,13 @@ pub(super) fn build(b: &mut Build) {
     light.mark("under the light", Level::Hard, vec3(10.4, 0.0, high));
 
     // A boom over the water, and what it is swung to.
-    b.rail(vec3(114.0, 66.5, BED), vec3(136.0, 66.5, BED), 21.0 - BED, paint::ORANGE);
-    b.block(vec3(125.0, 111.0, BED), vec3(22.0, 16.0, 17.0), paint::WOOD);
-    b.trick("the boom over the dock", By::Swing, Level::Wild, vec3(125.0, 8.0, 0.0), vec3(125.0, 111.0, 1.0));
+    b.rail(vec3(114.0, 73.0, BED), vec3(136.0, 73.0, BED), 21.0 - BED, paint::ORANGE);
+    b.block(vec3(125.0, 124.0, BED), vec3(22.0, 16.0, 17.0), paint::WOOD);
+    b.trick("the boom over the dock", By::Swing, Level::Hard, vec3(125.0, -4.0, 0.0), vec3(125.0, 124.0, 1.0));
     // A low wall on the edge of the quay, and a pontoon off it.
     b.block(vec3(66.0, 28.4, 0.0), vec3(44.0, 2.4, 8.0), paint::GRANITE);
-    b.block(vec3(66.0, 94.8, WATER - 3.0), vec3(34.0, 20.0, 12.0), paint::WOOD);
-    b.trick("off the quay wall", By::Off, Level::Wild, vec3(66.0, 2.0, 0.0), vec3(66.0, 96.0, 0.0));
+    b.block(vec3(66.0, 112.0, WATER - 3.0), vec3(34.0, 20.0, 12.0), paint::WOOD);
+    b.trick("off the quay wall", By::Off, Level::Wild, vec3(66.0, -10.0, 0.0), vec3(66.0, 112.0, 0.0));
     // A box up on blocks, its bottom to be painted.
     let mut dry = b.from(vec3(-24.0, 0.0, 0.0), 0.0);
     dry.block(vec3(0.0, 0.0, UNDER), vec3(40.0, 20.0, 20.0), paint::ORANGE);
@@ -131,9 +140,16 @@ pub(super) fn build(b: &mut Build) {
         dry.block(vec3(x, y, 0.0), vec3(5.0, 4.0, UNDER), paint::WOOD);
     }
     b.trick("under the box on blocks", By::Under, Level::Easy, vec3(-72.0, 0.0, 0.0), vec3(24.0, 0.0, 0.0));
+    b.flow("down the boxes and over the boat", Level::Hard, vec3(40.0, -94.0, 80.0), &[
+        (Go::Leap, vec3(30.0, -58.0, 60.0)),
+        (Go::Leap, vec3(-24.0, -2.0, 29.6)),
+        (Go::Leap, vec3(-72.0, 65.0, 31.0)),
+        (Go::Swing, vec3(12.0, 58.0, 1.0)),
+        (Go::Leap, vec3(40.0, 16.0, 0.0)),
+    ]);
     b.line("the second post", Level::Easy, vec3(-116.0, 49.5, 1.0), vec3(-114.0, 79.5, 1.0));
-    b.line("the fourth post", Level::Hard, vec3(-112.0, 118.5, 1.0), vec3(-110.0, y - 4.5, 1.0));
-    b.line("the last post", Level::Wild, vec3(-110.0, y - 4.5, 1.0), vec3(-51.0, y - 4.5, 1.0));
+    b.line("the fourth post", Level::Hard, vec3(-134.0, 114.0, 1.0), vec3(-28.0, 114.0, 1.0));
+    b.line("the last post", Level::Wild, vec3(-134.0, 154.0, 1.0), vec3(-19.0, 154.0, 1.0));
     // Two boxes on the quay, where the gangway from the flats comes down.
     b.block(vec3(-172.0, 62.0, 0.0), BOX, paint::TEAL);
     b.block(vec3(-161.0, 62.0, 20.0), BOX, paint::WHITE);

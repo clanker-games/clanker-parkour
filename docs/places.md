@@ -23,20 +23,33 @@ From all of it together, and what was built by:
 
 To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge. The places made for a vault, a wall run or a swing, two or so in each area, are in the table of `docs/moves.md`, "Where to try each".
 
+**Easy is for a run, and hard and wild are for a sprint.** An easy line is made at three quarters of a run. A hard one is not made at a run at all, and at a sprint there is an eighth to a third of a second to press jump in. A wild one leaves a tenth or less, 2 to 7 steps. No place is behind a hard line alone: everything named is got to at a run too, by a longer way. It is so in the hill, the old town, the tall houses, the site, the harbor and the flats, and the others are still as they were made for the run.
+
 | `start` | What it is | From | Easy, hard, wild |
 |---|---|---|---|
-| `hill` | White houses with domes, and older stone ones, stacked up a slope. Stairs, bell wall, mill | Santorini, Matera | House to house, 1.5 m. Over the stairs, 5.5 m. The broken bridge to the old town, 6.3 m |
-| `medina` | Flat roofs at one height, lanes a jump wide, courtyards, a market, a tall tower | Fez, Marrakech | Over a lane, 1.5 m. Between the gate's towers, 5.5 m. The broken bridge, back |
-| `roofs` | Nine tall houses, pipes and coolers, bamboo scaffold, stairs outside | Hong Kong, Tokyo | Down to the sign, 3 m. Up to the back roof, 4.5 m and 1.5 up. Up to the highest, 5 m and 2 up |
-| `site` | Floors with no walls, scaffold, pipes, a pit, a crane to walk out on | Scaffolds of Newcastle and São Paulo, a cable factory in Prescot | The pallets. The hut to the pipes. The top floor to the crane's mast, 6 m |
-| `harbor` | Boxes in rows, a boat, posts in the water, a harbor crane, a lighthouse | Istanbul, Hamburg | The second post, 2.6 m. The fourth, 5.5 m. The last, 6.3 m |
-| `concrete` | Low walls, rails down a slope, a leaning wall, a maze of blocks, a sculpture, flats with decks | London, Lisses and Évry, Madrid, Brighton | Wall to wall, 2 m. Off the sculpture to the flats. Roof to roof, 6.3 m |
+| `hill` | White houses with domes, and older stone ones, stacked up a slope. Stairs, bell wall, mill | Santorini, Matera | House to house, 1.5 m. Over the stairs, 8 m, and off the bell wall to a ring of the mill, 47 up. The broken bridge to the old town, 9 m |
+| `medina` | Flat roofs at one height, lanes a jump wide, courtyards, a market, a tall tower | Fez, Marrakech | Over a lane, 1.5 m. Between the gate's towers, 7.8 m off 3 m of run-up, with the lintel to land on. The broken bridge, back |
+| `roofs` | Nine tall houses, pipes and coolers, bamboo scaffold, stairs outside | Hong Kong, Tokyo | Down to the sign, 3 m. Up to the back roof, 7 m and 1.5 up. Up to the highest, 6.8 m and 2.3 up |
+| `site` | Floors with no walls, scaffold, pipes, a pit, a crane to walk out on | Scaffolds of Newcastle and São Paulo, a cable factory in Prescot | The pallets. The hut to the pipes. Along a beam of the top floor and off it to the crane's mast, 9.5 m |
+| `harbor` | Boxes in rows, a boat, posts in the water, a harbor crane, a lighthouse | Istanbul, Hamburg | The second post, 2.6 m. Off the end of the first raft to a post, 8 m. Off the second, 9 m, the post no wider than a stride |
+| `concrete` | Low walls, rails down a slope, a leaning wall, a maze of blocks, a sculpture, flats with decks | London, Lisses and Évry, Madrid, Brighton | Wall to wall, 2 m. Off the tip of the sculpture to the flats, 9.5 m and 3 down. Roof to roof, 9 m |
 | `park` | Walls and bars round a middle, boxes, a slide, bars, swings, a ring of posts | Gerlev, Copenhagen, playgrounds | The third box, 1.9 m. The fifth, 5.5 m. The long one, 6.3 m, marked on the ground |
 | `cliffs` | A headland, stacks in the sea, a causeway of columns, rocks to jump in from | Wales, Malta, the Giant's Causeway | Off the headland. To the low stack. To the far stack |
 | `wood` | Boulders with trails in yellow, blue and red, logs, one big old tree | Fontainebleau, climbing figs and oaks | Yellow three to four. Blue two to three. Red one to two |
 | `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. Over the gorge. Over its wide end |
 
 **Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, and a gangway from the flats to the quay. The broken bridge between the hill and the old town is one more, for those who can.
+
+**The long lines** (`b.flow`) are move after move at a sprint with no stop, and an arrow is painted where each begins and on what it goes over next. `cargo run -q --release --example flown -- "NAME" 8` runs one and says where each move begins.
+
+| Where it begins | Its name | The way |
+|---|---|---|
+| `hill`, the square on top | down over the white houses | Up on a roof, over a whole row to a terrace, off it to the foot |
+| `medina`, a roof in the west | over the market | Five roofs, and an awning no wider than two strides in the middle of the market |
+| `roofs`, the back row | over the tall houses and down to the street | Up over a lane, down three roofs, and a roll into the street from 9 m |
+| `site`, the gate | through the site to the harbor | Up the ramp, along the boards, off their end to a stack of pallets, round the huts and over two boxes |
+| `harbor`, the top of the stacks | down the boxes and over the boat | Two boxes down, on to the wheelhouse, a swing on the yard, a float, the quay |
+| `concrete`, the roof of the flats | off the flats and out to sea | Roof to roof, a roll on to the harbor's boxes from 7 m, a raft, a post |
 
 **To find:** a chair on the third red boulder, another on the far stack, one on the highest roof and one at the end of the crane's arm, a gold duck, a bath, a piano, a cat, a horse on a spring, and a shopping trolley.
 

@@ -16,9 +16,9 @@ const TOWERS: [Tall; 9] = [
     (-130.0, 4.0, 88.0, 92.0, 96.0),
     (-6.0, 8.0, 96.0, 96.0, 96.0),
     (122.0, 2.0, 92.0, 90.0, 108.0),
-    (-126.0, -116.0, 94.0, 88.0, 120.0),
+    (-136.0, -116.0, 76.0, 88.0, 120.0),
     (0.0, -112.0, 84.0, 92.0, 132.0),
-    (128.0, -114.0, 92.0, 84.0, 150.0),
+    (137.0, -114.0, 82.0, 84.0, 150.0),
 ];
 
 pub(super) fn build(b: &mut Build) {
@@ -65,7 +65,7 @@ pub(super) fn build(b: &mut Build) {
                 tall.solid("tank", vec3(-wide * 0.24, deep * 0.16, high), 0.3, 0.9);
             }
             1 => {
-                tall.solid("pipe", vec3(-4.0, deep * 0.2, high), 0.1, 0.8);
+                tall.solid("pipe", vec3(9.0, deep * 0.2, high), 0.1, 0.8);
             }
             _ => {
                 // A sign on legs, its back a frame to climb.
@@ -95,7 +95,7 @@ pub(super) fn build(b: &mut Build) {
         (vec3(-86.0, 20.0, 88.0), vec3(-54.0, 20.0, 88.0)),
         (vec3(42.0, -20.0, 86.0), vec3(76.0, -20.0, 86.0)),
         (vec3(-20.0, 56.0, 78.0), vec3(-20.0, 83.0, 78.0)),
-        (vec3(-78.6, -121.3, 112.6), vec3(-42.0, -121.3, 112.6)),
+        (vec3(-98.6, -121.3, 112.6), vec3(-42.0, -121.3, 112.6)),
         (vec3(110.0, -72.0, 100.0), vec3(110.0, -43.0, 100.0)),
     ] {
         b.plank(a, c, 2.6, 2.6, paint::SLATE);
@@ -138,15 +138,24 @@ pub(super) fn build(b: &mut Build) {
     b.chair(vec3(164.0, -80.0, 150.0), 2.4, paint::ORANGE);
 
     // Two landings in the lane under the first pipe, which is a bar like any other.
-    for (y, long) in [(152.0, 32.0), (48.0, 32.0)] {
+    for (y, long) in [(159.0, 32.0), (40.0, 32.0)] {
         b.block(vec3(-70.0, y, 45.0), vec3(23.0, long, 2.0), paint::SLATE);
     }
-    b.trick("the pipe in the lane", By::Swing, Level::Hard, vec3(-70.0, 156.0, 47.0), vec3(-70.0, 54.0, 47.0));
+    b.trick("the pipe in the lane", By::Swing, Level::Hard, vec3(-70.0, 169.0, 47.0), vec3(-70.0, 47.0, 47.0));
     // The lift house of one at the back, with nothing to hold on its walls.
-    b.block(vec3(-98.0, -82.0, 120.0), vec3(16.0, 16.0, 34.0), paint::PLASTER);
-    b.trick("the lift house", By::Up, Level::Easy, vec3(-150.0, -82.0, 120.0), vec3(-100.0, -82.0, 154.0));
+    b.block(vec3(-107.0, -81.0, 120.0), vec3(16.0, 16.0, 34.0), paint::PLASTER);
+    b.trick("the lift house", By::Up, Level::Easy, vec3(-160.0, -81.0, 120.0), vec3(-109.0, -81.0, 154.0));
+    b.flow("over the tall houses and down to the street", Level::Hard, vec3(-140.0, -102.0, 120.0), &[
+        (Go::Leap, vec3(-34.0, -108.0, 132.0)),
+        (Go::Run, vec3(-35.0, -76.0, 132.0)),
+        (Go::Leap, vec3(-32.0, -22.0, 96.0)),
+        (Go::Run, vec3(-34.0, 30.0, 96.0)),
+        (Go::Leap, vec3(-38.0, 104.0, 84.0)),
+        (Go::Leap, vec3(-96.0, 122.0, 72.0)),
+        (Go::Roll, vec3(-124.0, 194.0, 0.0)),
+    ]);
     b.line("down to the sign", Level::Easy, vec3(20.0, 130.0, 84.0), vec3(80.0, 130.0, 72.0));
-    b.line("up to the highest roof", Level::Wild, vec3(32.0, -96.0, 132.0), vec3(92.0, -96.0, 150.0));
-    b.line("up to the back roof", Level::Hard, vec3(-94.0, -100.0, 120.0), vec3(-30.0, -100.0, 132.0));
+    b.line("up to the highest roof", Level::Wild, vec3(8.0, -109.0, 132.0), vec3(106.0, -109.0, 150.0));
+    b.line("up to the back roof", Level::Hard, vec3(-130.0, -102.0, 120.0), vec3(-33.0, -104.0, 132.0));
     b.mark("the first roof of the front row's end", Level::Easy, vec3(136.0, 124.0, 72.0));
 }

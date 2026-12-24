@@ -12,6 +12,8 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - Sprint: hold Shift, or RT on a gamepad, to go a third faster for as long as you like. Jumps, vaults, wall runs, slides and rolls all keep the speed, so a leap off a sprint gets over gaps a run never did.
+- The island is remade for the sprint. What is easy is still easy at a run, and you can get everywhere at one. The hard gaps now want a good sprint, off a long roof or a short one, up, down or on to a post, and the nearly impossible ones a sprint and a press that are just right. Hill, old town, tall houses, building site, harbor and flats so far.
+- Long lines to run at a sprint without a stop: follow the painted arrows over the market, down the white houses, through the building site to the harbor, off the tall houses with a roll into the street, down the boxes and over the boat, and off the roof of the flats out to sea.
 - Slide: press drop at a run and hold it, under anything a meter up, down any slope, and off it into a jump, a vault or a drop.
 - Dive: press sprint again in the air and go head first, through windows, slots and gaps no jump fits through. Your hands hold nothing until you are down, and you land it with a roll, or on your face.
 - Underbar: jump at a bar and press drop to grab it and shoot feet first through the gap below, over whatever stands there.

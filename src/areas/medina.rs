@@ -32,7 +32,7 @@ pub(super) fn build(b: &mut Build) {
             // Lanes are 1 to 2 m wide, and no two walls quite in line.
             let mut back = || rng.range_f32(4.0, 8.5);
             // The end of the broken bridge stands out from one of them.
-            let bridge = if (column, row) == (0, 2) { 6.0 } else { 0.0 };
+            let bridge = if (column, row) == (0, 2) { 20.0 } else { 0.0 };
             let (x0, x1, y0, y1) = (x0 + back() + bridge, x1 - back(), y0 + back(), y1 - back());
             let (middle, size) = (vec2((x0 + x1) / 2.0, (y0 + y1) / 2.0), vec2(x1 - x0, y1 - y0));
             let color = paints[(column * 2 + row * 3) % paints.len()];
@@ -108,12 +108,25 @@ pub(super) fn build(b: &mut Build) {
     b.block(vec3(-20.0, 126.0, 0.0), vec3(11.0, 11.0, 11.0), paint::WOOD);
     b.block(vec3(-31.0, 125.0, 0.0), vec3(10.0, 10.0, 20.0), paint::WOOD);
     for side in [-1.0, 1.0] {
-        let x = -4.0 + side * 31.0;
-        b.block(vec3(x, 146.0, 0.0), vec3(18.0, 14.0, 44.0), paint::RED_ROCK);
+        let x = -4.0 + side * 43.0;
+        b.block(vec3(x, 146.0, 0.0), vec3(24.0, 14.0, 44.0), paint::RED_ROCK);
         b.rungs(vec3(x, 153.0, 0.0), std::f32::consts::FRAC_PI_2, 10.0, [23.5, 34.0], paint::PLASTER);
     }
-    b.block(vec3(-4.0, 146.0, 24.0), vec3(46.0, 11.0, 7.0), paint::RED_ROCK);
-    b.mark("the gate's towers", Level::Easy, vec3(-35.0, 146.0, 44.0));
+    b.block(vec3(-4.0, 146.0, 24.0), vec3(64.0, 11.0, 7.0), paint::RED_ROCK);
+    b.mark("the gate's towers", Level::Easy, vec3(-46.0, 146.0, 44.0));
+
+    // An awning on posts over the fountain, half way over the market from roof to roof.
+    for (x, y) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        b.block(vec3(-4.0 + 6.6 * x, 18.0 + 6.6 * y, 0.0), vec3(1.6, 1.6, 34.0), paint::WOOD);
+    }
+    b.block(vec3(-4.0, 18.0, 34.0), vec3(17.0, 17.0, 2.0), paint::ORANGE);
+    b.flow("over the market", Level::Hard, vec3(-150.0, 34.0, 44.0), &[
+        (Go::Leap, vec3(-108.0, 30.0, 36.0)),
+        (Go::Leap, vec3(-7.0, 18.0, 36.0)),
+        (Go::Leap, vec3(64.0, 24.0, 44.0)),
+        (Go::Leap, vec3(124.0, 34.0, 36.0)),
+        (Go::Leap, vec3(134.0, 78.0, 42.0)),
+    ]);
 
     // The tower: a square one, held by the bands of tile round it.
     let mut tower = b.from(vec3(82.0, -138.0, 0.0), 0.0);
@@ -132,22 +145,22 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the far corner's roof", Level::Easy, vec3(-144.0, -132.0, 40.0));
 
     // The other half of the broken bridge to the hill.
-    b.block(vec3(-156.0, -46.0, 36.0), vec3(12.0, 10.0, 9.0), paint::PLASTER);
+    b.block(vec3(-133.0, -46.0, 36.0), vec3(30.0, 10.0, 9.0), paint::PLASTER);
     // The tanners' yard: vats of color under a wall, and a stand at each end.
-    b.block(vec3(-112.0, 128.0, 0.0), vec3(118.0, 4.0, 42.0), paint::SAND);
-    for (x, wide) in [(-158.0, 28.0), (-64.0, 28.0)] {
+    b.block(vec3(-118.0, 128.0, 0.0), vec3(124.0, 4.0, 42.0), paint::SAND);
+    for (x, wide) in [(-167.0, 26.0), (-66.0, 16.0)] {
         b.block(vec3(x, 140.0, 0.0), vec3(wide, 20.0, 10.0), paint::PLASTER);
     }
     for k in 0..8 {
-        let at = vec3(-133.0 + 14.0 * (k % 4) as f32, 137.0 + 14.0 * (k / 4) as f32, -0.2);
+        let at = vec3(-135.0 + 14.0 * (k % 4) as f32, 137.0 + 14.0 * (k / 4) as f32, -0.2);
         b.seen(at, vec3(11.0, 11.0, 1.0), paint::PLASTER);
         b.seen(at, vec3(9.0, 9.0, 1.4), [paint::BRICK, paint::GOLD, paint::BLUE, paint::WHITE, paint::ORANGE][k % 5]);
     }
-    b.trick("over the vats", By::Along, Level::Easy, vec3(-162.0, 136.0, 10.0), vec3(-66.0, 136.0, 10.0));
+    b.trick("over the vats", By::Along, Level::Easy, vec3(-174.0, 136.0, 10.0), vec3(-66.0, 136.0, 10.0));
     b.trick("up the low house", By::Up, Level::Easy, vec3(-198.0, 92.0, 0.0), vec3(-158.0, 92.0, 34.0));
-    b.line("the broken bridge, back", Level::Wild, vec3(-156.0, -46.0, 45.0), vec3(-219.0, -46.0, 45.0));
+    b.line("the broken bridge, back", Level::Wild, vec3(-121.0, -46.0, 45.0), vec3(-230.0, -46.0, 45.0));
     b.line("over a lane", Level::Easy, vec3(-88.0, -8.0, 44.0), vec3(-88.0, 34.0, 36.0));
-    b.line("between the gate's towers", Level::Hard, vec3(-35.0, 146.0, 44.0), vec3(27.0, 146.0, 44.0));
+    b.line("between the gate's towers", Level::Hard, vec3(-56.0, 146.0, 44.0), vec3(38.0, 146.0, 44.0));
     // A plank over to the stairs on the houses next door.
     b.plank(vec3(158.0, 98.0, 42.4), vec3(213.0, 102.0, 48.0), 5.0, 1.6, paint::WOOD);
     b.mark("the far roof by the plank", Level::Easy, vec3(148.0, 98.0, 42.0));

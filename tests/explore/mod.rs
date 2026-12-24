@@ -7,6 +7,8 @@
 //! They hold sprint all the way: one who is only to run is given [`Moves`] whose sprint
 //! is no faster than the run.
 
+pub mod flows;
+
 use std::collections::BTreeMap;
 
 use engine::prelude::*;
@@ -498,4 +500,52 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
         best = best.max(made as f32 / (goes as f32).max(1.0));
     }
     best
+}
+
+/// How many steps long the time is in which a press makes a line, for one who comes
+/// straight at it from `from` with sprint held: the least of three goes side by side. The
+/// press is tapped, or held on where they `hold` jump. This says how hard it is for hands,
+/// as `share` does for how fast one has to be: a press right at the edge is one step of it.
+pub fn window(town: &Town, moves: &Moves, from: Vec3, to: Vec3, holds: bool) -> u32 {
+    let ahead = (to - from).ground().normalized();
+    (-1..=1)
+        .map(|side| {
+            let at = from.ground() + ahead.perpendicular() * (side as f32 * 1.5);
+            let Some(floor) = town.solids.floor(at.at_height(from.z + 4.0), 9.0) else {
+                return 0;
+            };
+            let way = (to.ground() - at).normalized();
+            (0..120).filter(|&press| makes(town, moves, floor.at, way, to, press, holds)).count() as u32
+        })
+        .min()
+        .unwrap_or(0)
+}
+
+/// Whether a press at step `press` of a run along `way` gets one from `from` to `to` with
+/// nothing touched between.
+fn makes(town: &Town, moves: &Moves, from: Vec3, way: Vec2, to: Vec3, press: u32, holds: bool) -> bool {
+    let place = town.place();
+    let mut runner = Runner::new(from, way.angle());
+    let (mut did, mut left) = (Vec::new(), false);
+    let there = |at: Vec3| (at.z - to.z).abs() < 8.0 && (at.ground() - to.ground()).length() < 26.0;
+    for step in 0..400 {
+        let jump = if holds { step >= press } else { (press..press + 4).contains(&step) };
+        let mut want = Want { go: way, jump, drop: false, sprint: true };
+        match runner.mode {
+            Mode::Ground if left => return there(runner.pos),
+            // Off the edge with no press, or none that did anything.
+            _ if !left && (runner.pos.z < from.z - 6.0 || step > press + 40) => return false,
+            Mode::Air => {
+                left |= did.contains(&Did::Jumped);
+                let gap = to.ground() - runner.pos.ground() - runner.vel.ground() * 0.2;
+                want.go = if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() };
+            }
+            Mode::Hang { .. } | Mode::Swing { .. } => return left && there(runner.pos + vec3(0.0, 0.0, RUNNER.reach)),
+            Mode::Vault { from, way, end, top, .. } => return left && there((from.ground() + way * end).at_height(top)),
+            Mode::Ground | Mode::Way { .. } | Mode::Wall { .. } => {}
+            Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } => return false,
+        }
+        runner.step(place, moves, want, &mut did);
+    }
+    false
 }

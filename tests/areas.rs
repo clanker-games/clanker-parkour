@@ -3,13 +3,14 @@
 //! and the wild lines are as hard as they say, and that nothing trips a run.
 
 use engine::prelude::*;
-use parkour::areas::{Area, By, EASY, HARD, Level, Trick, WAYS};
+use parkour::areas::{Area, By, EASY, HARD, Level, WAYS};
 use parkour::runner::{Mode, Moves, Runner, Want};
 use parkour::town::town;
 use parkour::{Start, Tuning};
 
 mod explore;
-use explore::{does, explore, explore_over, share};
+use explore::flows::fly;
+use explore::{does, explore, explore_over, share, window};
 
 /// The moves with a run of `part` of the full speed, and no sprint.
 fn moves(part: f32) -> Moves {
@@ -113,47 +114,45 @@ sprints! {
     a_sprint_leaves_no_one_stuck_in_the_canyon Canyon
 }
 
-#[test]
-fn every_line_and_trick_is_made_at_a_sprint_as_well() {
-    // From further back, where there is room, as one takes a run at it.
-    let (town, fast) = (town(), sprint(1.0));
-    let back = |from: Vec3, to: Vec3, far: f32| from - ((to - from).ground().normalized() * far).at_height(0.0);
-    for line in &town.lines {
-        let made = [0.0, 8.0, 16.0, 24.0].map(|far| share(town, &fast, back(line.from, line.to, far), line.to, false));
-        assert!(made.iter().any(|made| *made > 0.5), "{:?}, {}: {made:?}", line.area, line.name);
-    }
-    for trick in &town.tricks {
-        let made = [0.0, 8.0, 16.0, 24.0].map(|far| does(town, &fast, &Trick { from: back(trick.from, trick.to, far), ..*trick }));
-        assert!(made.iter().any(|made| *made > 0.7), "{:?}, {}: {made:?}", trick.area, trick.name);
-    }
+/// The areas made anew for the sprint. The others are as they were made for the run.
+const REMADE: [Area; 6] = [Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor, Area::Concrete];
+
+/// How many steps long the time for the press has to be in a line of each kind, at the
+/// least: a third of a second, an eighth, and a thirtieth.
+const PRESS: [(Level, u32); 3] = [(Level::Easy, 15), (Level::Hard, 8), (Level::Wild, 2)];
+
+fn press(level: Level) -> u32 {
+    PRESS.into_iter().find(|(one, _)| *one == level).expect("each has one").1
 }
 
 #[test]
-fn easy_hard_and_wild_lines_are_what_they_say() {
-    let (full, hard, easy) = (moves(1.0), moves(HARD), moves(EASY));
-    for area in Area::ALL {
+fn easy_lines_are_for_a_run_and_hard_and_wild_ones_want_a_sprint() {
+    let (run, easy, fast) = (moves(1.0), moves(EASY), sprint(1.0));
+    let town = town();
+    for area in REMADE {
         for level in [Level::Easy, Level::Hard, Level::Wild] {
-            assert!(town().lines.iter().any(|line| line.area == area && line.level == level), "{area:?} has no {level:?} line");
+            let lines = town.lines.iter().any(|line| line.area == area && line.level == level);
+            let tricks = town.tricks.iter().any(|trick| trick.area == area && trick.level == level);
+            assert!(lines || tricks, "{area:?} has nothing {level:?}");
         }
     }
-    for line in &town().lines {
-        // By a jump alone, and with jump held, which puts feet on any wall there is.
-        for holds in [false, true] {
-            let of = |moves| share(town(), moves, line.from, line.to, holds);
-            let said = format!("{:?}, {}, holds {holds}: {} {} {}", line.area, line.name, of(&full), of(&hard), of(&easy));
-            // Easy is made at an easy run, hard is not, and wild wants all there is.
-            match line.level {
-                Level::Easy => assert!(of(&easy) > 0.7, "{said}"),
-                Level::Hard => assert!(of(&full) > 0.5 && of(&easy) < 0.35, "{said}"),
-                Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
-            }
+    for line in town.lines.iter().filter(|line| REMADE.contains(&line.area)) {
+        let of = |moves, holds| window(town, moves, line.from, line.to, holds);
+        let (slowly, runs, sprints) = (of(&easy, false), of(&run, false), of(&fast, false));
+        let said = format!("{:?}, {}: {slowly} steps to press in at three quarters of a run, {runs} at a run, {sprints} at a sprint", line.area, line.name);
+        assert!(sprints >= press(line.level), "{said}");
+        match line.level {
+            Level::Easy => assert!(slowly >= press(Level::Easy) && share(town, &easy, line.from, line.to, false) > 0.7, "{said}"),
+            // With jump held too, which puts feet on any wall there is.
+            Level::Hard => assert!(runs.max(of(&run, true)) == 0 && sprints < 20, "{said}"),
+            Level::Wild => assert!(runs.max(of(&run, true)) == 0 && sprints.max(of(&fast, true)) < press(Level::Hard), "{said}"),
         }
     }
 }
 
 #[test]
-fn tricks_are_done_by_their_own_move_and_by_no_jump() {
-    let (full, hard, easy) = (moves(1.0), moves(HARD), moves(EASY));
+fn tricks_are_done_by_their_own_move_and_by_no_jump_at_a_sprint_either() {
+    let (slow, run, most, fast) = (moves(HARD), moves(1.0), sprint(HARD), sprint(1.0));
     let town = town();
     for area in Area::ALL {
         assert!(town.tricks.iter().any(|trick| trick.area == area), "{area:?} has none");
@@ -161,16 +160,40 @@ fn tricks_are_done_by_their_own_move_and_by_no_jump() {
     for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing, By::Under, By::Dive, By::Bar] {
         assert!(town.tricks.iter().any(|trick| trick.by == by), "there is none by {by:?}");
     }
-    for trick in &town.tricks {
+    for trick in town.tricks.iter().filter(|trick| REMADE.contains(&trick.area)) {
         let of = |moves| does(town, moves, trick);
-        let said = format!("{:?}, {}: {} {} {}", trick.area, trick.name, of(&full), of(&hard), of(&easy));
+        let said = format!("{:?}, {}: {} at nine tenths of a run, {} at a run, {} at nine tenths of a sprint, {} at a sprint", trick.area, trick.name, of(&slow), of(&run), of(&most), of(&fast));
+        assert!(of(&fast) > 0.5, "{said}");
         match trick.level {
-            Level::Easy => assert!(of(&full) > 0.7 && of(&easy) > 0.5, "{said}"),
-            Level::Hard => assert!(of(&full) > 0.5 && of(&easy) < 0.35, "{said}"),
-            Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
+            Level::Easy => assert!(of(&run) > 0.7 && of(&slow) > 0.5, "{said}"),
+            Level::Hard => assert!(of(&run) == 0.0, "{said}"),
+            Level::Wild => assert!(of(&run) == 0.0 && of(&most) < 0.2, "{said}"),
         }
-        let jumped = share(town, &full, trick.from, trick.to, false);
-        assert!(jumped < 0.2, "{:?}, {}: a jump alone makes it {jumped}", trick.area, trick.name);
+        let jumped = window(town, &fast, trick.from, trick.to, false).max(window(town, &run, trick.from, trick.to, false));
+        assert!(jumped == 0, "{:?}, {}: a jump alone makes it, {jumped} steps to press in", trick.area, trick.name);
+    }
+}
+
+#[test]
+fn flows_go_on_at_a_sprint_from_end_to_end() {
+    let (run, fast) = (moves(1.0), sprint(1.0));
+    let town = town();
+    for flow in &town.flows {
+        let flown = fly(town, &fast, flow);
+        let far: f32 = (flow.legs.iter()).fold((0.0, flow.from), |(far, from), leg| (far + (leg.1 - from).ground().length(), leg.1)).0;
+        let speed = far / (flown.steps as f32 / 60.0);
+        let said = format!("{:?}, {}: {flown:?}, {speed:.0} units a second", flow.area, flow.name, flown = (flown.ended, flown.steps, flown.climbs, &flown.windows));
+        assert!(flown.ended.is_none(), "{said}");
+        // Hands stop one who is short of a top once at the most, or twice where it is wild,
+        // and no one waits.
+        assert!(flown.climbs <= 1 + u32::from(flow.level == Level::Wild) && speed > run.run_speed * 0.75, "{said}");
+        let least = flown.windows.iter().flatten().min().copied().unwrap_or(99);
+        assert!(least >= press(flow.level), "{said}");
+        let runs = fly(town, &run, flow);
+        match flow.level {
+            Level::Easy => assert!(runs.ended.is_none(), "{said}, and at a run {:?}", runs.ended),
+            Level::Hard | Level::Wild => assert!(runs.ended.is_some(), "{said}, and at a run as well, {} steps", runs.steps),
+        }
     }
 }
 

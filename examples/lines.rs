@@ -1,10 +1,10 @@
 //! How often each line is made, at a full run, at an easy one and at a sprint:
 //! `cargo run -q --release --example lines`, with how far a jump, a wall, a bar and a
-//! vault get one, or `-- named` for what the areas name alone.
+//! vault get one, or `-- named [AREA ...]` for what the areas name alone.
 
 use engine::prelude::*;
 use parkour::Tuning;
-use parkour::areas::{Area, By, Level, Trick};
+use parkour::areas::{Area, By, HARD, Level, Trick};
 use parkour::runner::Moves;
 use parkour::town::{Form, Part, Town, paint, town};
 
@@ -70,23 +70,66 @@ fn main() {
             println!("{by:?}, {up} up: a gap of {}, a little slower {}, slowly {}, and at a sprint {}", far(&moves), far(&most), far(&slow), far(&sprint));
         }
     }
-    // From as far back as there is room to get up to a sprint.
-    let back = |from: Vec3, to: Vec3, made: &dyn Fn(Vec3) -> f32| {
-        let way = (to - from).ground().normalized().at_height(0.0);
-        [0.0, 8.0, 16.0, 24.0].map(|far| made(from - way * far)).into_iter().fold(0.0, f32::max) * 100.0
-    };
+    // Each by itself, on as many cores as there are.
+    let only: Vec<String> = std::env::args().skip(1).map(|arg| arg.to_lowercase()).filter(|arg| arg != "named").collect();
+    let in_it = |area: Area| only.is_empty() || only.contains(&format!("{area:?}").to_lowercase());
     let at = |at: Vec3| format!("{:.0},{:.0},{:.0}", at.x, at.y, at.z);
-    for trick in &town().tricks {
-        let sprints = back(trick.from, trick.to, &|from| explore::does(town(), &sprint, &Trick { from, ..*trick }));
-        let leaps = back(trick.from, trick.to, &|from| explore::share(town(), &sprint, from, trick.to, false));
-        let of = |moves| explore::does(town(), moves, trick) * 100.0;
-        let jump = explore::share(town(), &moves, trick.from, trick.to, false) * 100.0;
-        println!("{:?} {:?} {:?}, {}, {} to {}: {:.0} of 100, a little slower {:.0}, slowly {:.0}, by a jump {jump:.0}, at a sprint {:.0}, and by a jump at one {:.0}", trick.area, trick.by, trick.level, trick.name, at(trick.from), at(trick.to), of(&moves), of(&most), of(&slow), sprints, leaps);
+    let least = most_of(&sprint, HARD);
+    let (run, slow, sprint, least) = (&moves, &slow, &sprint, &least);
+    let mut jobs: Vec<Box<dyn Fn() -> String + Sync>> = Vec::new();
+    for line in town().lines.iter().filter(|line| in_it(line.area)) {
+        jobs.push(Box::new(move || {
+            let of = |moves| explore::share(town(), moves, line.from, line.to, false) * 100.0;
+            let press = |moves, holds| explore::window(town(), moves, line.from, line.to, holds);
+            format!(
+                "{:?} {:?}, {}, {} to {}: slowly {:.0} of 100, at a run {:.0}, at most of a sprint {:.0}, at a sprint {:.0}. Steps to press in, slowly {}, at a run {}, at a sprint {}, and with jump held {} and {}",
+                line.area, line.level, line.name, at(line.from), at(line.to), of(slow), of(run), of(least), of(sprint),
+                press(slow, false), press(run, false), press(sprint, false), press(run, true), press(sprint, true),
+            )
+        }));
     }
-    for line in &town().lines {
-        let sprints = back(line.from, line.to, &|from| explore::share(town(), &sprint, from, line.to, false));
-        let of = |moves| explore::share(town(), moves, line.from, line.to, false) * 100.0;
-        let held = |moves| explore::share(town(), moves, line.from, line.to, true) * 100.0;
-        println!("{:?} {:?} {}: {:.0} of 100, a little slower {:.0}, slowly {:.0}, and with jump held {:.0} {:.0} {:.0}, and at a sprint {:.0}", line.area, line.level, line.name, of(&moves), of(&most), of(&slow), held(&moves), held(&most), held(&slow), sprints);
+    for trick in town().tricks.iter().filter(|trick| in_it(trick.area)) {
+        jobs.push(Box::new(move || {
+            let of = |moves| explore::does(town(), moves, trick) * 100.0;
+            let jump = |moves| explore::window(town(), moves, trick.from, trick.to, false);
+            format!(
+                "{:?} {:?} {:?}, {}, {} to {}: slowly {:.0} of 100, at a run {:.0}, at most of a sprint {:.0}, at a sprint {:.0}. By a jump alone, steps to press in, at a run {}, at a sprint {}",
+                trick.area, trick.level, trick.by, trick.name, at(trick.from), at(trick.to), of(slow), of(run), of(least), of(sprint), jump(run), jump(sprint),
+            )
+        }));
     }
+    for flow in town().flows.iter().filter(|flow| in_it(flow.area)) {
+        jobs.push(Box::new(move || {
+            let of = |moves| {
+                let flown = explore::flows::fly(town(), moves, flow);
+                let presses: Vec<String> = (flown.windows.iter().zip(&flow.legs)).map(|(steps, (by, _))| format!("{by:?} {}", steps.map_or("-".into(), |steps| steps.to_string()))).collect();
+                let end = flown.ended.map_or(format!("{:.1} s", flown.steps as f32 / 60.0), |(leg, from)| format!("ends at leg {leg}, {:?} from {}", flow.legs[leg].0, at(from)));
+                format!("{end}, {} climbs, [{}]", flown.climbs, presses.join(", "))
+            };
+            format!("{:?} {:?}, flow, {}:\n    at a run {}\n    at a sprint {}", flow.area, flow.level, flow.name, of(run), of(sprint))
+        }));
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let said = std::sync::Mutex::new(vec![String::new(); jobs.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..std::thread::available_parallelism().map_or(1, |count| count.get()) {
+            scope.spawn(|| {
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(job) = jobs.get(k) else { return };
+                    let text = job();
+                    said.lock().expect("no one failed")[k] = text;
+                }
+            });
+        }
+    });
+    for text in said.into_inner().expect("no one failed") {
+        println!("{text}");
+    }
+}
+
+/// The moves with a sprint of `part` of its full speed.
+fn most_of(moves: &Moves, part: f32) -> Moves {
+    let sprint_speed = moves.sprint_speed * part;
+    Moves { sprint_speed, run_speed: moves.run_speed.min(sprint_speed), ..moves.clone() }
 }

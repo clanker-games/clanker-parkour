@@ -53,6 +53,7 @@ pub fn set(town: &Town) -> Vec<Part> {
     set.street();
     set.shores();
     set.edges();
+    set.flows();
     set.hill();
     set.medina();
     set.roofs();
@@ -468,6 +469,39 @@ impl Set<'_> {
         }
     }
 
+    /// An arrow painted where each long line begins, and on what it goes over next.
+    fn flows(&mut self) {
+        let town = self.town;
+        for flow in &town.flows {
+            let mut from = flow.from;
+            for (k, &(_, to)) in flow.legs.iter().enumerate() {
+                let way = (to - from).ground();
+                // From where one stands, or a few steps on from where one lands.
+                let at = from.ground() + way.normalized() * if k == 0 { 6.0 } else { 3.0 };
+                let round = (0..6).map(|k| at + Vec2::from_angle(TAU * k as f32 / 6.0) * 6.5);
+                let flat = |at: Vec2| town.solids.floor(at.at_height(from.z + 3.0), 6.0).filter(|hit| (hit.at.z - from.z).abs() < 0.3);
+                if way.length() > 1.0 && flat(at).is_some() && round.filter(|at| flat(*at).is_some()).count() == 6 {
+                    let scale = if k == 0 { 0.85 } else { 0.55 };
+                    // White, but on what is pale itself.
+                    const DARK: [Color; 6] = [paint::BRICK, paint::RED_ROCK, paint::ORANGE, paint::ROAD, paint::SLATE, paint::TEAL];
+                    let on = |part: &&Part| match part.form {
+                        Form::Block { size } => {
+                            let off = at - part.at.ground();
+                            let ahead = Vec2::from_angle(part.turn);
+                            part.hard && (part.at.z + size.z / 2.0 - from.z).abs() < 0.5
+                                && off.dot(ahead).abs() < size.x / 2.0 && off.dot(ahead.perpendicular()).abs() < size.y / 2.0
+                        }
+                        Form::Solid { name } => name.starts_with("bed_") && (part.at.ground() - at).length() < 30.0,
+                    };
+                    let dark = town.parts.iter().filter(on).any(|part| DARK.contains(&part.paint) || matches!(part.form, Form::Solid { .. }));
+                    let name = if dark { "arrow" } else { "arrow_pale" };
+                    self.put(name, at.at_height(from.z + 0.4), way.angle(), scale);
+                }
+                from = to;
+            }
+        }
+    }
+
     fn all_of(area: Area) -> Rect {
         let at = area.at();
         Rect::new(at.x - 204.0, at.y - 194.0, 408.0, 388.0)
@@ -562,7 +596,7 @@ impl Set<'_> {
         }
         self.group(Area::Hill, &[
             ("parasol_b", 76.0, -58.0, 45.0, 0.2, 1.0), ("parasol_b", 120.0, -86.0, 45.0, 0.5, 1.0), ("parasol_a", -4.0, 96.0, 20.0, 0.1, 0.9),
-            ("bunting", 7.0, -132.0, 79.0, 0.1, 0.9),
+            ("bunting", -1.0, -132.0, 79.0, 0.1, 0.9),
         ]);
     }
 
@@ -580,8 +614,8 @@ impl Set<'_> {
             }
         }
         self.group(Area::Medina, &[
-            ("palm", -58.0, 153.0, 0.0, 0.4, 1.0), ("palm", 52.0, 152.0, 0.0, 2.8, 1.15), ("palm", 63.0, 157.0, 0.0, 1.4, 0.9),
-            ("lantern", -26.0, 153.0, 22.0, HALF, 1.4), ("lantern", 18.0, 153.0, 22.0, HALF, 1.4),
+            ("palm", -76.0, 156.0, 0.0, 0.4, 1.0), ("palm", 57.0, 154.0, 0.0, 2.8, 1.15), ("palm", 63.0, 157.0, 0.0, 1.4, 0.9),
+            ("lantern", -36.5, 153.0, 22.0, HALF, 1.4), ("lantern", 28.5, 153.0, 22.0, HALF, 1.4),
             ("awning_c", -4.0, 151.6, 23.0, HALF, 1.2), ("bunting", -4.0, 158.0, 41.0, 0.0, 1.05),
             ("rope", -60.0, 140.0, 10.0, 0.0, 1.0), ("pot_b", -8.0, 18.0, 11.4, 0.0, 0.5),
         ]);
@@ -628,8 +662,12 @@ impl Set<'_> {
         self.scatter(rect, 10, &["patch_earth"], &[paint::SAND], 16.0, (0.4, 0.8));
         // Tracks of the digger.
         for k in 0..16 {
-            let at = Area::Site.at() + vec2(-134.0 + 5.2 * k as f32, 118.0 - 1.6 * k as f32);
+            let at = Area::Site.at() + vec2(-190.0 + 5.2 * k as f32, 156.0 - 1.6 * k as f32);
             for side in [-9.0, 9.0] {
+                // None over the pit.
+                if self.town.solids.floor((at + vec2(side * 0.3, side)).at_height(1.0), 2.0).is_none() {
+                    continue;
+                }
                 self.mark((at + vec2(side * 0.3, side)).at_height(0.05), vec3(2.6, 6.0, 0.3), -0.3, paint::BAMBOO);
             }
         }
@@ -652,12 +690,13 @@ impl Set<'_> {
             self.mark(at.at_height(0.05), vec3(240.0, 1.4, 0.4), 0.0, paint::SLATE);
         }
         self.group(Area::Harbor, &[
-            ("foam", -116.0, 49.5, z, 0.0, 0.75), ("foam", -114.0, 79.5, z, 1.0, 0.75), ("foam", -112.0, 118.5, z, 2.0, 0.75),
-            ("foam", -110.0, 171.5, z, 3.0, 0.75), ("foam", -51.0, 171.5, z, 4.0, 0.75), ("foam", 125.0, 111.0, z, 0.0, 1.5),
-            ("buoy", -20.0, 130.0, WATER, 0.0, 1.0), ("buoy", 40.0, 160.0, WATER, 0.0, 1.0), ("buoy", 60.0, 128.0, WATER, 1.0, 1.0),
-            ("rope", -88.0, 20.0, 6.6, 0.0, 0.8), ("rope", 20.0, 20.0, 6.6, 0.0, 0.8), ("rope", -18.0, 66.0, 3.0, 0.0, 1.0),
-            ("bunting", -34.0, 62.0, 42.0, 0.06, 0.9), ("window_a", 126.0, 32.0, 6.0, PI, 1.0),
-            ("planks", -84.0, 206.0, WATER + 2.0, 0.5, 1.0),
+            ("foam", -116.0, 49.5, z, 0.0, 0.75), ("foam", -114.0, 79.5, z, 1.0, 0.75), ("foam", -132.0, 114.0, z, 2.0, 0.5),
+            ("foam", -104.0, 114.0, z, 2.5, 0.5), ("foam", -132.0, 154.0, z, 0.4, 0.5), ("foam", -104.0, 154.0, z, 1.2, 0.5),
+            ("foam", -30.5, 114.0, z, 3.0, 0.75), ("foam", -21.5, 154.0, z, 4.0, 0.75), ("foam", 125.0, 124.0, z, 0.0, 1.5),
+            ("buoy", -62.0, 134.0, WATER, 0.0, 1.0), ("buoy", 40.0, 160.0, WATER, 0.0, 1.0), ("buoy", 60.0, 128.0, WATER, 1.0, 1.0),
+            ("rope", -88.0, 20.0, 6.6, 0.0, 0.8), ("rope", 20.0, 20.0, 6.6, 0.0, 0.8), ("rope", -18.0, 72.0, 3.0, 0.0, 1.0),
+            ("bunting", -34.0, 68.0, 42.0, 0.06, 0.9), ("window_a", 126.0, 32.0, 6.0, PI, 1.0),
+            ("planks", -84.0, 186.0, WATER + 2.0, 0.5, 1.0),
         ]);
     }
 
@@ -668,10 +707,10 @@ impl Set<'_> {
         self.lines(Area::Concrete, 3, (55.0, 80.0), 30.0, &["washing"]);
         // Paint on the walls, where nobody minds.
         for (name, x, y, z, turn, scale) in [
-            ("mural", 100.0, 20.0, 34.0, HALF, 1.7), ("mural", 6.0, -50.0, 0.6, HALF, 0.92), ("tagged_a", 60.0, 200.0, 4.0, -HALF, 1.6),
-            ("tagged_b", -2.0, -170.0, 7.0, HALF, 0.82), ("tagged_b", 185.0, 150.0, 6.0, PI, 0.95), ("tagged_a", 20.0, 72.0, 6.0, 0.0, 0.95),
+            ("mural", 116.0, 10.0, 34.0, HALF, 1.7), ("mural", 6.0, -50.0, 0.6, HALF, 0.92), ("tagged_a", 60.0, 200.0, 4.0, -HALF, 1.6),
+            ("tagged_b", -2.0, -170.0, 7.0, HALF, 0.82), ("tagged_b", 185.0, 150.0, 6.0, PI, 0.95), ("tagged_a", 20.0, 50.0, 6.0, 0.0, 0.95),
             ("tagged_b", -104.0, -140.0, 0.8, HALF, 0.55), ("ivy", -70.0, 190.0, 0.4, -HALF, 1.3), ("ivy", 120.0, 190.0, 0.4, -HALF, 1.5),
-            ("climber", 40.0, 40.0, 1.0, HALF, 1.1),
+            ("climber", 90.0, 20.0, 1.0, HALF, 1.1),
         ] {
             let from = Area::Concrete.at().at_height(0.0) + vec3(x, y, z);
             if self.town.solids.inside(from) {

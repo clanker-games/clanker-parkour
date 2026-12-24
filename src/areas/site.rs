@@ -6,7 +6,7 @@ use super::*;
 use crate::shapes::PIPE;
 
 /// The pit dug for the next house, and how deep it is.
-pub const PIT: Rect = Rect::new(452.0, 84.0, 104.0, 62.0);
+pub const PIT: Rect = Rect::new(452.0, 78.0, 104.0, 80.0);
 pub const DEEP: f32 = -14.0;
 
 const FLOOR: f32 = 24.0;
@@ -72,7 +72,7 @@ pub(super) fn build(b: &mut Build) {
     scaffold.plank(vec3(-112.0, 1.0, -0.6), vec3(-69.0, 1.0, 18.0), 9.0, 1.4, paint::WOOD);
 
     // The crane: a mast with rungs all the way, and an arm to run out on.
-    let mut crane = b.from(vec3(126.0, -72.0, 0.0), 0.0);
+    let mut crane = b.from(vec3(152.0, -72.0, 0.0), 0.0);
     crane.block(Vec3::ZERO, vec3(26.0, 26.0, 8.0), paint::STONE);
     let top = 162.0;
     for (x, y) in [(-7.0, -7.0), (7.0, -7.0), (-7.0, 7.0), (7.0, 7.0)] {
@@ -105,7 +105,7 @@ pub(super) fn build(b: &mut Build) {
 
     // Pipes in a heap, and two alone.
     let (long, thick) = PIPE;
-    let mut heap = b.from(vec3(104.0, 118.0, 0.0), 0.2);
+    let mut heap = b.from(vec3(79.0, 118.0, 0.0), 0.2);
     let across = thick * 1.86;
     for (k, z) in [(-1.0, 0.0), (0.0, 0.0), (1.0, 0.0), (-0.5, 1.0), (0.5, 1.0), (0.0, 2.0)] {
         heap.solid("pipe", vec3(0.0, k * across, z * thick * 1.6), 0.0, 1.0);
@@ -124,9 +124,10 @@ pub(super) fn build(b: &mut Build) {
 
     // Over the pit: a plank, a girder with a gap, and a ramp out.
     let pit = |x: f32, y: f32| vec2(PIT.x + x, PIT.y + y) - Area::Site.at();
-    b.plank(pit(30.0, -6.0).at_height(1.0), pit(30.0, 68.0).at_height(1.0), 5.0, 1.4, paint::WOOD);
+    b.plank(pit(30.0, -6.0).at_height(1.0), pit(30.0, 86.0).at_height(1.0), 5.0, 1.4, paint::WOOD);
     b.block(pit(62.0, 12.0).at_height(DEEP), vec3(7.0, 7.0, 16.0), paint::STONE);
     b.block(pit(66.0, 40.0).at_height(DEEP), vec3(7.0, 7.0, 16.0), paint::STONE);
+    b.block(pit(62.0, 64.0).at_height(DEEP), vec3(7.0, 7.0, 16.0), paint::STONE);
     b.plank(pit(104.5, 14.0).at_height(0.2), pit(74.0, 14.0).at_height(DEEP - 0.4), 16.0, 2.0, paint::SAND);
     // A digger, its arm a way up to its roof.
     let mut digger = b.from(vec3(-164.0, 128.0, 0.0), -0.3);
@@ -146,14 +147,29 @@ pub(super) fn build(b: &mut Build) {
     b.gate(vec3(60.0, -160.0, 0.0), vec3(24.0, 32.0, 5.0), paint::WOOD, paint::GOLD);
     b.block(vec3(60.0, -166.0, 14.6), vec3(22.0, 14.0, 7.0), paint::BAMBOO);
     b.trick("under the boards", By::Under, Level::Easy, vec3(20.0, -160.0, 0.0), vec3(94.0, -160.0, 0.0));
-    // Sheet piles across the pit, and a scaffold pole over it.
-    b.block(vec3(-101.0, 95.0, DEEP), vec3(3.0, 78.0, 44.0), paint::RED_ROCK);
-    b.trick("the sheet piles", By::Along, Level::Easy, vec3(-94.0, 148.0, 0.0), vec3(-94.0, 54.0, 0.0));
-    b.rail(vec3(-76.0, 97.0, DEEP), vec3(-54.0, 97.0, DEEP), 21.0 - DEEP, paint::BLUE);
-    b.trick("the pole over the pit", By::Swing, Level::Easy, vec3(-65.0, 148.0, 0.0), vec3(-65.0, 54.0, 0.0));
+    // Sheet piles across the pit, and two scaffold poles over it.
+    b.block(vec3(-101.0, 98.0, DEEP), vec3(3.0, 100.0, 44.0), paint::RED_ROCK);
+    b.trick("the sheet piles", By::Along, Level::Easy, vec3(-94.0, 164.0, 0.0), vec3(-94.0, 46.0, 0.0));
+    for y in [84.0, 112.0] {
+        b.rail(vec3(-76.0, y, DEEP), vec3(-54.0, y, DEEP), 21.0 - DEEP, paint::BLUE);
+    }
+    b.trick("the poles over the pit", By::Swing, Level::Easy, vec3(-65.0, 164.0, 0.0), vec3(-65.0, 46.0, 0.0));
     b.line("the brick pallets", Level::Easy, vec3(-150.0, 40.0, 8.0), vec3(-128.0, 46.0, 11.0));
-    b.line("the hut to the pipes", Level::Hard, vec3(166.0, 104.0, 20.0), vec3(122.0, 118.0, 30.0));
-    b.line("the top floor to the crane", Level::Wild, vec3(58.0, -74.0, 96.0), vec3(119.0, -74.0, 97.0));
+    b.line("the hut to the pipes", Level::Hard, vec3(172.0, 112.0, 20.0), vec3(96.0, 122.0, 30.0));
+    b.line("the top floor to the crane", Level::Wild, vec3(20.0, -74.0, 96.0), vec3(152.0, -74.0, 91.0));
+    // From the gate over the bricks, up the ramp and along the boards, off their end to a
+    // stack of pallets, and round by the huts to the harbor.
+    b.block(vec3(141.0, -14.0, 0.0), vec3(14.0, 26.0, 11.0), paint::BAMBOO);
+    b.flow("through the site to the harbor", Level::Hard, vec3(-190.0, -21.0, 0.0), &[
+        (Go::Run, vec3(-60.0, -21.0, 18.0)),
+        (Go::Leap, vec3(24.0, -21.0, 18.0)),
+        (Go::Leap, vec3(140.0, -20.0, 11.0)),
+        (Go::Leap, vec3(166.0, 41.0, 20.0)),
+        (Go::Run, vec3(175.2, 82.0, 20.0)),
+        (Go::Run, vec3(170.0, 126.0, 20.0)),
+        (Go::Leap, vec3(166.0, 154.0, 20.0)),
+        (Go::Leap, vec3(160.0, 206.0, 20.0)),
+    ]);
     // A box from the harbor, half way back there.
     b.block(vec3(158.0, 151.0, 0.0), vec3(48.0, 20.0, 20.0), paint::GOLD);
 }

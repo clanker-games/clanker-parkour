@@ -51,7 +51,7 @@ pub(super) fn build(b: &mut Build) {
     // The wall that leans: up it at a run on the low side, and over the high side
     // with a hand from the step.
     let lean = 80.0_f32.to_radians();
-    for (x, long, high) in [(94.0, 40.0, 25.0), (134.0, 40.0, 35.0)] {
+    for (x, long, high) in [(94.0, 40.0, 32.0), (134.0, 40.0, 35.0)] {
         let wall = b.put(Form::Block { size: vec3(high / trig::sin(lean), long, 5.0) }, vec3(x, -90.0, high / 2.0 - 1.0), FRAC_PI_2, paint::CONCRETE);
         wall.tilt = lean;
     }
@@ -60,8 +60,8 @@ pub(super) fn build(b: &mut Build) {
 
     // The sail: slabs on edge that swing out and back as they go up, with holes to
     // go through and shelves to rest on.
-    let mut sail = b.from(vec3(2.0, 16.0, 0.0), -0.35);
-    let shape = [(0.0, 54.0), (3.0, 50.0), (7.0, 50.0), (10.0, 46.0), (11.0, 44.0), (9.0, 40.0), (5.0, 36.0), (0.0, 32.0), (-6.0, 26.0), (-13.0, 18.0)];
+    let mut sail = b.from(vec3(-10.0, 16.0, 0.0), 0.45);
+    let shape = [(0.0, 54.0), (3.0, 50.0), (7.0, 50.0), (10.0, 46.0), (11.0, 44.0), (9.0, 40.0), (5.0, 36.0), (0.0, 32.0), (-6.0, 26.0), (-17.0, 28.0)];
     for (k, (x, wide)) in shape.into_iter().enumerate() {
         let z = if k == 0 { 0.0 } else { 23.0 + 11.0 * (k - 1) as f32 };
         let high = if k == 0 { 23.0 } else { 11.0 };
@@ -80,9 +80,9 @@ pub(super) fn build(b: &mut Build) {
     sail.mark("the tip of the sail", Level::Hard, vec3(-13.0, -1.6, 23.0 + 11.0 * 9.0));
 
     // Flats: two houses with decks along them, and bridges between over the square.
-    for (y, face) in [(150.0, -1.0), (72.0, 1.0)] {
+    for (y, face) in [(150.0, -1.0), (51.0, 1.0)] {
         let long = if face < 0.0 { 250.0 } else { 116.0 };
-        let mut flats = b.from(vec3(if face < 0.0 { 34.0 } else { 100.0 }, y, 0.0), 0.0);
+        let mut flats = b.from(vec3(if face < 0.0 { 34.0 } else { 114.0 }, y, 0.0), 0.0);
         flats.block(Vec3::ZERO, vec3(long, 28.0, 98.0), paint::CONCRETE);
         for level in 1..4 {
             let z = 24.0 * level as f32;
@@ -104,7 +104,7 @@ pub(super) fn build(b: &mut Build) {
         flats.rungs(vec3(long * 0.3, face * 14.0, 0.0), face * FRAC_PI_2, 12.0, [88.0], paint::CONCRETE);
     }
     for (x, z) in [(64.0, 48.0), (118.0, 72.0)] {
-        b.block(vec3(x, 111.0, z - 2.5), vec3(13.0, 30.0, 2.4), paint::CONCRETE);
+        b.block(vec3(x, 101.0, z - 2.5), vec3(13.0, 48.0, 2.4), paint::CONCRETE);
     }
     // The stair tower at the end of the long one, back and forth.
     let mut tower = b.from(vec3(-110.0, 128.0, 0.0), 0.0);
@@ -122,7 +122,7 @@ pub(super) fn build(b: &mut Build) {
     }
     b.mark("the first deck", Level::Easy, vec3(20.0, 131.0, 24.0));
     b.mark("the roof of the flats", Level::Easy, vec3(40.0, 150.0, 98.0));
-    b.mark("the other roof", Level::Hard, vec3(100.0, 72.0, 98.0));
+    b.mark("the other roof", Level::Hard, vec3(114.0, 51.0, 98.0));
 
     // Seats round a tree, facing the walls.
     b.ring_of_benches(vec3(-26.0, 92.0, 0.0), 18.0, 8, 2, paint::CONCRETE);
@@ -134,20 +134,29 @@ pub(super) fn build(b: &mut Build) {
 
     b.trick("the low walls in one run", By::Vault, Level::Easy, vec3(-158.0, -66.0, 12.0), vec3(-96.0, -66.0, 12.0));
     b.trick("down the rails", By::Vault, Level::Easy, vec3(-8.0, -112.0, 24.0), vec3(94.0, -112.0, 0.0));
-    b.trick("the leaning wall, low side", By::Up, Level::Easy, vec3(94.0, -50.0, 0.0), vec3(94.0, -92.0, 25.0));
+    b.trick("the leaning wall, low side", By::Up, Level::Easy, vec3(94.0, -50.0, 0.0), vec3(94.0, -92.0, 31.0));
     b.trick("the leaning wall, high side", By::Up, Level::Easy, vec3(126.0, -50.0, 0.0), vec3(126.0, -92.0, 35.0));
     // An undercroft: a slab on two walls, with light at the other end.
     b.gate(vec3(56.0, -20.0, 0.0), vec3(34.0, 34.0, 14.4), paint::CONCRETE, paint::CONCRETE);
     b.seen(vec3(56.0, -20.0, 23.8), vec3(26.0, 26.0, 0.4), paint::ORANGE);
     b.trick("the undercroft", By::Under, Level::Easy, vec3(10.0, -20.0, 0.0), vec3(96.0, -20.0, 0.0));
     // Two blocks under the back wall of the flats.
-    for (x, wide) in [(58.0, 30.0), (148.0, 20.0)] {
-        b.block(vec3(x, 48.0, 0.0), vec3(wide, 20.0, 10.0), paint::CONCRETE);
+    for (x, wide) in [(58.0, 36.0), (166.0, 20.0)] {
+        b.block(vec3(x, 28.0, 0.0), vec3(wide, 20.0, 10.0), paint::CONCRETE);
     }
-    b.trick("the back of the flats", By::Along, Level::Easy, vec3(50.0, 52.0, 10.0), vec3(146.0, 52.0, 10.0));
+    b.trick("the back of the flats", By::Along, Level::Easy, vec3(44.0, 32.0, 10.0), vec3(166.0, 32.0, 10.0));
     b.line("wall to wall", Level::Easy, vec3(-146.0, -60.0, 20.0), vec3(-128.0, -60.0, 20.0));
-    b.line("off the sail to the flats", Level::Hard, vec3(-11.0, 19.0, 122.0), vec3(54.0, 66.0, 98.0));
-    b.line("roof to roof over the decks", Level::Wild, vec3(90.0, 146.0, 98.0), vec3(90.0, 76.0, 98.0));
+    b.line("off the sail to the flats", Level::Hard, vec3(-34.0, 2.6, 122.0), vec3(70.0, 53.0, 98.0));
+    b.line("roof to roof over the decks", Level::Wild, vec3(90.0, 160.0, 98.0), vec3(90.0, 50.0, 98.0));
+    // From roof to roof, off the end of the flats with a roll on to the harbor's boxes, and
+    // over the raft to the post past it.
+    b.flow("off the flats and out to sea", Level::Wild, vec3(112.0, 161.0, 98.0), &[
+        (Go::Leap, vec3(114.0, 52.0, 98.0)),
+        (Go::Run, vec3(146.0, 50.0, 98.0)),
+        (Go::Roll, vec3(238.0, 67.0, 40.0)),
+        (Go::Leap, vec3(280.0, 119.0, 1.0)),
+        (Go::Leap, vec3(376.0, 119.0, 1.0)),
+    ]);
     // A gangway from the end of a deck to the harbor.
-    b.plank(vec3(154.0, 91.0, 48.2), vec3(222.0, 70.0, 40.4), 5.0, 1.6, paint::WOOD);
+    b.plank(vec3(168.0, 71.0, 48.2), vec3(222.0, 70.0, 40.4), 5.0, 1.6, paint::WOOD);
 }

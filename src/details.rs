@@ -1061,11 +1061,11 @@ fn manhole() -> Shape {
     m.done()
 }
 
-/// An arrow painted on a road, along x.
-fn arrow() -> Shape {
-    let mut m = Maker::new("arrow");
-    m.sheet(vec3(-2.0, 0.0, 0.0), &[vec3(-9.0, -0.8, 0.0), vec3(4.0, -0.8, 0.0), vec3(4.0, 0.8, 0.0), vec3(-9.0, 0.8, 0.0)], |_| key('V', -6));
-    m.sheet(vec3(5.0, 0.0, 0.0), &[vec3(4.0, -2.8, 0.0), vec3(10.0, 0.0, 0.0), vec3(4.0, 2.8, 0.0)], |_| key('V', -6));
+/// An arrow painted on a road, along x, or on what is pale.
+fn arrow(name: &'static str, color: char) -> Shape {
+    let mut m = Maker::new(name);
+    m.sheet(vec3(-2.0, 0.0, 0.0), &[vec3(-9.0, -0.8, 0.0), vec3(4.0, -0.8, 0.0), vec3(4.0, 0.8, 0.0), vec3(-9.0, 0.8, 0.0)], |_| key(color, -6));
+    m.sheet(vec3(5.0, 0.0, 0.0), &[vec3(4.0, -2.8, 0.0), vec3(10.0, 0.0, 0.0), vec3(4.0, 2.8, 0.0)], |_| key(color, -6));
     m.done()
 }
 
@@ -1161,7 +1161,8 @@ fn all() -> Vec<Shape> {
         football(),
         hopscotch(),
         manhole(),
-        arrow(),
+        arrow("arrow", 'V'),
+        arrow("arrow_pale", 'O'),
     ]
 }
 
