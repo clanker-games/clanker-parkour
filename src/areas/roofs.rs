@@ -137,6 +137,14 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the highest roof", Level::Wild, vec3(110.0, -90.0, 150.0));
     b.chair(vec3(164.0, -80.0, 150.0), 2.4, paint::ORANGE);
 
+    // Two landings in the lane under the first pipe, which is a bar like any other.
+    for (y, long) in [(152.0, 32.0), (48.0, 32.0)] {
+        b.block(vec3(-70.0, y, 45.0), vec3(23.0, long, 2.0), paint::SLATE);
+    }
+    b.trick("the pipe in the lane", By::Swing, Level::Hard, vec3(-70.0, 156.0, 47.0), vec3(-70.0, 54.0, 47.0));
+    // The lift house of one at the back, with nothing to hold on its walls.
+    b.block(vec3(-98.0, -82.0, 120.0), vec3(16.0, 16.0, 34.0), paint::PLASTER);
+    b.trick("the lift house", By::Up, Level::Easy, vec3(-150.0, -82.0, 120.0), vec3(-100.0, -82.0, 154.0));
     b.line("down to the sign", Level::Easy, vec3(20.0, 130.0, 84.0), vec3(80.0, 130.0, 72.0));
     b.line("up to the highest roof", Level::Wild, vec3(32.0, -96.0, 132.0), vec3(92.0, -96.0, 150.0));
     b.line("up to the back roof", Level::Hard, vec3(-94.0, -100.0, 120.0), vec3(-30.0, -100.0, 132.0));

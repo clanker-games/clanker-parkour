@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 
 use engine::prelude::*;
-use parkour::runner::{Mode, Moves, RUNNER, Runner, Want};
+use parkour::areas::{By, Trick};
+use parkour::runner::{Did, Mode, Moves, RUNNER, Runner, Want};
 use parkour::town::Town;
 
 /// A place by its cell: 8 units wide, or 16 on the open ground, and 4 high.
@@ -293,4 +294,148 @@ pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3, holds: bool) -> f
         }
     }
     made as f32 / (goes as f32).max(1.0)
+}
+
+/// One go at a trick by its own move, which `when` times: how far out a swing is let
+/// go of, how many steps on a wall a kick comes, how far off a wall the jump is. Where
+/// their feet or their hands are next, once they have done it.
+pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, when: f32) -> Option<Vec3> {
+    let place = town.place();
+    let mut runner = Runner::new(from, way.angle());
+    let (mut did, mut left, mut done, mut on, mut held) = (Vec::new(), false, false, 0, false);
+    // The side the wall is on, for a run along one.
+    let edge = |at: Vec3| town.solids.floor((at.ground() + way * 2.0).at_height(at.z + 1.0), 3.4).is_none();
+    let to = trick.to;
+    let mut into = Vec2::ZERO;
+    for step in 0..900 {
+        let gap = to.ground() - runner.pos.ground();
+        let toward = |lead: f32| {
+            let gap = gap - runner.vel.ground() * lead;
+            if gap.length() < 3.0 { Vec2::ZERO } else { gap.normalized() }
+        };
+        let mut want = Want { go: way, jump: false, drop: false };
+        if trick.by == By::Vault && done && gap.dot(way) < 4.0 {
+            return Some(runner.pos.ground().at_height(to.z));
+        }
+        match runner.mode {
+            Mode::Ground => {
+                if left && done && trick.by != By::Vault {
+                    return Some(runner.pos);
+                }
+                if step > 200 || left && trick.by != By::Vault {
+                    return None;
+                }
+                if step > 14 && runner.vel.length() < 0.9 * moves.run_speed {
+                    return None;
+                }
+                want.jump = match trick.by {
+                    By::Vault => {
+                        // A press only for what is too high to go over without.
+                        let knee = runner.pos + vec3(0.0, 0.0, moves.vault_self + 0.5);
+                        town.solids.ray(knee, knee + (way * (when + 4.0)).at_height(0.0)).is_some()
+                    }
+                    By::Off => {
+                        let knee = runner.pos + vec3(0.0, 0.0, 6.0);
+                        town.solids.ray(knee, knee + (way * 6.0).at_height(0.0)).is_some()
+                    }
+                    By::Up => {
+                        let chest = runner.pos + vec3(0.0, 0.0, 10.0);
+                        town.solids.ray(chest, chest + (way * when).at_height(0.0)).is_some()
+                    }
+                    By::Along | By::Swing => edge(runner.pos),
+                };
+                if want.jump && trick.by == By::Along {
+                    let chest = runner.pos + (way * 14.0).at_height(8.0);
+                    let near = |aside: Vec2| town.solids.ray(chest, chest + (aside * 40.0).at_height(0.0)).map_or(2.0, |hit| hit.share);
+                    let right = way.perpendicular();
+                    into = if near(right) < near(-right) { right } else { -right };
+                }
+            }
+            Mode::Vault { edge, from, .. } => {
+                left |= trick.by != By::Vault;
+                want.jump = trick.by == By::Off && (runner.pos - from).ground().length() > edge + when;
+            }
+            Mode::Air => {
+                left = true;
+                want.jump = held;
+                want.go = match trick.by {
+                    By::Along if !done => (way + into * 0.8).normalized(),
+                    By::Up | By::Vault => way,
+                    _ => toward(0.2),
+                };
+            }
+            Mode::Wall { .. } => {
+                on += 1;
+                want.go = way;
+                // Let go of the button, and press it anew.
+                want.jump = trick.by == By::Up || on >= when as u32;
+            }
+            Mode::Swing { angle, .. } if trick.by == By::Swing => {
+                want.go = toward(0.0);
+                want.jump = angle > when && !runner.held_jump;
+            }
+            Mode::Hang { .. } | Mode::Swing { .. } => {
+                return done.then_some(runner.pos + vec3(0.0, 0.0, RUNNER.reach));
+            }
+            Mode::Way { .. } => left = true,
+        }
+        held = match (trick.by, runner.mode) {
+            (By::Along | By::Up, Mode::Ground) => want.jump,
+            (By::Along | By::Up, Mode::Air) => held && !done,
+            _ => false,
+        };
+        did.clear();
+        runner.step(place, moves, want, &mut did);
+        done |= did.iter().any(|did| match trick.by {
+            By::Vault => matches!(did, Did::Vaulted),
+            By::Off => runner.mode == Mode::Air && *did == Did::Jumped,
+            By::Along => *did == Did::WallRan { up: false },
+            By::Up => *did == Did::WallRan { up: true },
+            By::Swing => *did == Did::Flew,
+        });
+        if runner.pos.z < -60.0 {
+            return None;
+        }
+    }
+    None
+}
+
+/// The share of the goes at a trick that make it, from places round where it starts,
+/// timed as well as it can be.
+pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
+    let times: &[f32] = match trick.by {
+        By::Vault => &[3.0, 6.0],
+        By::Off => &[0.0, 2.0],
+        By::Along => &[8.0, 16.0, 24.0, 32.0, 40.0, 48.0, 999.0],
+        By::Up => &[7.0, 10.0, 13.0],
+        By::Swing => &[0.3, 0.55, 0.8],
+    };
+    let ahead = (trick.to - trick.from).ground().normalized();
+    let long = (trick.to - trick.from).ground().length();
+    let mut best: f32 = 0.0;
+    for &when in times {
+        let (mut goes, mut made) = (0, 0);
+        for back in 0..4 {
+            for side in -1..=1 {
+                let at = trick.from.ground() - ahead * (back as f32 * 2.3) + ahead.perpendicular() * (side as f32 * 1.5);
+                let Some(floor) = town.solids.floor(at.at_height(trick.from.z + 4.0), 9.0) else {
+                    continue;
+                };
+                if !town.solids.fits(&RUNNER.body, floor.at) {
+                    continue;
+                }
+                for off in [-0.05, 0.0, 0.05] {
+                    let way = Vec2::from_angle((trick.to.ground() - at).angle() + off);
+                    goes += 1;
+                    made += u32::from(go_by(town, moves, floor.at, way, trick, when).is_some_and(|end| {
+                        (end.z - trick.to.z).abs() < 8.0
+                            && (end - trick.from).ground().dot(ahead) > long * 0.5
+                            && (end - trick.to).ground().length() < 26.0
+                    }));
+                }
+            }
+        }
+        best = best.max(made as f32 / (goes as f32).max(1.0));
+    }
+    best
 }

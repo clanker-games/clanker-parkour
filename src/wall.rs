@@ -89,10 +89,12 @@ impl Runner {
         let up = square > SQUARE;
         let mut goes = 0.0;
         if up {
-            // Never more than from the ground, for one who came from higher up.
+            // Never more than from the ground, for one who came from higher up. One who comes
+            // down gets it for as long as feet are over where they left from: lower than that,
+            // a wall would save a jump that was too short.
             let left = (self.footing + moves.wall_up - self.pos.z).min(moves.wall_up);
             let right = along(out, 1.0) * 1.6;
-            if came < -12.0 || left < 3.0 || want.go.dot(out) > -0.5 || !beside(right) || !beside(-right) {
+            if came < -12.0 && self.pos.z < self.footing + 1.0 || left < 3.0 || want.go.dot(out) > -0.5 || !beside(right) || !beside(-right) {
                 return;
             }
             self.vel = vec3(0.0, 0.0, rise(left, moves.gravity));

@@ -51,6 +51,8 @@ const HAND: f32 = 1.4;
 /// Steps for which the speed that something took is still there for a move that
 /// begins there: a press a little after running into a wall is as good as before.
 const CARRIED: u32 = 12;
+/// How low over the feet a bar is swung on by one who runs at it.
+const BAR_LOW: f32 = 8.0;
 /// Over half way: a stick that leans this much a way means that way.
 const LEANS: f32 = 0.5;
 
@@ -133,7 +135,7 @@ pub enum Mode {
     Way { from: Vec3, via: Vec3, to: Vec3, step: u32, steps: u32, end: WayEnd },
     /// Over something low from `from`, `way` from above, at `speed`: `edge` units to
     /// its edge, which is `top` high, and `end` to where it is over.
-    Vault { from: Vec3, way: Vec2, speed: f32, edge: f32, top: f32, end: f32, step: u32, ledge: u32 },
+    Vault { from: Vec3, way: Vec2, speed: f32, edge: f32, top: f32, end: f32, step: u32 },
     /// With feet on the wall whose way out is `out`: up it for a `side` of 0, or along
     /// it, to the right of one who faces it for 1 and to the left for −1.
     Wall { out: Vec2, side: f32, step: u32 },
@@ -224,7 +226,7 @@ pub enum Did {
     Leapt,
     Dropped,
     /// Over something low, or up on it.
-    Vaulted { ledge: u32 },
+    Vaulted,
     /// Feet are on a wall, and go up it or along it.
     WallRan { up: bool },
     /// Off a wall.
@@ -310,8 +312,7 @@ impl Runner {
         match self.mode {
             Mode::Hang { ledge, .. } => Some(ledge),
             Mode::Way { end: WayEnd::Hang { ledge, .. } | WayEnd::Stand { ledge }, .. } => Some(ledge),
-            Mode::Vault { ledge, .. } => Some(ledge),
-            Mode::Ground | Mode::Air | Mode::Wall { .. } | Mode::Swing { .. } => None,
+            Mode::Ground | Mode::Air | Mode::Vault { .. } | Mode::Wall { .. } | Mode::Swing { .. } => None,
         }
     }
 
@@ -546,9 +547,10 @@ impl Runner {
         // Feet that come down just short of a top are put on it.
         if let Some(z) = Self::ground(place, self.pos, RUNNER.body.lift, 0.0)
             && z <= before.max(self.pos.z + RUNNER.body.lift)
-            && place.solids.fits(&RUNNER.body, self.pos.ground().at_height(z))
+            && let Some((at, vel)) = self.beside(place, z)
         {
             let speed = -self.vel.z;
+            (self.pos, self.vel) = (at.at_height(self.pos.z), vel.at_height(0.0));
             self.sunk = (z - self.pos.z - fell).clamp(0.0, RUNNER.body.lift);
             self.pos.z = z;
             self.vel.z = 0.0;
@@ -560,6 +562,22 @@ impl Runner {
             return true;
         }
         false
+    }
+
+    /// Where the body stands on a floor at `z` under it, and how it goes on from there: a
+    /// little to the side at the foot of a wall that leans, where it would be in the wall.
+    fn beside(&self, place: Place<'_>, z: f32) -> Option<(Vec2, Vec2)> {
+        let here = self.pos.ground();
+        if place.solids.fits(&RUNNER.body, here.at_height(z)) {
+            return Some((here, self.vel.ground()));
+        }
+        let mut there = self.clone();
+        there.pos.z = z;
+        there.clear(place, true);
+        let stands = (there.pos.ground() - here).length() < RUNNER.body.radius
+            && Self::ground(place, there.pos, 0.1, 0.1).is_some()
+            && place.solids.fits(&RUNNER.body, there.pos);
+        stands.then_some((there.pos.ground(), there.vel.ground()))
     }
 
     /// Out of a crack that holds the body and has no floor: a small hop to the
@@ -656,7 +674,9 @@ impl Runner {
         };
         let ledge = place.ledges.get(id).expect("it was near");
         let p = ledge.at(along);
-        let low = p.z - self.pos.z <= moves.clamber_height;
+        // At a run a bar is swung on from lower than one would climb up on it.
+        let runs = ledge.bar.is_some() && -going.dot(ledge.out) >= moves.vault_speed;
+        let low = p.z - self.pos.z <= if runs { BAR_LOW } else { moves.clamber_height };
         if (low && leaning || !ledge.hang) && self.climb(place, moves, id, along) {
             did.push(Did::Climbed { ledge: id });
             return;

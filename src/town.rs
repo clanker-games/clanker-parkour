@@ -13,7 +13,7 @@ use engine::assets::Assets;
 use engine::prelude::*;
 
 use crate::World;
-use crate::areas::{self, Line, Mark};
+use crate::areas::{self, Line, Mark, Named, Trick};
 use crate::geom::Solids;
 use crate::ledge::Ledges;
 use crate::runner::{Place, RUNNER};
@@ -142,6 +142,7 @@ pub struct Town {
     /// Places worth getting to, in the areas.
     pub marks: Vec<Mark>,
     pub lines: Vec<Line>,
+    pub tricks: Vec<Trick>,
     pub solids: Solids,
     pub ledges: Ledges,
     /// The middle of each part and how far it goes from there, for the drawing.
@@ -423,8 +424,8 @@ impl Town {
     /// The whole island: the street in the middle, and the areas round it.
     pub fn whole(buildings: Vec<Building>) -> Town {
         let mut parts = Vec::new();
-        let (marks, lines) = areas::build(&mut parts);
-        Town { marks, lines, ..Town::on(parts, buildings) }
+        let Named { marks, lines, tricks } = areas::build(&mut parts);
+        Town { marks, lines, tricks, ..Town::on(parts, buildings) }
     }
 
     fn on(mut parts: Vec<Part>, buildings: Vec<Building>) -> Town {
@@ -444,7 +445,7 @@ impl Town {
         let solids = solids(&parts, assets);
         let ledges = Ledges::find(&solids, &RUNNER);
         let rounds = parts.iter().map(|part| round(part, assets)).collect();
-        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), solids, ledges, rounds }
+        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), tricks: Vec::new(), solids, ledges, rounds }
     }
 
     pub fn place(&self) -> Place<'_> {

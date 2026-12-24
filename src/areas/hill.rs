@@ -116,6 +116,17 @@ pub(super) fn build(b: &mut Build) {
     // What is left of a bridge to the old town.
     b.block(vec3(173.0, -46.0, 0.0), vec3(6.0, 9.0, 41.0), paint::PLASTER);
     b.block(vec3(174.0, -46.0, 41.0), vec3(8.0, 10.0, 4.0), paint::PLASTER);
+    // Low white walls on the square at the top, and a tall one at the foot of the hill.
+    for (k, high) in [7.0, 9.0, 6.0, 8.0].into_iter().enumerate() {
+        b.block(vec3(-52.0 + 24.0 * k as f32, -112.0, top), vec3(3.0, 22.0, high), paint::WHITE);
+    }
+    b.trick("over the walls of the square", By::Vault, Level::Easy, vec3(-68.0, -112.0, top), vec3(40.0, -112.0, top));
+    b.block(vec3(112.0, 134.0, 0.0), vec3(126.0, 4.0, 40.0), paint::WHITE);
+    b.seen(vec3(112.0, 136.0, 0.0), vec3(126.0, 0.6, 7.0), paint::BLUE);
+    for (x, wide) in [(61.0, 24.0), (163.0, 24.0)] {
+        b.block(vec3(x, 146.0, 0.0), vec3(wide, 20.0, 10.0), paint::CHALK);
+    }
+    b.trick("the whitewashed wall", By::Along, Level::Hard, vec3(57.0, 142.0, 10.0), vec3(163.0, 142.0, 10.0));
     b.line("to the chimney house", Level::Easy, vec3(-8.0, front(2) + 15.0, 50.0), vec3(-38.0, front(2) + 15.0, 55.0));
     b.line("over the stairs", Level::Hard, vec3(24.0, front(0) + 15.0, 20.0), vec3(-62.0, front(0) + 15.0, 22.0));
     b.line("the broken bridge", Level::Wild, vec3(174.0, -46.0, 45.0), vec3(233.0, -46.0, 45.0));

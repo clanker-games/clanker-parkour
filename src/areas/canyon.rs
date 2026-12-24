@@ -87,7 +87,7 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the wedged boulder", Level::Hard, vec3(-50.0, -62.0, 44.0 + 16.0 * 1.1));
 
     // Stones to sit on by the water, and an old channel on arches to the hill town.
-    for (x, y, which) in [(0.0, 150.0, 6), (120.0, 140.0, 4), (-90.0, 156.0, 6), (60.0, 30.0, 1)] {
+    for (x, y, which) in [(0.0, 150.0, 6), (120.0, 140.0, 4), (-60.0, 160.0, 6), (60.0, 30.0, 1)] {
         b.solid(BOULDERS[which].0, vec3(x, y, 0.0), x, 0.9);
     }
     for x in [196.0, 226.0] {
@@ -95,6 +95,14 @@ pub(super) fn build(b: &mut Build) {
     }
     b.block(vec3(218.0, -60.0, 41.0), vec3(66.0, 9.0, 4.0), paint::PLASTER);
 
+    // A fin of rock over the river, and a dead trunk wedged between two more.
+    b.block(vec3(-35.0, 93.0, BED), vec3(6.0, 74.0, 56.0), paint::RED_ROCK);
+    b.trick("the red fin", By::Along, Level::Easy, vec3(-27.0, 146.0, 0.0), vec3(-27.0, 48.0, 0.0));
+    for x in [-112.0, -86.0] {
+        b.block(vec3(x, 93.0, BED), vec3(6.0, 9.0, 42.0), paint::RED_ROCK);
+    }
+    b.plank(vec3(-112.0, 93.0, 21.0), vec3(-86.0, 93.0, 21.0), 2.0, 2.0, paint::WOOD);
+    b.trick("the wedged trunk", By::Swing, Level::Easy, vec3(-99.0, 142.0, 0.0), vec3(-99.0, 48.0, 0.0));
     b.line("the stones", Level::Easy, vec3(-58.0, 85.0, -2.0), vec3(-63.0, 98.0, -3.0));
     b.line("the two columns", Level::Hard, vec3(-10.0, 78.0, -1.0), vec3(48.0, 78.0, -1.0));
     b.line("over the gorge", Level::Hard, vec3(-80.0, -60.0, west), vec3(-20.0, -56.0, east));

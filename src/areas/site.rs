@@ -142,6 +142,11 @@ pub(super) fn build(b: &mut Build) {
         b.turned(vec3(x, y, 0.0), vec3(12.0, 9.0, 8.0 + 3.0 * (k % 3) as f32), 0.2 * k as f32, paint::BRICK);
     }
 
+    // Sheet piles across the pit, and a scaffold pole over it.
+    b.block(vec3(-101.0, 95.0, DEEP), vec3(3.0, 78.0, 44.0), paint::RED_ROCK);
+    b.trick("the sheet piles", By::Along, Level::Easy, vec3(-94.0, 148.0, 0.0), vec3(-94.0, 54.0, 0.0));
+    b.rail(vec3(-76.0, 97.0, DEEP), vec3(-54.0, 97.0, DEEP), 21.0 - DEEP, paint::BLUE);
+    b.trick("the pole over the pit", By::Swing, Level::Easy, vec3(-65.0, 148.0, 0.0), vec3(-65.0, 54.0, 0.0));
     b.line("the brick pallets", Level::Easy, vec3(-150.0, 40.0, 8.0), vec3(-128.0, 46.0, 11.0));
     b.line("the hut to the pipes", Level::Hard, vec3(166.0, 104.0, 20.0), vec3(122.0, 118.0, 30.0));
     b.line("the top floor to the crane", Level::Wild, vec3(58.0, -74.0, 96.0), vec3(119.0, -74.0, 97.0));

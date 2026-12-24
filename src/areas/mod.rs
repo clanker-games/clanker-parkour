@@ -11,7 +11,9 @@
 //! What a runner does, which the sizes here go by: a jump from standing lands on 13
 //! and holds an edge at 24, a run gets hands on the far edge over a gap of 52 on the
 //! level and 43 up to a roof 14 higher, or 40 and 34 at three quarters of the run,
-//! and a hop from a ledge finds one up to 12 over it. `examples/lines.rs` measures it.
+//! and a hop from a ledge finds one up to 12 over it. With jump held at a wall a run gets
+//! hands on 35, and over 74 to 100 along one, a bar half way over 58 to 73, and a jump
+//! off a vault over 56. `examples/lines.rs` measures it.
 //! Nothing stands 3.2 to 6 high where feet go, since that is what trips a run:
 //! lower is stepped on, and higher is seen and jumped.
 
@@ -71,6 +73,41 @@ pub struct Line {
     pub level: Level,
     pub from: Vec3,
     pub to: Vec3,
+}
+
+/// The move a trick is done by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum By {
+    /// Over low things in one run, with no speed lost.
+    Vault,
+    /// A jump off the top of a vault.
+    Off,
+    /// Along a wall, where a jump alone falls short.
+    Along,
+    /// Up a wall that a jump alone does not get hands on the top of.
+    Up,
+    /// By a bar, or more than one.
+    Swing,
+}
+
+/// A place that wants a vault, a wall run or a swing: what friends set each other once
+/// they have those. A test does each, and holds it to being no jump.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Trick {
+    pub area: Area,
+    pub name: &'static str,
+    pub by: By,
+    pub level: Level,
+    pub from: Vec3,
+    pub to: Vec3,
+}
+
+/// What an area names on it.
+#[derive(Clone, Debug, Default)]
+pub struct Named {
+    pub marks: Vec<Mark>,
+    pub lines: Vec<Line>,
+    pub tricks: Vec<Trick>,
 }
 
 /// A way over from one area to the next that never touches the ground.
@@ -157,8 +194,7 @@ impl Area {
 /// Sets parts in a frame of its own: x to its right, y to its front and z up.
 pub(crate) struct Build<'a> {
     parts: &'a mut Vec<Part>,
-    marks: &'a mut Vec<Mark>,
-    lines: &'a mut Vec<Line>,
+    named: &'a mut Named,
     area: Area,
     at: Vec3,
     turn: f32,
@@ -168,7 +204,7 @@ impl Build<'_> {
     /// The same area from another place in it.
     fn from(&mut self, at: Vec3, turn: f32) -> Build<'_> {
         let at = self.place(at);
-        Build { parts: self.parts, marks: self.marks, lines: self.lines, area: self.area, at, turn: self.turn + turn }
+        Build { parts: self.parts, named: self.named, area: self.area, at, turn: self.turn + turn }
     }
 
     fn place(&self, at: Vec3) -> Vec3 {
@@ -317,12 +353,17 @@ impl Build<'_> {
 
     fn mark(&mut self, name: &'static str, level: Level, at: Vec3) {
         let mark = Mark { area: self.area, name, level, at: self.place(at) };
-        self.marks.push(mark);
+        self.named.marks.push(mark);
     }
 
     fn line(&mut self, name: &'static str, level: Level, from: Vec3, to: Vec3) {
         let line = Line { area: self.area, name, level, from: self.place(from), to: self.place(to) };
-        self.lines.push(line);
+        self.named.lines.push(line);
+    }
+
+    fn trick(&mut self, name: &'static str, by: By, level: Level, from: Vec3, to: Vec3) {
+        let trick = Trick { area: self.area, name, by, level, from: self.place(from), to: self.place(to) };
+        self.named.tricks.push(trick);
     }
 }
 
@@ -425,12 +466,12 @@ fn land(parts: &mut Vec<Part>) {
     }
 }
 
-/// Everything but the street, with the marks and the lines on it.
-pub fn build(parts: &mut Vec<Part>) -> (Vec<Mark>, Vec<Line>) {
+/// Everything but the street, with what is named on it.
+pub fn build(parts: &mut Vec<Part>) -> Named {
     land(parts);
-    let (mut marks, mut lines) = (Vec::new(), Vec::new());
+    let mut named = Named::default();
     for area in Area::ALL {
-        let mut b = Build { parts, marks: &mut marks, lines: &mut lines, area, at: area.at().at_height(0.0), turn: 0.0 };
+        let mut b = Build { parts, named: &mut named, area, at: area.at().at_height(0.0), turn: 0.0 };
         match area {
             Area::Hill => hill::build(&mut b),
             Area::Medina => medina::build(&mut b),
@@ -444,5 +485,5 @@ pub fn build(parts: &mut Vec<Part>) -> (Vec<Mark>, Vec<Line>) {
             Area::Canyon => canyon::build(&mut b),
         }
     }
-    (marks, lines)
+    named
 }

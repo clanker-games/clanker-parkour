@@ -133,6 +133,18 @@ pub(super) fn build(b: &mut Build) {
 
     // The other half of the broken bridge to the hill.
     b.block(vec3(-156.0, -46.0, 36.0), vec3(12.0, 10.0, 9.0), paint::PLASTER);
+    // The tanners' yard: vats of color under a wall, and a stand at each end.
+    b.block(vec3(-112.0, 128.0, 0.0), vec3(118.0, 4.0, 42.0), paint::SAND);
+    for (x, wide) in [(-158.0, 28.0), (-64.0, 28.0)] {
+        b.block(vec3(x, 140.0, 0.0), vec3(wide, 20.0, 10.0), paint::PLASTER);
+    }
+    for k in 0..8 {
+        let at = vec3(-133.0 + 14.0 * (k % 4) as f32, 137.0 + 14.0 * (k / 4) as f32, -0.2);
+        b.seen(at, vec3(11.0, 11.0, 1.0), paint::PLASTER);
+        b.seen(at, vec3(9.0, 9.0, 1.4), [paint::BRICK, paint::GOLD, paint::BLUE, paint::WHITE, paint::ORANGE][k % 5]);
+    }
+    b.trick("over the vats", By::Along, Level::Easy, vec3(-162.0, 136.0, 10.0), vec3(-66.0, 136.0, 10.0));
+    b.trick("up the low house", By::Up, Level::Easy, vec3(-198.0, 92.0, 0.0), vec3(-158.0, 92.0, 34.0));
     b.line("the broken bridge, back", Level::Wild, vec3(-156.0, -46.0, 45.0), vec3(-219.0, -46.0, 45.0));
     b.line("over a lane", Level::Easy, vec3(-88.0, -8.0, 44.0), vec3(-88.0, 34.0, 36.0));
     b.line("between the gate's towers", Level::Hard, vec3(-35.0, 146.0, 44.0), vec3(27.0, 146.0, 44.0));

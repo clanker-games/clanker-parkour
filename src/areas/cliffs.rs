@@ -73,6 +73,10 @@ pub(super) fn build(b: &mut Build) {
         b.solid(BOULDERS[k + 3].0, vec3(x + 24.0, y + 10.0, 0.0), k as f32, 0.8);
     }
 
+    // A fin of rock from the low stack to one more.
+    b.block(vec3(56.0, 146.0, BED), vec3(104.0, 6.0, 78.0), paint::SLATE);
+    let last = stack(b, 130.0, 136.0, 3, &[0.8, 0.72, 0.66, 0.6]);
+    b.trick("the fin", By::Along, Level::Wild, next + vec3(-2.0, 0.0, 0.0), last);
     b.line("off the headland", Level::Easy, head + vec3(4.0, 20.0, 0.0), near);
     b.line("to the low stack", Level::Hard, near, next);
     b.line("to the far stack", Level::Wild, near, far);

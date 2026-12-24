@@ -100,6 +100,26 @@ pub(super) fn build(b: &mut Build) {
     for k in 0..6 {
         b.seen(vec3(-88.0 + 8.0 * k as f32, 150.0, -0.2), vec3(1.4, 14.0, 0.5), paint::WHITE);
     }
+    // Low walls in a row, to go over in one run.
+    for (k, high) in [6.0, 8.0, 9.0, 7.0].into_iter().enumerate() {
+        b.block(vec3(-148.0 + 25.0 * k as f32, -116.0, 0.0), vec3([2.4, 2.4, 1.6, 6.0][k], 24.0, high), paint::STONE);
+    }
+    b.trick("the row of low walls", By::Vault, Level::Easy, vec3(-168.0, -116.0, 0.0), vec3(-50.0, -116.0, 0.0));
+    // Three bars from box to box.
+    for y in [-66.0, 66.0] {
+        b.block(vec3(8.0, y, 0.0), vec3(16.0, 24.0, 12.0), paint::BAMBOO);
+    }
+    for y in [-32.0, 0.0, 32.0] {
+        b.rail(vec3(-4.0, y, 0.0), vec3(20.0, y, 0.0), 33.0, paint::GOLD);
+    }
+    b.trick("the three bars", By::Swing, Level::Easy, vec3(8.0, -70.0, 12.0), vec3(8.0, 62.0, 12.0));
+    // A painted wall between two stands.
+    b.block(vec3(98.0, -124.0, 0.0), vec3(130.0, 4.0, 44.0), paint::TEAL);
+    for x in [45.0, 151.0] {
+        b.block(vec3(x, -113.0, 0.0), vec3(30.0, 18.0, 10.0), paint::STONE);
+    }
+    b.seen(vec3(98.0, -121.9, 14.0), vec3(60.0, 0.4, 2.0), paint::GOLD);
+    b.trick("the painted wall", By::Along, Level::Hard, vec3(40.0, -115.0, 10.0), vec3(142.0, -115.0, 10.0));
     b.line("the third box", Level::Easy, vec3(45.0, -65.0, 7.0), vec3(72.0, -70.0, 10.0));
     b.line("the fifth box", Level::Hard, vec3(108.0, -65.0, 13.0), vec3(164.0, -70.0, 13.0));
     b.line("the long one", Level::Wild, vec3(-104.0, 150.0, 20.0), vec3(-34.0, 150.0, 20.0));

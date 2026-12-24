@@ -53,7 +53,22 @@ impl Runner {
         if want.go.dot(way) < 0.7 {
             return false;
         }
-        let mut best: Option<(f32, u32, f32)> = None;
+        // Whether something `edge` ahead and `over` the feet is meant. The body is at
+        // it before its middle is.
+        let meant = |edge: f32, facing: f32, over: f32| {
+            let steps = (edge - RUNNER.body.radius / facing).max(0.0) / (speed * DT);
+            match by {
+                By::Itself => steps <= AHEAD,
+                // Before hands would have it, which would stop them.
+                By::Air => steps <= AHEAD || edge <= moves.catch_out / facing + 1.0,
+                By::Press => {
+                    let time = steps * DT;
+                    let up = rise(moves.jump_height, moves.gravity) * time - 0.5 * moves.gravity * time * time;
+                    up + RUNNER.body.lift < over + 1.0
+                }
+            }
+        };
+        let mut best: Option<(f32, f32)> = None;
         for id in place.ledges.near(self.pos.ground(), NEAR) {
             let ledge = place.ledges.get(id).expect("near gives ledges");
             let facing = -way.dot(ledge.out);
@@ -69,24 +84,17 @@ impl Runner {
             }
             let top = ledge.at((along / level).clamp(0.0, 1.0) * ledge.length).z;
             let over = top - self.pos.z;
-            if over <= RUNNER.body.lift || over > high || best.is_some_and(|(least, _, _)| edge >= least) {
+            if over <= RUNNER.body.lift || over > high || best.is_some_and(|(least, _)| edge >= least) {
                 continue;
             }
-            // The body is at it before its middle is.
-            let steps = (edge - RUNNER.body.radius / facing).max(0.0) / (speed * DT);
-            let meant = match by {
-                By::Itself | By::Air => steps <= AHEAD,
-                By::Press => {
-                    let time = steps * DT;
-                    let up = rise(moves.jump_height, moves.gravity) * time - 0.5 * moves.gravity * time * time;
-                    up + RUNNER.body.lift < over + 1.0
-                }
-            };
-            if meant {
-                best = Some((edge, id, top));
+            if meant(edge, facing, over) {
+                best = Some((edge, top));
             }
         }
-        let Some((edge, ledge, top)) = best else {
+        // What is round has no edge for a hand, a log say, and is as low. From the air
+        // there is nothing on it to catch.
+        let round = || self.round(place, moves, way, high).filter(|_| by != By::Air).filter(|(edge, facing, top)| meant(*edge, *facing, top - self.pos.z));
+        let Some((edge, top)) = best.or_else(|| round().map(|(edge, _, top)| (edge, top))) else {
             return false;
         };
         let ends = [self.over(place, moves, way, edge, top, by), self.onto(place, way, edge, top)];
@@ -99,15 +107,39 @@ impl Runner {
                 place.solids.fits(&RUNNER.body, at)
             });
             if free {
-                self.mode = Mode::Vault { from, way, speed, edge, top, end, step: 0, ledge };
+                self.mode = Mode::Vault { from, way, speed, edge, top, end, step: 0 };
                 self.vel = (way * speed).at_height(0.0);
                 self.wall = None;
                 self.jump_kept = 0;
-                did.push(Did::Vaulted { ledge });
+                did.push(Did::Vaulted);
                 return true;
             }
         }
         false
+    }
+
+    /// Something low and round ahead: how far it is, how squarely the way is at it, and
+    /// how high its top.
+    fn round(&self, place: Place<'_>, moves: &Moves, way: Vec2, high: f32) -> Option<(f32, f32, f32)> {
+        let ray = |up: f32, far: f32| {
+            let from = self.pos + vec3(0.0, 0.0, up);
+            place.solids.ray(from, from + (way * far).at_height(0.0))
+        };
+        let hit = [3.6, 4.8, 6.4].into_iter().filter_map(|up| ray(up, NEAR)).reduce(|a, b| if b.share < a.share { b } else { a })?;
+        let facing = -way.dot(hit.normal.ground().normalized());
+        let edge = hit.share * NEAR;
+        // Nothing higher stands there or just behind.
+        if facing < moves.catch_facing || ray(high + 0.3, edge + 3.0).is_some() {
+            return None;
+        }
+        let mut top = f32::NEG_INFINITY;
+        for step in 0..12 {
+            let at = (self.pos.ground() + way * (edge + 0.2 + 0.4 * step as f32)).at_height(self.pos.z + high + 0.2);
+            if let Some(hit) = place.solids.ray(at, at - vec3(0.0, 0.0, high)) {
+                top = top.max(hit.at.z);
+            }
+        }
+        (top - self.pos.z > RUNNER.body.lift).then_some((edge, facing, top))
     }
 
     /// How far it is to the far side of something low, or none where it is too deep
@@ -142,7 +174,7 @@ impl Runner {
     }
 
     pub(crate) fn on_vault(&mut self, place: Place<'_>, moves: &Moves, did: &mut Vec<Did>) {
-        let Mode::Vault { from, way, speed, edge, top, end, step, ledge } = self.mode else {
+        let Mode::Vault { from, way, speed, edge, top, end, step } = self.mode else {
             return;
         };
         let step = step + 1;
@@ -153,7 +185,7 @@ impl Runner {
         self.pos = at;
         self.face(way, 0.3);
         self.vel = (way * speed).at_height(0.0);
-        self.mode = Mode::Vault { from, way, speed, edge, top, end, step, ledge };
+        self.mode = Mode::Vault { from, way, speed, edge, top, end, step };
         if self.jump_kept > 0 {
             if gone >= edge - 1.0 {
                 // Off the top of it.

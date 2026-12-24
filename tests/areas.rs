@@ -3,13 +3,13 @@
 //! and the wild lines are as hard as they say, and that nothing trips a run.
 
 use engine::prelude::*;
-use parkour::areas::{Area, EASY, HARD, Level, WAYS};
+use parkour::areas::{Area, By, EASY, HARD, Level, WAYS};
 use parkour::runner::{Mode, Moves, Runner, Want};
 use parkour::town::town;
 use parkour::{Start, Tuning};
 
 mod explore;
-use explore::{explore, explore_over, share};
+use explore::{does, explore, explore_over, share};
 
 /// The moves with a run of `part` of the full speed.
 fn moves(part: f32) -> Moves {
@@ -96,6 +96,48 @@ fn easy_hard_and_wild_lines_are_what_they_say() {
                 Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
             }
         }
+    }
+}
+
+#[test]
+fn tricks_are_done_by_their_own_move_and_by_no_jump() {
+    let (full, hard, easy) = (moves(1.0), moves(HARD), moves(EASY));
+    let town = town();
+    for area in Area::ALL {
+        assert!(town.tricks.iter().any(|trick| trick.area == area), "{area:?} has none");
+    }
+    for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing] {
+        assert!(town.tricks.iter().any(|trick| trick.by == by), "there is none by {by:?}");
+    }
+    for trick in &town.tricks {
+        let of = |moves| does(town, moves, trick);
+        let said = format!("{:?}, {}: {} {} {}", trick.area, trick.name, of(&full), of(&hard), of(&easy));
+        match trick.level {
+            Level::Easy => assert!(of(&full) > 0.7 && of(&easy) > 0.5, "{said}"),
+            Level::Hard => assert!(of(&full) > 0.5 && of(&easy) < 0.35, "{said}"),
+            Level::Wild => assert!(of(&full) > 0.5 && of(&hard) < 0.2 && of(&easy) == 0.0, "{said}"),
+        }
+        let jumped = share(town, &full, trick.from, trick.to, false);
+        assert!(jumped < 0.2, "{:?}, {}: a jump alone makes it {jumped}", trick.area, trick.name);
+    }
+}
+
+#[test]
+fn the_foot_of_the_leaning_wall_holds_no_one() {
+    // One who lands there would have the body in the wall, were they not put beside it.
+    let trick = town().tricks.iter().find(|trick| trick.name == "the leaning wall, high side").expect("it is there");
+    let (moves, way) = (moves(1.0), (trick.to - trick.from).ground().normalized());
+    for wait in 0..30 {
+        let mut runner = Runner::new(trick.from, way.angle());
+        let (mut did, mut air, mut longest) = (Vec::new(), 0, 0);
+        for step in 0..160 {
+            // A tap, which is a jump at the wall and no run up it.
+            let want = Want { go: way, jump: (wait..wait + 3).contains(&step), drop: false };
+            runner.step(town().place(), &moves, want, &mut did);
+            air = if runner.mode == Mode::Air { air + 1 } else { 0 };
+            longest = longest.max(air);
+        }
+        assert!(longest < 48, "a jump at step {wait} is in the air for {longest}: {did:?}");
     }
 }
 

@@ -16,6 +16,7 @@ v0.3, dated today, and commits nothing. -->
 - Hold jump at a wall to run up it or along it, and jump again to kick off.
 - Jump at a bar to swing on it. Lean with the swing to go higher, and jump to let go.
 - An island round the street, ten places to wander off to, each after where people really go to climb and jump: a white town on a hill, an old town of roofs and lanes, tall houses with pipes between, a building site with a crane, a harbor, concrete flats and low walls, a park, sea cliffs, a wood of boulders and a red canyon.
+- Something in every place for the new moves: a row of low walls, a wall to run along over a drop, a pole over a pit, three bars in a row.
 - In each place a gap that is easy, one that is hard and one that is nearly too far, and somewhere to sit and watch your friends miss it.
 - Ways over from place to place that never touch the ground, and something odd to find in every one.
 - Follow a color over the boulders and stay off the ground.

@@ -1,6 +1,6 @@
 # Places
 
-Where people go for parkour, in cities and in the wild, and what of it is on the map. Written 2026-12-24. The island is `src/areas/`: ten areas round the street, some 200 by 145 m in all, each some eight seconds' run from the next.
+Where people go for parkour, in cities and in the wild, and what of it is on the map. Written 2026-12-24, and the places for vaults, wall runs and swings added the same day. The island is `src/areas/`: ten areas round the street, some 200 by 145 m in all, each some eight seconds' run from the next.
 
 **How the reading was done.** About 125 pages were opened through a tool that sums a page up, so what is said here is what a page says and not its words. What was read is linked. What is known and not read says so. Few places give a measure: the best are a Madrid thesis, the guidance on the European standard, and a study of jumps.
 
@@ -21,7 +21,7 @@ From all of it together, and what was built by:
 
 ## The areas
 
-To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge.
+To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge. The places made for a vault, a wall run or a swing, two or so in each area, are in the table of `docs/moves.md`, "Where to try each".
 
 | `start` | What it is | From | Easy, hard, wild |
 |---|---|---|---|
@@ -47,7 +47,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 - **Lisses and Évry, France.** Where it began. A climbing sculpture some 17 m high, now closed ([Sortir à Paris](https://www.sortiraparis.com/en/what-to-visit-in-paris/history-heritage/articles/344700-do-you-know-the-lady-of-the-lake-this-astonishing-climbing-sculpture-in-the-ile-de-france-region)); one small jump by a school that its first people spent whole days on ([Parkour Generations](https://parkourgenerations.com/footmarks-in-france-finding-the-way-with-stephane-vigroux/)); a roof gap everyone knows by name, its landing 4 m lower ([parkour.com](https://parkour.com/?p=8914)). *Taken:* a tall sculpture of our own to climb, decks at several heights, and a named leap.
 - **London.** A concrete garden in Vauxhall, since planted over ([The Conversation](https://theconversation.com/the-urbanpolitics-of-parkour-how-traceurs-use-sport-to-rediscover-the-city-62807)); the Imax tunnels and rails and the Heygate and Pimlico estates ([WFPF](https://wfpf.com/7-best-parkour-locations-worldwide-2020/)). *Taken:* the terraces and flats with decks and bridges.
 - **Madrid.** The low walls above, and six rails down a slope, 1.9 m apart and each half a meter lower. *Taken:* both, near those measures. The slope's rails are 1.6 m apart.
-- **Brighton.** A sea wall that leans at about 80 degrees, where friends have outdone each other for nearly twenty years ([Brown](https://reubenjbrown.substack.com/p/big-wall)). *Taken:* a wall at 80 degrees in a low half and a high half. Running up it is a move the game does not have.
+- **Brighton.** A sea wall that leans at about 80 degrees, where friends have outdone each other for nearly twenty years ([Brown](https://reubenjbrown.substack.com/p/big-wall)). *Taken:* a wall at 80 degrees in a low half and a high half. Both are run up, the high half to hands on its edge.
 - **Paris.** Pleyel's maze of walls of every size ([WFPF](https://wfpf.com/7-best-parkour-locations-worldwide-2020/)). *Taken:* the maze of blocks.
 - **Santorini.** A course 200 m long that fell 50 m over cube houses, domes, terraces and pools ([Yatzer](https://www.yatzer.com/those-who-dont-jump-will-never-fly)). *Taken:* roofs near the ground of the row behind, so the hill is run over the houses.
 - **Matera.** Houses and lanes stacked up to ten levels, some roofs the street of others ([Ancient History Sites](https://www.ancient-history-sites.com/?p=262636)). A stone broke under a jumper there ([Smithsonian](https://www.smithsonianmag.com/smart-news/parkour-group-damages-building-historic-italian-city-matera-180984588/)). *Taken:* the stone half of the hill.
@@ -69,7 +69,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 
 ### Left out, and why
 
-- **Wants a move the game does not have.** Walls to run up and along (Brighton's best, tic-tacs between two walls), vaults that keep their speed over the low walls, bars to swing from (the park's and the playground's are held and stood on), walls to press between as in a slot canyon, slopes to slide on, and swimming: water is waded.
+- **Wants a move the game does not have.** Walls to press between as in a slot canyon, slopes to slide on, and swimming: water is waded.
 - **Wants things that move.** Containers in the air, a ferry to land on, a stone that turns underfoot.
 - **Gaza.** People train on its dunes, in quiet yards and in ruins ([Domus](https://domusweb.it/en/architecture/2013/05/6/parkour_in_palestine.html)). Those ruins are a war's, and people of the team died. The dunes are here as sand to run up, and nothing else is.
 - **Would be more of the same.** Lisbon, New York's rocks and bars, Seattle's Freeway Park, Joshua Tree, Hampi, limestone pavement, sea arches of Mallorca. Hampi's boulders among temples would be the next one to add.
@@ -80,15 +80,16 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 - `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. All 57 marks are got to, all 31 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
 - The same test found places between rocks where a body hung with nothing underfoot and could not leave. A runner now hops out of them, `hop_out` in `src/runner.rs`, the one change to the moves.
 - Each line is run at a hundred or so times: easy ones are made at three quarters of the run, hard ones are not, and wild ones are missed at nine tenths of it.
+- Since the moves were added, `tests/areas.rs` also has a runner hold jump all the way, and none of the gaps gets easier by it.
 - The ledge finder needed no change. Each boulder and bed of rock gives one ring of ledges that goes all the way round, `tests/ledges.rs`. Domes and heaps of sand give none, since they have no edge.
 - On the open ground nothing stands between 3.3 and 5.9 units high, which would trip a run. The causeway, which goes up by feet, is left out of that.
-- `sim fuzz`: 1,320 runs of random input, 120 from each area and the street, none failed.
+- `sim fuzz`: 1,320 runs of random input, 120 from each area and the street, none failed, and 900 more since the moves were added.
 - Four players in each area over a late link end on one world.
 - What it costs is in the table, by `examples/time.rs` on the machine it was built on.
 
 | | The street before | The island |
 |---|---|---|
-| Parts, triangles, ledges | 805, 10,296, 852 | 2,823, 36,850, 5,709 |
+| Parts, triangles, ledges | 805, 10,296, 852 | 2,896, 37,810, 5,874 |
 | Made at the start, ledges and all | 0.16 s | 0.6 s |
 | A step of four runners | 0.003 ms | 0.003 ms |
 | A frame of 640×360 by the processor | 4.5 ms | 6 to 9 ms |

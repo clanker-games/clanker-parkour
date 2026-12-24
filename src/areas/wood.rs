@@ -81,6 +81,11 @@ pub(super) fn build(b: &mut Build) {
     b.mark("the second red boulder", Level::Wild, top(&RED[1]));
     const _: () = assert!(LOG.0 == 90.0);
 
+    // Trunks cut and left on the way in, and a dead branch between two trees.
+    for (k, x) in [150.0, 128.0, 106.0].into_iter().enumerate() {
+        b.solid("log", vec3(x, 0.0, -0.4), std::f32::consts::FRAC_PI_2 + 0.1 * k as f32, 0.8);
+    }
+    b.trick("over the cut trunks", By::Vault, Level::Easy, vec3(172.0, 0.0, 0.0), vec3(90.0, 0.0, 0.0));
     b.line("yellow, three to four", Level::Easy, top(&YELLOW[2]), top(&YELLOW[3]));
     b.line("blue, two to three", Level::Hard, top(&BLUE[1]), top(&BLUE[2]));
     b.line("red, one to two", Level::Wild, top(&RED[0]), top(&RED[1]));

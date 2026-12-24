@@ -129,12 +129,15 @@ fn pair(solids: &Solids, hanger: &Hanger, [(id, one), (other, two)]: [(u32, &Led
         Some(p.z - hit.at.z).filter(|thick| *thick < WIDEST)
     };
     let head = hanger.reach - hanger.body.height;
-    let low = (thick((from + to) * 0.5).unwrap_or(0.0) + 0.1 - head).max(0.0);
-    let hangs = |s: f32| {
+    let swings = |s: f32, low: f32| {
         let p = middle(s) - vec3(0.0, 0.0, low);
-        thick(s).is_some_and(|thick| thick <= head + low)
-            && [0.0, -ROOM, ROOM].into_iter().all(|angle| solids.fits(&hanger.body, feet(hanger, p, one.out, angle)))
+        (-3..=3).all(|k| solids.fits(&hanger.body, feet(hanger, p, one.out, ROOM * k as f32 / 3.0)))
     };
+    // As low as clears a head that swings by it, looked for where it is freest.
+    let least = (thick((from + to) * 0.5).unwrap_or(0.0) + 0.1 - head).max(0.0);
+    let low = (0..4).map(|k| least + 0.3 * k as f32)
+        .find(|low| [0.5, 0.3, 0.7].into_iter().any(|share| swings(from + (to - from) * share, *low)))?;
+    let hangs = |s: f32| thick(s).is_some_and(|thick| thick <= head + low) && swings(s, low);
     // The longest stretch of it with room.
     let count = ((to - from) / APART).ceil().max(1.0) as usize;
     let place = |k: usize| from + (to - from) * k as f32 / count as f32;

@@ -14,8 +14,9 @@ use std::time::{Duration, Instant};
 
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
-use parkour::runner::Mode;
-use parkour::{DROP, SEATS, Start, Tuning, World};
+use parkour::runner::{Mode, Runner};
+use parkour::town::town;
+use parkour::{DROP, Event, SEATS, Start, Tuning, World};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -41,7 +42,20 @@ fn with_drop(mut input: Input) -> Input {
     input
 }
 
+/// What a seat holds who runs at one of the moves' places: on ahead, a press that is
+/// held from `press` on, a little apart for each, and toward a wall at one side for two of them.
+fn ahead(seat: u32, frame: u64, press: u64) -> Input {
+    let press = press + u64::from(seat) * 2;
+    let on = (press..press + 40).contains(&frame);
+    let late = frame > press + 60 && frame % 30 < 5;
+    Input { up: true, a: on || late, left: on && seat == 1, right: on && seat == 2, ..Input::NONE }
+}
+
+/// What a seat holds at a frame, and what goes with it.
+type Holds = (fn(u32, u64, u64) -> Input, u64);
+
 struct Friend {
+    holds: Holds,
     link: RollbackLink<World, DirectRelay<net::MemoryPackets>>,
     settled: Vec<Vec<Input>>,
     seat: u32,
@@ -50,14 +64,14 @@ struct Friend {
 }
 
 impl Friend {
-    fn new(hub: &PacketHub, players: u32, seat: u32, start: &World) -> Friend {
+    fn new(hub: &PacketHub, players: u32, seat: u32, start: &World, holds: Holds) -> Friend {
         let relay = DirectRelay::new(SEATS as u32, seat, 7, hub.packets(seat));
         let mut rollback = Rollback::new(SEATS as u32, seat, World::ROLLBACK_DELAY, WINDOW);
         for away in players..SEATS as u32 {
             rollback.unseated(away);
         }
         let link = RollbackLink::new(rollback, relay, start.clone());
-        Friend { link, settled: Vec::new(), seat, again: 0, took: Vec::new() }
+        Friend { holds, link, settled: Vec::new(), seat, again: 0, took: Vec::new() }
     }
 
     fn done(&self, end: u64) -> bool {
@@ -69,7 +83,7 @@ impl Friend {
         let mut events = Vec::new();
         self.again += self.link.poll(&mut events, &mut self.settled).unwrap();
         if self.link.frame() < end {
-            let local = held(self.seat, self.link.frame());
+            let local = (self.holds.0)(self.seat, self.link.frame(), self.holds.1);
             self.link.step(local, &mut events, &mut self.settled);
         }
         self.took.push(began.elapsed());
@@ -88,8 +102,27 @@ fn played(players: u32, end: u64) -> Vec<Friend> {
 /// more hung from one ledge.
 fn played_at(start: Start, players: u32, end: u64) -> (Vec<Friend>, usize, usize) {
     let world = World::new(1, Tuning { start, ..Tuning::default() });
+    let (friends, _, seen) = one_world(world, (|seat, frame, _| held(seat, frame), 0), players, end, 100);
+    (friends, seen.hung, seen.shared)
+}
+
+/// What was done in a match that settled.
+#[derive(Default)]
+struct Seen {
+    /// Steps hung for, and those with two or more on one ledge.
+    hung: usize,
+    shared: usize,
+    vaults: usize,
+    along: usize,
+    up: usize,
+    swings: usize,
+}
+
+/// `players` friends play `end` frames from `world`, and all end on the world that a
+/// straight run of what they held gives, after stepping `again` frames or more again.
+fn one_world(world: World, holds: Holds, players: u32, end: u64, again: u64) -> (Vec<Friend>, World, Seen) {
     let hub = PacketHub::new(SEATS as u32, 11, (2, 6), 100);
-    let mut friends: Vec<Friend> = (0..players).map(|seat| Friend::new(&hub, players, seat, &world)).collect();
+    let mut friends: Vec<Friend> = (0..players).map(|seat| Friend::new(&hub, players, seat, &world, holds)).collect();
     for _ in 0..end * 4 {
         if friends.iter().all(|friend| friend.done(end)) {
             break;
@@ -103,26 +136,64 @@ fn played_at(start: Start, players: u32, end: u64) -> (Vec<Friend>, usize, usize
     let first = friends[0].settled.clone();
     assert!(friends.iter().all(|friend| friend.settled == first));
     let mut state = world;
-    // How many steps two or more hung from one ledge.
-    let (mut shared, mut hung) = (0, 0);
+    let mut seen = Seen::default();
     for inputs in &first {
-        state.step_players(inputs, &mut Vec::new());
+        let mut events = Vec::new();
+        state.step_players(inputs, &mut events);
         state.check_invariants().unwrap();
+        for event in events {
+            match event {
+                Event::Vaulted { .. } => seen.vaults += 1,
+                Event::WallRan { up: false, .. } => seen.along += 1,
+                Event::WallRan { up: true, .. } => seen.up += 1,
+                Event::Swung { .. } => seen.swings += 1,
+                _ => {}
+            }
+        }
         let held: Vec<u32> = (state.seats.iter().flatten())
             .filter_map(|seat| match seat.runner.mode {
                 Mode::Hang { ledge, .. } => Some(ledge),
                 _ => None,
             })
             .collect();
-        hung += held.len();
-        shared += usize::from((0..held.len()).any(|k| held[..k].contains(&held[k])));
+        seen.hung += held.len();
+        seen.shared += usize::from((0..held.len()).any(|k| held[..k].contains(&held[k])));
     }
     for friend in &friends {
         assert_eq!(friend.link.rollback().desync(), None);
-        assert!(friend.again > 100, "only {} stepped again", friend.again);
+        assert!(friend.again > again, "only {} stepped again", friend.again);
         assert!(*friend.link.state() == state, "player {} ended elsewhere", friend.seat + 1);
     }
-    (friends, hung, shared)
+    (friends, state, seen)
+}
+
+#[test]
+fn four_friends_vault_run_walls_and_swing_on_one_world() {
+    // All four go at each of the places made for the moves, a stride apart.
+    let mut all = Seen::default();
+    for trick in &town().tricks {
+        let mut world = World::new(1, Tuning::default());
+        world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+        let way = (trick.to - trick.from).ground();
+        for (index, seat) in world.seats.iter_mut().enumerate() {
+            let seat = seat.as_mut().expect("four are in");
+            let back = way.normalized() * (index as f32 * -2.0);
+            seat.runner = Runner::new(trick.from + back.at_height(0.5), way.angle());
+            seat.heading = way.angle();
+        }
+        for press in [4, 10, 16, 22, 28] {
+            let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
+            // What one who joins is sent.
+            let sent = serde_json::to_string(&state).unwrap().len();
+            assert!(sent < 8000, "the state is {sent} bytes");
+            all.vaults += seen.vaults;
+            all.along += seen.along;
+            all.up += seen.up;
+            all.swings += seen.swings;
+        }
+    }
+    println!("{} vaults, {} runs along, {} up, {} swings", all.vaults, all.along, all.up, all.swings);
+    assert!(all.vaults > 20 && all.along > 10 && all.up > 10 && all.swings > 10);
 }
 
 #[test]

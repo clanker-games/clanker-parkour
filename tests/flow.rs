@@ -78,10 +78,28 @@ fn nothing_low_stops_a_run_or_slows_it() {
                         let least = if step < 15 { 0.0 } else { 0.98 * yard.moves.run_speed };
                         assert!(speed(&runner) >= least, "{high} high, {thick} thick: {runner:?}");
                     }
-                    assert!(matches!(did[0], Did::Vaulted { .. }), "{did:?}");
+                    assert!(matches!(did[0], Did::Vaulted), "{did:?}");
                     assert!(runner.pos.y < -25.0);
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn low_walls_a_stride_apart_are_one_run_however_they_are_come_at() {
+    // The next one is met in the air as often as on the ground.
+    for apart in 14..34 {
+        for askew in [-0.2, 0.0, 0.1] {
+            let list: Vec<_> = (0..5).map(|k| (vec2(0.0, -(apart as f32) * k as f32), vec3(300.0, 2.4, 6.0 + (k % 3) as f32))).collect();
+            let yard = Yard::of(&list);
+            let way = vec2(askew, -1.0).normalized();
+            let mut runner = stands((way * -40.0).at_height(0.0), way);
+            for step in 0..240 {
+                let did = yard.step(&mut runner, go(way));
+                assert!(step < 15 || speed(&runner) > 0.98 * yard.moves.run_speed, "{apart} apart, {askew}: {did:?} {runner:?}");
+            }
+            assert!(runner.pos.y < -4.0 * apart as f32);
         }
     }
 }
@@ -104,7 +122,7 @@ fn a_press_of_jump_near_something_low_is_never_a_stumble() {
             }
             assert!(runner.pos.y < -10.0);
             match did[0] {
-                Did::Vaulted { .. } => vaults += 1,
+                Did::Vaulted => vaults += 1,
                 Did::Jumped => jumps += 1,
                 _ => panic!("{did:?}"),
             }
@@ -121,7 +139,7 @@ fn a_press_just_after_running_into_a_high_one_still_goes_over() {
         yard.hold(&mut runner, go(NORTH), late);
         assert!(speed(&runner) < 5.0, "with no press it stops: {runner:?}");
         let did = yard.step(&mut runner, jump(NORTH));
-        assert!(matches!(did[..], [Did::Vaulted { .. }]), "pressed {late} late: {did:?}");
+        assert!(matches!(did[..], [Did::Vaulted]), "pressed {late} late: {did:?}");
         yard.hold(&mut runner, go(NORTH), 40);
         assert!(speed(&runner) > 0.98 * yard.moves.run_speed && runner.pos.y < -10.0);
     }
@@ -150,7 +168,7 @@ fn what_is_not_a_run_at_it_is_no_vault() {
     // From standing before it, a jump is a jump, on to its top.
     let mut runner = stands(vec3(0.0, 3.0, 0.0), NORTH);
     let did = yard.hold(&mut runner, jump(NORTH), 60);
-    assert!(!did.iter().any(|did| matches!(did, Did::Vaulted { .. })), "{did:?}");
+    assert!(!did.iter().any(|did| matches!(did, Did::Vaulted)), "{did:?}");
     // Along it, with drop held, and with nothing to press at all.
     let mut runner = stands(vec3(-60.0, 3.0, 0.0), EAST);
     assert!(yard.hold(&mut runner, go(EAST), 120).is_empty());
@@ -184,7 +202,7 @@ fn a_press_on_top_of_a_vault_is_a_jump_off_it() {
 #[test]
 fn held_jump_runs_up_a_wall_to_the_same_height_from_anywhere_and_a_tap_does_not() {
     let (yard, over) = (wall(35.0), wall(37.0));
-    for from in 0..20 {
+    for from in 0..32 {
         let at = 6.0 + from as f32 * 0.8;
         let held = |yard: &Yard| {
             let mut runner = run_to(yard, 70.0, at);
@@ -538,7 +556,7 @@ fn a_vault_a_jump_off_it_a_wall_and_a_ledge_are_one_run() {
     }
     let kinds: Vec<&str> = (did.iter())
         .map(|did| match did {
-            Did::Vaulted { .. } => "vault",
+            Did::Vaulted => "vault",
             Did::Jumped => "jump",
             Did::WallRan { up: true } => "up",
             Did::Caught { .. } => "hands",
@@ -635,7 +653,7 @@ fn a_body_is_never_in_anything_whatever_is_pressed() {
             }
             for did in yard.step(&mut runner, want) {
                 match did {
-                    Did::Vaulted { .. } => vaults += 1,
+                    Did::Vaulted => vaults += 1,
                     Did::WallRan { .. } => walls += 1,
                     Did::Swung { .. } => swings += 1,
                     Did::Kicked => kicks += 1,

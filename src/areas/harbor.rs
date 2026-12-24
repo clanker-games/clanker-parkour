@@ -116,6 +116,14 @@ pub(super) fn build(b: &mut Build) {
     light.solid("cone", vec3(0.0, 0.0, high + 14.0), 0.0, 0.5);
     light.mark("under the light", Level::Hard, vec3(10.4, 0.0, high));
 
+    // A boom over the water, and what it is swung to.
+    b.rail(vec3(114.0, 66.5, BED), vec3(136.0, 66.5, BED), 21.0 - BED, paint::ORANGE);
+    b.block(vec3(125.0, 111.0, BED), vec3(22.0, 16.0, 17.0), paint::WOOD);
+    b.trick("the boom over the dock", By::Swing, Level::Wild, vec3(125.0, 8.0, 0.0), vec3(125.0, 111.0, 1.0));
+    // A low wall on the edge of the quay, and a pontoon off it.
+    b.block(vec3(66.0, 28.4, 0.0), vec3(44.0, 2.4, 8.0), paint::GRANITE);
+    b.block(vec3(66.0, 94.8, WATER - 3.0), vec3(34.0, 20.0, 12.0), paint::WOOD);
+    b.trick("off the quay wall", By::Off, Level::Wild, vec3(66.0, 2.0, 0.0), vec3(66.0, 96.0, 0.0));
     b.line("the second post", Level::Easy, vec3(-116.0, 49.5, 1.0), vec3(-114.0, 79.5, 1.0));
     b.line("the fourth post", Level::Hard, vec3(-112.0, 118.5, 1.0), vec3(-110.0, y - 4.5, 1.0));
     b.line("the last post", Level::Wild, vec3(-110.0, y - 4.5, 1.0), vec3(-51.0, y - 4.5, 1.0));

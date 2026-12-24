@@ -169,17 +169,25 @@ fn hops_go_up_shelf_by_shelf_and_taps_of_drop_come_down_the_same_way() {
 
 #[test]
 fn a_leap_back_goes_over_an_alley_to_the_other_wall() {
-    let yard = Yard::of(&[
-        (vec2(0.0, -30.0), vec3(100.0, 60.0, 24.0)),
-        (vec2(0.0, 52.0), vec3(100.0, 60.0, 24.0)),
-    ]);
-    let mut runner = on_wall(&yard, 0.0);
-    let mut did = yard.hold(&mut runner, jump(SOUTH), 2);
-    did.extend(yard.hold(&mut runner, go(SOUTH), 25));
-    // Caught low enough, it is up and over at once.
-    assert!(matches!(did[..], [Did::Leapt, Did::Caught { .. } | Did::Climbed { .. }]), "{did:?}");
-    let ledge = yard.ledges.get(runner.ledge().unwrap()).unwrap();
-    assert!(ledge.out.y < -0.9 && ledge.a.y > 20.0, "the wall it leapt to: {ledge:?}");
+    let leapt = |far: f32| {
+        let yard = Yard::of(&[
+            (vec2(0.0, -30.0), vec3(100.0, 60.0, 24.0)),
+            (vec2(0.0, 52.0), vec3(100.0, 60.0, far)),
+        ]);
+        let mut runner = on_wall(&yard, 0.0);
+        let mut did = yard.hold(&mut runner, jump(SOUTH), 2);
+        did.extend(yard.hold(&mut runner, go(SOUTH), 25));
+        let out = runner.ledge().map(|ledge| yard.ledges.get(ledge).unwrap().out);
+        (did, runner.pos, out)
+    };
+    // Hands have the wall across from it.
+    let (did, at, out) = leapt(28.0);
+    assert!(matches!(did[..], [Did::Leapt, Did::Caught { .. }]), "{did:?}");
+    assert!(out.unwrap().y < -0.9 && at.y > 17.0, "the wall it leapt to: {out:?} at {at:?}");
+    // One no higher than its own is met at the knee, and gone on to at a run.
+    let (did, at, _) = leapt(24.0);
+    assert!(matches!(did[..], [Did::Leapt, Did::Vaulted | Did::Climbed { .. }, ..]), "{did:?}");
+    assert!(at.y > 22.0 && at.z > 23.0, "{at:?}");
 }
 
 #[test]

@@ -132,6 +132,15 @@ pub(super) fn build(b: &mut Build) {
     b.block(vec3(150.0, -20.0, 28.0), vec3(8.0, 5.0, 5.0), paint::SLATE);
     b.seen(vec3(150.0, -20.0, 26.0), vec3(6.0, 4.0, 2.0), paint::ROAD);
 
+    b.trick("the low walls in one run", By::Vault, Level::Easy, vec3(-158.0, -66.0, 12.0), vec3(-96.0, -66.0, 12.0));
+    b.trick("down the rails", By::Vault, Level::Easy, vec3(-8.0, -112.0, 24.0), vec3(94.0, -112.0, 0.0));
+    b.trick("the leaning wall, low side", By::Up, Level::Easy, vec3(94.0, -50.0, 0.0), vec3(94.0, -92.0, 25.0));
+    b.trick("the leaning wall, high side", By::Up, Level::Easy, vec3(126.0, -50.0, 0.0), vec3(126.0, -92.0, 35.0));
+    // Two blocks under the back wall of the flats.
+    for (x, wide) in [(58.0, 30.0), (148.0, 20.0)] {
+        b.block(vec3(x, 48.0, 0.0), vec3(wide, 20.0, 10.0), paint::CONCRETE);
+    }
+    b.trick("the back of the flats", By::Along, Level::Easy, vec3(50.0, 52.0, 10.0), vec3(146.0, 52.0, 10.0));
     b.line("wall to wall", Level::Easy, vec3(-146.0, -60.0, 20.0), vec3(-128.0, -60.0, 20.0));
     b.line("off the sail to the flats", Level::Hard, vec3(-11.0, 19.0, 122.0), vec3(54.0, 66.0, 98.0));
     b.line("roof to roof over the decks", Level::Wild, vec3(90.0, 146.0, 98.0), vec3(90.0, 76.0, 98.0));
