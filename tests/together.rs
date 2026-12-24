@@ -79,7 +79,15 @@ impl Friend {
 /// `players` friends who play `end` frames before a facade, their packets two to
 /// six ticks late and a tenth of them lost.
 fn played(players: u32, end: u64) -> Vec<Friend> {
-    let world = World::new(1, Tuning { start: Start::Wall, ..Tuning::default() });
+    let (friends, hung, shared) = played_at(Start::Wall, players, end);
+    assert!(hung > end as usize / 4 && shared > 20, "hung {hung} steps, shared {shared}");
+    friends
+}
+
+/// The same from any start, with how many steps they hung for, and how many two or
+/// more hung from one ledge.
+fn played_at(start: Start, players: u32, end: u64) -> (Vec<Friend>, usize, usize) {
+    let world = World::new(1, Tuning { start, ..Tuning::default() });
     let hub = PacketHub::new(SEATS as u32, 11, (2, 6), 100);
     let mut friends: Vec<Friend> = (0..players).map(|seat| Friend::new(&hub, players, seat, &world)).collect();
     for _ in 0..end * 4 {
@@ -109,13 +117,12 @@ fn played(players: u32, end: u64) -> Vec<Friend> {
         hung += held.len();
         shared += usize::from((0..held.len()).any(|k| held[..k].contains(&held[k])));
     }
-    assert!(hung > end as usize / 4 && shared > 20, "hung {hung} steps, shared {shared}");
     for friend in &friends {
         assert_eq!(friend.link.rollback().desync(), None);
         assert!(friend.again > 100, "only {} stepped again", friend.again);
         assert!(*friend.link.state() == state, "player {} ended elsewhere", friend.seat + 1);
     }
-    friends
+    (friends, hung, shared)
 }
 
 #[test]
@@ -126,6 +133,13 @@ fn two_friends_who_guess_wrong_end_on_one_world() {
 #[test]
 fn four_friends_who_guess_wrong_end_on_one_world() {
     played(4, 900);
+}
+
+#[test]
+fn four_friends_end_on_one_world_in_every_area() {
+    for (_, start) in Start::ALL.into_iter().filter(|(_, start)| start.area().is_some()) {
+        played_at(start, 4, 400);
+    }
 }
 
 #[test]

@@ -8,9 +8,11 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use areas::Area;
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use town::{Town, town};
 
+pub mod areas;
 pub mod figure;
 pub mod geom;
 pub mod ledge;
@@ -26,11 +28,11 @@ pub const CANVAS_SIZE: (u32, u32) = (640, 360);
 pub const SEATS: usize = 4;
 
 /// The way toward the sun, its length the steps it lifts what faces it.
-const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
+pub const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
 /// The color of the light and of the shade.
-const TINT: (Color, Color) = (Color::rgba(255, 214, 150, 44), Color::rgba(70, 84, 160, 64));
+pub const TINT: (Color, Color) = (Color::rgba(255, 214, 150, 44), Color::rgba(70, 84, 160, 64));
 /// Where the haze begins and where it hides all, in units.
-const HAZE: (f32, f32) = (320.0, 1100.0);
+const HAZE: (f32, f32) = (320.0, town::SEEN);
 /// How far round the view the shadows reach, in units.
 const SHADOW_REACH: f32 = 200.0;
 /// How far up and down the view tilts, in radians.
@@ -62,13 +64,67 @@ pub enum Start {
     Roof,
     Tower,
     Bridge,
+    Hill,
+    Medina,
+    Roofs,
+    Site,
+    Harbor,
+    Concrete,
+    Park,
+    Cliffs,
+    Wood,
+    Canyon,
 }
 
 impl Start {
+    /// Every start, by its name in `tuning.toml`.
+    pub const ALL: [(&'static str, Start); 15] = [
+        ("street", Start::Street),
+        ("wall", Start::Wall),
+        ("roof", Start::Roof),
+        ("tower", Start::Tower),
+        ("bridge", Start::Bridge),
+        ("hill", Start::Hill),
+        ("medina", Start::Medina),
+        ("roofs", Start::Roofs),
+        ("site", Start::Site),
+        ("harbor", Start::Harbor),
+        ("concrete", Start::Concrete),
+        ("park", Start::Park),
+        ("cliffs", Start::Cliffs),
+        ("wood", Start::Wood),
+        ("canyon", Start::Canyon),
+    ];
+
+    /// The area it is in, or none for the street's.
+    pub fn area(self) -> Option<Area> {
+        Some(match self {
+            Start::Street | Start::Wall | Start::Roof | Start::Tower | Start::Bridge => return None,
+            Start::Hill => Area::Hill,
+            Start::Medina => Area::Medina,
+            Start::Roofs => Area::Roofs,
+            Start::Site => Area::Site,
+            Start::Harbor => Area::Harbor,
+            Start::Concrete => Area::Concrete,
+            Start::Park => Area::Park,
+            Start::Cliffs => Area::Cliffs,
+            Start::Wood => Area::Wood,
+            Start::Canyon => Area::Canyon,
+        })
+    }
+
     /// A seat's place: on the ground or a roof, and the way it faces.
     pub fn slot(self, seat: usize) -> (Vec3, f32) {
         let town = town();
         let aside = (seat as f32 - 1.5) * 9.0;
+        if let Some(area) = self.area() {
+            // Side by side, and all looking the same way.
+            let (from, to) = area.start();
+            let way = (to - from).normalized();
+            let at = area.at() + from + way.perpendicular() * aside;
+            let floor = town.solids.floor(at.at_height(20.0), 40.0).expect("an area's start is on the ground");
+            return (floor.at, way.angle());
+        }
         let building = |kind: town::Kind| {
             (town.buildings.iter().find(|building| building.kind == kind)).expect("the street has one of each kind")
         };
@@ -87,7 +143,8 @@ impl Start {
                 let tower = building(town::Kind::Tower);
                 (tower.front(aside, 14.0).at_height(1.0), facing(tower))
             }
-            Start::Bridge => (vec3(20.0, aside, 49.0), 0.0),
+            // The rest are the areas', given above.
+            _ => (vec3(20.0, aside, 49.0), 0.0),
         };
         let floor = town.solids.floor(at, 40.0).map_or(at, |hit| hit.at);
         (floor, heading)
@@ -239,7 +296,7 @@ impl World {
             .haze(horizon, HAZE.0, HAZE.1)
             .sky(Color::hex(0x6f_a8_dc), horizon)
             .shadows(SHADOW_REACH);
-        town.draw(d);
+        town.draw(d, camera.from);
         for (other, player) in self.seats.iter().enumerate() {
             let Some(player) = player else {
                 continue;

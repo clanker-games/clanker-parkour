@@ -37,9 +37,16 @@ fn a_climb_is_the_same_twice_and_from_any_frame() {
     assert!(caught >= 3, "{:?}", runner.events());
 }
 
+/// The street, and a run and a jump into each area.
+fn areas_too() -> Vec<(Start, &'static str)> {
+    let mut runs = vec![(Start::Wall, CLIMB), (Start::Street, "up:90 ledges up:30"), (Start::Roof, "drop:2 wait:60")];
+    runs.extend(Start::ALL.into_iter().filter(|(_, start)| start.area().is_some()).map(|(_, start)| (start, "up:40 up+a:4 up:36")));
+    runs
+}
+
 #[test]
 fn the_runner_shows_from_behind_and_every_frame_is_drawn_on_the_gpu() {
-    for (start, script) in [(Start::Wall, CLIMB), (Start::Street, "up:90 ledges up:30"), (Start::Roof, "drop:2 wait:60")] {
+    for (start, script) in areas_too() {
         let run = run(start, script);
         let mut runner = run.runner();
         for frame in (0..=run.end()).step_by(20) {
@@ -70,7 +77,7 @@ fn the_view_changes_nothing_but_the_picture() {
 
 #[test]
 fn from_every_start_a_runner_stands_on_something() {
-    for start in [Start::Street, Start::Wall, Start::Roof, Start::Tower, Start::Bridge] {
+    for (_, start) in Start::ALL {
         let run = run(start, "wait:30");
         let mut runner = run.runner();
         runner.run_to(run.end());

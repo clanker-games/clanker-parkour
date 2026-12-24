@@ -5,6 +5,8 @@ use engine::prelude::*;
 use parkour::geom::Solids;
 use parkour::ledge::{DEEPEST, Ledge, Ledges, LinkKind};
 use parkour::runner::RUNNER;
+use parkour::shapes::{BEDS, BOULDERS, PALE};
+use parkour::town::{Form, Part, Town, paint};
 
 /// The ground, a block 400 units a side with its top at 0.
 fn ground() -> Solids {
@@ -211,4 +213,28 @@ fn a_ledge_over_nothing_has_the_deepest_drop_and_finding_is_the_same_twice() {
     assert_eq!(ledges.len(), 8);
     assert!(ledges.iter().all(|(_, ledge)| ledge.drop == DEEPEST));
     assert_eq!(ledges, make());
+}
+
+#[test]
+fn a_rough_rock_has_one_ring_of_ledges_that_goes_all_the_way_round() {
+    let names = BOULDERS.iter().map(|(name, _)| *name).chain(BEDS).chain(PALE);
+    for (index, name) in names.enumerate() {
+        for scale in [0.8, 1.0, 1.7] {
+            let ground = Form::Block { size: vec3(400.0, 400.0, 10.0) };
+            let mut rock = Part::new(Form::Solid { name }, Vec3::ZERO, index as f32, paint::STONE, ("rock", 1));
+            rock.scale = scale;
+            let parts = vec![Part::new(ground, vec3(0.0, 0.0, -5.0), 0.0, paint::STONE, ("ground", 0)), rock];
+            let town = Town::from_parts(parts, Vec::new());
+            let ring: Vec<u32> = town.ledges.iter().filter(|(_, ledge)| ledge.a.z > 0.5).map(|(id, _)| id).collect();
+            assert!(ring.len() >= 9, "{name}: {}", ring.len());
+            let mut at = ring[0];
+            for _ in 0..ring.len() {
+                let ledge = town.ledges.get(at).unwrap();
+                assert!(ledge.stand, "{name}, {scale}: {ledge:?}");
+                at = ledge.at_b.unwrap_or_else(|| panic!("{name}, {scale}: it ends at {ledge:?}")).to;
+            }
+            // Round all of them and back, so none is apart from the ring.
+            assert_eq!(at, ring[0], "{name}, {scale}");
+        }
+    }
 }

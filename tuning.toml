@@ -1,7 +1,8 @@
 bg_color = "#cfe0ea"     # the horizon, which far things fade into
 
 start = "street"         # where runners start: street, wall (before a facade), roof,
-                         # tower or bridge
+                         # tower or bridge, or an area: hill, medina, roofs, site,
+                         # harbor, concrete, park, cliffs, wood or canyon
 view = "behind"          # behind or eyes: how it is seen. Nothing else changes.
 show_ledges = false      # draw every ledge the game found, from the start
 

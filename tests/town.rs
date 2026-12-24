@@ -5,7 +5,7 @@ use engine::prelude::*;
 use parkour::Tuning;
 use parkour::runner::{Mode, Runner, Want};
 use parkour::shapes;
-use parkour::town::{Building, Kind, Town, buildings, paint, town};
+use parkour::town::{Building, Form, Kind, Part, Town, buildings, paint, town};
 
 #[test]
 fn the_mesh_file_is_what_the_code_gives() {
@@ -57,13 +57,8 @@ fn buildings_of_any_height_and_turn_are_climbed_alone_on_a_field() {
         let building = Building { kind, at: vec2(0.0, 0.0), turn, floors, paint: paint::BRICK };
         let mut parts = Vec::new();
         building.build(0, &mut parts);
-        parts.push(parkour::town::Part {
-            form: parkour::town::Form::Block { size: vec3(400.0, 400.0, 10.0) },
-            at: vec3(0.0, 0.0, -5.0),
-            turn: 0.0,
-            paint: paint::STONE,
-            tag: ("ground", 0),
-        });
+        let ground = Form::Block { size: vec3(400.0, 400.0, 10.0) };
+        parts.push(Part::new(ground, vec3(0.0, 0.0, -5.0), 0.0, paint::STONE, ("ground", 0)));
         let town = Town::from_parts(parts, vec![building]);
         let up = (-8..=8).filter(|k| climbs(&town, &building, *k as f32 * 3.0) >= building.roof()).count();
         assert!(up > 0, "{building:?}");
@@ -72,8 +67,41 @@ fn buildings_of_any_height_and_turn_are_climbed_alone_on_a_field() {
 
 #[test]
 fn a_town_is_the_same_each_time_it_is_made() {
-    let again = Town::of(buildings(parkour::town::SEED));
+    let again = Town::whole(buildings(parkour::town::SEED));
     assert_eq!(again.parts, town().parts);
     assert_eq!(again.ledges, town().ledges);
     assert!(town().ledges.len() > 400, "{}", town().ledges.len());
+}
+
+#[test]
+fn no_two_faces_of_two_colors_are_in_one_plane_and_flicker() {
+    // Of the blocks that stand square: their six sides against each other's.
+    let square = |part: &&Part| part.tilt == 0.0 && part.turn.abs() < 1e-3 && part.tag.0 != "building";
+    let boxes: Vec<(Vec3, Vec3, &Part)> = (town().parts.iter().filter(square))
+        .filter_map(|part| match part.form {
+            Form::Block { size } => Some((part.at - size * 0.5, part.at + size * 0.5, part)),
+            Form::Solid { .. } => None,
+        })
+        .collect();
+    let mut found = Vec::new();
+    for (index, (low, high, one)) in boxes.iter().enumerate() {
+        for (low2, high2, two) in &boxes[..index] {
+            if one.paint == two.paint {
+                continue;
+            }
+            let sides = |v: &Vec3| [v.x, v.y, v.z];
+            let (a, b, c, d) = (sides(low), sides(high), sides(low2), sides(high2));
+            // How far they are over each other along each way.
+            let over: [f32; 3] = std::array::from_fn(|k| b[k].min(d[k]) - a[k].max(c[k]));
+            for k in 0..3 {
+                let (u, v) = (over[(k + 1) % 3], over[(k + 2) % 3]);
+                let seen = |z: f32| k != 2 || z > 0.0;
+                let flush = (b[k] - d[k]).abs() < 0.04 && seen(b[k]) || (a[k] - c[k]).abs() < 0.04 && k != 2;
+                if flush && over[k] > 0.0 && u > 0.6 && v > 0.6 {
+                    found.push((one.tag.0, one.at, one.form, two.tag.0, two.at, two.form));
+                }
+            }
+        }
+    }
+    assert!(found.is_empty(), "{} pairs: {:?}", found.len(), &found[..found.len().min(20)]);
 }

@@ -28,6 +28,10 @@ pub const RUNNER: Hanger = Hanger {
 /// How far a foot finds the ground beside the body's middle, so the edge of a
 /// roof holds until the runner is well over it.
 const FOOT: f32 = 1.7;
+/// How long a body hangs in a crack before it hops out, two for each step.
+const CAUGHT_UP: u32 = 10;
+/// How many hops it tries before it is set down beside the crack.
+const HOPS_OUT: u32 = 2;
 /// How far from the end of a ledge that goes on to nothing the hands stop.
 const HAND: f32 = 1.4;
 /// Over half way: a stick that leans this much a way means that way.
@@ -115,6 +119,13 @@ pub struct Runner {
     /// How far under `pos` it is drawn: a step up is made at once and shown over
     /// a few steps.
     pub sunk: f32,
+    /// How long it has been in the air and not come down, two for each step: the body is between two
+    /// rocks, or under the lean of one, where there is nothing for feet.
+    #[serde(default)]
+    pub caught_up: u32,
+    /// How many hops out of a crack it has made since it last stood or held on.
+    #[serde(default)]
+    pub hops_out: u32,
     /// How far through its strides it is, in radians, for the figure's limbs.
     pub stride: f32,
     pub held_jump: bool,
@@ -185,6 +196,8 @@ impl Runner {
             below: None,
             wall: None,
             sunk: 0.0,
+            caught_up: 0,
+            hops_out: 0,
             stride: 0.0,
             held_jump: false,
             held_drop: false,
@@ -339,12 +352,58 @@ impl Runner {
                 self.vel.z = 0.0;
                 self.mode = Mode::Ground;
                 self.off_ground = 0;
+                (self.caught_up, self.hops_out) = (0, 0);
                 did.push(Did::Landed { speed });
                 return;
             }
         }
         if !want.drop {
             self.catch(place, moves, want, did);
+        }
+        // A fall that is stopped by something that is no ground. In a crack a body
+        // shakes a little up and down, so a step that falls takes back only half of
+        // what one that does not has given.
+        let stopped = self.mode == Mode::Air && self.vel.z <= 0.0 && before - self.pos.z < 0.02;
+        self.caught_up = if stopped { self.caught_up + 2 } else { self.caught_up.saturating_sub(1) };
+        if self.caught_up >= CAUGHT_UP {
+            self.caught_up = 0;
+            self.hop_out(place, moves);
+        }
+        if self.mode != Mode::Air {
+            self.hops_out = 0;
+        }
+    }
+
+    /// Out of a crack that holds the body and has no floor: a small hop to the
+    /// nearest place it stands in, or else a jump is there to be pressed.
+    fn hop_out(&mut self, place: Place<'_>, moves: &Moves) {
+        self.off_ground = 0;
+        self.hops_out += 1;
+        // The last three are for one no hop gets out, in a cave say.
+        let far = if self.hops_out > HOPS_OUT { 9 } else { 6 };
+        for away in [1.5, 3.0, 4.5, 6.0, 8.0, 10.0, 14.0, 20.0, 28.0].into_iter().take(far) {
+            for k in 0..12 {
+                let aside = Vec2::from_angle(std::f32::consts::TAU * k as f32 / 12.0) * away;
+                let beside = self.pos.ground() + aside;
+                let over = beside.at_height(self.pos.z + RUNNER.reach);
+                // On a floor near this height, or in the air beside, to fall on.
+                let floor = place.solids.floor(over, RUNNER.reach * 2.0).map_or(beside.at_height(self.pos.z), |hit| hit.at);
+                if !place.solids.fits(&RUNNER.body, floor) {
+                    continue;
+                }
+                if self.hops_out > HOPS_OUT {
+                    // Something is over it that no hop gets past. It is a step away.
+                    self.pos = floor;
+                    self.vel = Vec3::ZERO;
+                    return;
+                }
+                let high = (floor.z - self.pos.z).max(0.0) + 1.5;
+                let up = rise(high, moves.gravity);
+                // There as it comes down again.
+                let steps = 2.0 * up / moves.gravity;
+                self.vel = (aside * (1.0 / steps.max(0.15))).at_height(up);
+                return;
+            }
         }
     }
 

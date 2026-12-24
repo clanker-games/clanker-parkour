@@ -1,0 +1,96 @@
+# Places
+
+Where people go for parkour, in cities and in the wild, and what of it is on the map. Written 2026-12-24. The island is `src/areas/`: ten areas round the street, some 200 by 145 m in all, each some eight seconds' run from the next.
+
+**How the reading was done.** About 125 pages were opened through a tool that sums a page up, so what is said here is what a page says and not its words. What was read is linked. What is known and not read says so. Few places give a measure: the best are a Madrid thesis, the guidance on the European standard, and a study of jumps.
+
+**Nothing here is a copy.** Each area takes what makes its places good, the height of a wall, how near roofs are, where one sits, and is a place of its own in the game's own shapes. The sculpture is not the Dame du Lac, and no real building, sign or park is here.
+
+## What makes a place good
+
+From all of it together, and what was built by:
+
+1. **Small and dense.** The loved spots are compact and mostly near the ground, with one famous challenge in view. A handbook asks for 46 to 139 m² for two or three small groups ([Parkour Visions](https://static1.squarespace.com/static/566b1330cbced62f377e7a6a/t/617aef146c127a4cef9dddc4/1743626044780/Parkour+Park+Design+Handbook+2021.pdf)). So the areas touch, and each one is seen from the next.
+2. **Easy, hard and nearly impossible side by side.** Each area has a line of each kind, and a test holds them to it.
+3. **Low walls a stride apart.** In Madrid's best spot walls are 1 m high and 2.2 to 2.95 m apart, on steps of 0.75 m ([thesis](https://oa.upm.es/75611/1/TFG_Jun23_Ruiz_Martinez_JoseLuis.pdf)).
+4. **A list of things to try that no one had to write.** Fontainebleau's trails do it with color alone, and one is played without touching the ground ([Rock+Run](https://rockrun.com/blogs/the-flash-rock-run-blog/the-fontainebleau-circuit-destination-article)).
+5. **Somewhere to sit that looks at it.** Groups stay two or three hours, taking turns.
+6. **Fear is apart from difficulty.** Two rocks in Wales are 1.2 m apart over a long drop ([Adam and Eve](https://blipfoto.com/entry/4509049)): an easy step nobody forgets.
+7. **A way round every hard thing, and down from every top.**
+8. **One odd thing that has a name.** So there is one to find in each area.
+
+## The areas
+
+To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge.
+
+| `start` | What it is | From | Easy, hard, wild |
+|---|---|---|---|
+| `hill` | White houses with domes, and older stone ones, stacked up a slope. Stairs, bell wall, mill | Santorini, Matera | House to house, 1.5 m. Over the stairs, 5.5 m. The broken bridge to the old town, 6.3 m |
+| `medina` | Flat roofs at one height, lanes a jump wide, courtyards, a market, a tall tower | Fez, Marrakech | Over a lane, 1.5 m. Between the gate's towers, 5.5 m. The broken bridge, back |
+| `roofs` | Nine tall houses, pipes and coolers, bamboo scaffold, stairs outside | Hong Kong, Tokyo | Down to the sign, 3 m. Up to the back roof, 4.5 m and 1.5 up. Up to the highest, 5 m and 2 up |
+| `site` | Floors with no walls, scaffold, pipes, a pit, a crane to walk out on | Scaffolds of Newcastle and São Paulo, a cable factory in Prescot | The pallets. The hut to the pipes. The top floor to the crane's mast, 6 m |
+| `harbor` | Boxes in rows, a boat, posts in the water, a harbor crane, a lighthouse | Istanbul, Hamburg | The second post, 2.6 m. The fourth, 5.5 m. The last, 6.3 m |
+| `concrete` | Low walls, rails down a slope, a leaning wall, a maze of blocks, a sculpture, flats with decks | London, Lisses and Évry, Madrid, Brighton | Wall to wall, 2 m. Off the sculpture to the flats. Roof to roof, 6.3 m |
+| `park` | Walls and bars round a middle, boxes, a slide, bars, swings, a ring of posts | Gerlev, Copenhagen, playgrounds | The third box, 1.9 m. The fifth, 5.5 m. The long one, 6.3 m, marked on the ground |
+| `cliffs` | A headland, stacks in the sea, a causeway of columns, rocks to jump in from | Wales, Malta, the Giant's Causeway | Off the headland. To the low stack. To the far stack |
+| `wood` | Boulders with trails in yellow, blue and red, logs, one big old tree | Fontainebleau, climbing figs and oaks | Yellow three to four. Blue two to three. Red one to two |
+| `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. Over the gorge. Over its wide end |
+
+**Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, and a gangway from the flats to the quay. The broken bridge between the hill and the old town is one more, for those who can.
+
+**To find:** a chair on the third red boulder, another on the far stack, one on the highest roof and one at the end of the crane's arm, a gold duck, a bath, a piano, a cat, a horse on a spring, and a shopping trolley.
+
+## The places, one by one
+
+### Cities, and what was built
+
+- **Lisses and Évry, France.** Where it began. A climbing sculpture some 17 m high, now closed ([Sortir à Paris](https://www.sortiraparis.com/en/what-to-visit-in-paris/history-heritage/articles/344700-do-you-know-the-lady-of-the-lake-this-astonishing-climbing-sculpture-in-the-ile-de-france-region)); one small jump by a school that its first people spent whole days on ([Parkour Generations](https://parkourgenerations.com/footmarks-in-france-finding-the-way-with-stephane-vigroux/)); a roof gap everyone knows by name, its landing 4 m lower ([parkour.com](https://parkour.com/?p=8914)). *Taken:* a tall sculpture of our own to climb, decks at several heights, and a named leap.
+- **London.** A concrete garden in Vauxhall, since planted over ([The Conversation](https://theconversation.com/the-urbanpolitics-of-parkour-how-traceurs-use-sport-to-rediscover-the-city-62807)); the Imax tunnels and rails and the Heygate and Pimlico estates ([WFPF](https://wfpf.com/7-best-parkour-locations-worldwide-2020/)). *Taken:* the terraces and flats with decks and bridges.
+- **Madrid.** The low walls above, and six rails down a slope, 1.9 m apart and each half a meter lower. *Taken:* both, near those measures. The slope's rails are 1.6 m apart.
+- **Brighton.** A sea wall that leans at about 80 degrees, where friends have outdone each other for nearly twenty years ([Brown](https://reubenjbrown.substack.com/p/big-wall)). *Taken:* a wall at 80 degrees in a low half and a high half. Running up it is a move the game does not have.
+- **Paris.** Pleyel's maze of walls of every size ([WFPF](https://wfpf.com/7-best-parkour-locations-worldwide-2020/)). *Taken:* the maze of blocks.
+- **Santorini.** A course 200 m long that fell 50 m over cube houses, domes, terraces and pools ([Yatzer](https://www.yatzer.com/those-who-dont-jump-will-never-fly)). *Taken:* roofs near the ground of the row behind, so the hill is run over the houses.
+- **Matera.** Houses and lanes stacked up to ten levels, some roofs the street of others ([Ancient History Sites](https://www.ancient-history-sites.com/?p=262636)). A stone broke under a jumper there ([Smithsonian](https://www.smithsonianmag.com/smart-news/parkour-group-damages-building-historic-italian-city-matera-180984588/)). *Taken:* the stone half of the hill.
+- **Fez.** Lanes from 0.6 m wide, houses of two or three floors, nearly all roofs flat and sat on, courtyards some 5 m across ([Carfree](https://carfree.com/fes/index.html), on the city and not on parkour). *Taken:* all of that.
+- **Hong Kong and Tokyo.** Roofs 17 floors up with pipes between ([SCMP](https://www.scmp.com/lifestyle/travel-leisure/article/2131722/parkour-hong-kong-17-storeys-freerunners-leap-across-roofs)) and a gap of 7.6 m ([SCMP](https://www.scmp.com/magazines/hk-magazine/article/2038080/hong-kong-parkour-freerunners-storror-leap-buildings-blow)); in Tokyo, rails over a 6 m drop ([Tokyo Weekender](https://www.tokyoweekender.com/entertainment/japan-parkour-nao-yamakasi/)). *Taken:* the tall houses and their pipes. Bamboo scaffold and outside stairs are from general knowledge.
+- **Istanbul and Hamburg.** Containers made into a course ([Hypebeast](https://hypebeast.com/2016/7/free-running-over-shipping-containers-in-turkey-with-jason-paul-and-dimitris-kyrsanidis)); a leap from a deck to a dock post ([Yahoo](https://uk.style.yahoo.com/parkour-athlete-pulls-off-unbelievable-200026383.html)). *Taken:* the yard and the posts.
+- **Gerlev and Copenhagen.** Concrete walls of 2.5 to 5 m and bars, set out as sequences round a middle ([study](https://uwe-repository.worktribe.com/OutputFile/9984283)); a playground on a car park's roof ([DAC](https://dac.dk/en/magazine/places/konditaget-luders-a-roof-just-for-fun-239)); ring benches round trees that face what goes on ([Cobe](https://cobe.dk/place/israels-plads)). *Taken:* the park, lower, and the benches.
+- **Newcastle, São Paulo, Prescot.** Scaffold beside a ramp ([thesis](https://etheses.durham.ac.uk/id/eprint/12255/1/Thesis_SUBMITVERSION.pdf)), scaffold for the practiced with a maze for beginners ([study](https://revistas.usp.br/pontourbe/article/download/217708/199065/657284)), pits and balconies of an old factory ([Prescot Online](https://prescotonline.co.uk/index.php/2013/06/26/abandoned-cables-factory-becomes-urban-artists-playground)). *Taken:* the building site.
+
+### Wild places, and what was built
+
+- **Fontainebleau, France.** Egg-shaped boulders a few meters high on flat sand, in trails of a color ([Outdoor Research](https://www.outdoorresearch.com/blog/article/learning-to-become-a-bleausard)); getting over the top is the part that frightens. It is a climbers' place: no page read says parkour's first people trained there. *Taken:* the wood.
+- **Climbing trees.** Figs with low, thick branches that snake ([Brisbane Kids](https://www.brisbanekids.com.au/best-kids-climbing-trees-in-brisbane/)); an oak 20 m tall whose longest branch is 57 m ([Angel Oak](https://en.wikipedia.org/wiki/Angel_Oak)). *Taken:* wide, not tall, limbs like stairs.
+- **Stepping stones, Bolton Abbey.** Some 60 over a river, with a dry bridge beside them and grass to watch from ([Creative Tourist](https://creativetourist.com/venue/bolton-abbey)). *Taken:* four stones, a log for a bridge, and two columns far apart.
+- **Gorges and arches.** Slot canyons 25 cm wide at the tightest ([BLM](https://blm.gov/blog/2022-02-16/new-trail-features-help-visitors-test-their-limits-dry-fork-slot-canyons)); an arch in Wadi Rum reached up a dune blown against it ([Natural Arches](https://naturalarches.org/span-0004-WadiRum.htm)); a boulder stuck over a drop in Norway that is easy to step on to ([Kjeragbolten](https://en.wikipedia.org/wiki/Kjeragbolten)). *Taken:* the gorge, wider so a body fits, the sand as the easy way up, the stuck boulder, the arch.
+- **Ruins, Kayaköy.** Some 350 stone houses with no roofs ([Atlas Obscura](https://atlasobscura.com/places/kayakoy-turkey)). *Taken:* rooms on the highest mesa, their walls broken into steps.
+- **Sea cliffs.** Gullies, ledges and jumps at many heights in Wales ([Coasteering](https://en.wikipedia.org/wiki/Coasteering)); flat rock for towels, a 4 m jump and a ladder out in Malta ([We Seek Travel](https://www.weseektravel.com/st-peters-pool-malta/)); the towers of the Elbe, where jumps have a grade of their own ([Saxon Switzerland](https://en.wikipedia.org/wiki/Saxon_Switzerland_climbing_region)). *Taken:* the stacks, three heights to jump from, the flat rock.
+- **Giant's Causeway.** Some 40,000 columns up to 12 m that step down into the sea ([Giant's Causeway](https://en.wikipedia.org/wiki/Giant's_Causeway)). *Taken:* 117 of them.
+
+### Left out, and why
+
+- **Wants a move the game does not have.** Walls to run up and along (Brighton's best, tic-tacs between two walls), vaults that keep their speed over the low walls, bars to swing from (the park's and the playground's are held and stood on), walls to press between as in a slot canyon, slopes to slide on, and swimming: water is waded.
+- **Wants things that move.** Containers in the air, a ferry to land on, a stone that turns underfoot.
+- **Gaza.** People train on its dunes, in quiet yards and in ruins ([Domus](https://domusweb.it/en/architecture/2013/05/6/parkour_in_palestine.html)). Those ruins are a war's, and people of the team died. The dunes are here as sand to run up, and nothing else is.
+- **Would be more of the same.** Lisbon, New York's rocks and bars, Seattle's Freeway Park, Joshua Tree, Hampi, limestone pavement, sea arches of Mallorca. Hampi's boulders among temples would be the next one to add.
+- **Not found.** Little on parkour itself in Marrakech, Chefchaouen, Osaka, Kobe, Barcelona or Berlin, no measures for Vauxhall or the Imax, and none for how far apart branches or stepping stones are.
+
+## Checked, and not
+
+- `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. All 57 marks are got to, all 31 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
+- The same test found places between rocks where a body hung with nothing underfoot and could not leave. A runner now hops out of them, `hop_out` in `src/runner.rs`, the one change to the moves.
+- Each line is run at a hundred or so times: easy ones are made at three quarters of the run, hard ones are not, and wild ones are missed at nine tenths of it.
+- The ledge finder needed no change. Each boulder and bed of rock gives one ring of ledges that goes all the way round, `tests/ledges.rs`. Domes and heaps of sand give none, since they have no edge.
+- On the open ground nothing stands between 3.3 and 5.9 units high, which would trip a run. The causeway, which goes up by feet, is left out of that.
+- `sim fuzz`: 1,320 runs of random input, 120 from each area and the street, none failed.
+- Four players in each area over a late link end on one world.
+- What it costs is in the table, by `examples/time.rs` on the machine it was built on.
+
+| | The street before | The island |
+|---|---|---|
+| Parts, triangles, ledges | 805, 10,296, 852 | 2,823, 36,850, 5,709 |
+| Made at the start, ledges and all | 0.16 s | 0.6 s |
+| A step of four runners | 0.003 ms | 0.003 ms |
+| A frame of 640×360 by the processor | 4.5 ms | 6 to 9 ms |
+
+No person has played it. It was not opened in a window, so its cost on a graphics card is not known, nor how it runs on Windows, in a browser or on a phone, where the start will take longer than here. Whether a line is fun is what no test here says.

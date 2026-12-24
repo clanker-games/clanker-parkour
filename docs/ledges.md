@@ -43,9 +43,10 @@ Each can be changed, most by a number.
 - `tests/moves.rs`: every move, 125 jumps from as many places, all caught, and what is left alone.
 - `tests/town.rs`: every building made to be climbed is climbed from the street to its roof by presses alone, on the street and twelve more by a seed.
 - `tests/together.rs`: two and four friends over a late link that loses packets end on one world, hands on the same ledges.
+- `tests/areas.rs`: runners sent over the whole island by presses alone (2026-12-24, `docs/places.md`). It found cracks between rocks that held a body with nothing underfoot, so a runner now hops out of one, `hop_out`.
 - `sim fuzz`: some 1,000 runs of random input found one fault, a step off a gable that put the body in the roof, fixed and kept in `scripts/regressions/`.
 - On the machine it was built on, a town of ten buildings has its 787 ledges found in about 0.13 s, and a step of four runners takes 0.003 ms.
 
 No person has played it. It was never opened in a window, heard, held on a gamepad, or run on Windows, in a browser or between two machines. Whether a jump, a catch and a climb feel right is what no test here says.
 
-Known: a hop only finds a ledge nearly straight over it. The camera behind comes close when something stands behind the runner. The finder takes about 13 ms a building, so a city of hundreds wants it done ahead and kept as a file, as the engine does with baked light. A ledge on a thing that moves is not found.
+Known: a hop only finds a ledge nearly straight over it. The camera behind comes close when something stands behind the runner. The finder takes about 13 ms a building, and half a second for the island, so a city of hundreds wants it done ahead and kept as a file, as the engine does with baked light. A ledge on a thing that moves is not found.

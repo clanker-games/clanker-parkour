@@ -45,6 +45,10 @@ unsafe_code = "forbid"
 opt-level = 1
 debug = "line-tables-only"
 
+# The tests send runners over the whole island, millions of steps.
+[profile.test]
+opt-level = 3
+
 [profile.dev.package."*"]
 opt-level = 3
 

@@ -14,17 +14,7 @@ fn main() {
     let [name, start, script, from, every, rest @ ..] = &args[..] else {
         panic!("NAME START SCRIPT FROM EVERY [SIDE FAR UP]");
     };
-    let start = [
-        ("street", Start::Street),
-        ("wall", Start::Wall),
-        ("roof", Start::Roof),
-        ("tower", Start::Tower),
-        ("bridge", Start::Bridge),
-    ]
-    .into_iter()
-    .find(|(word, _)| word == start)
-    .expect("a start")
-    .1;
+    let start = Start::ALL.into_iter().find(|(word, _)| word == start).expect("a start").1;
     let number = |at: usize, or: f32| rest.get(at).map_or(or, |text| text.parse().expect("a number"));
     let (side, far, up) = (number(0, 90.0), number(1, 36.0), number(2, 10.0));
     let every: usize = every.parse().expect("a number of steps");

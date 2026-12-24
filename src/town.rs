@@ -13,6 +13,7 @@ use engine::assets::Assets;
 use engine::prelude::*;
 
 use crate::World;
+use crate::areas::{self, Line, Mark};
 use crate::geom::Solids;
 use crate::ledge::Ledges;
 use crate::runner::{Place, RUNNER};
@@ -29,6 +30,22 @@ pub mod paint {
     pub const TEAL: Color = Color::hex(0x43_86_98);
     pub const GLASS: Color = Color::hex(0x34_39_45);
     pub const GOLD: Color = Color::hex(0xe5_aa_22);
+    pub const GRASS: Color = Color::hex(0x86_a8_55);
+    pub const LEAF: Color = Color::hex(0x5f_8f_45);
+    pub const SAND: Color = Color::hex(0xe2_cd_94);
+    pub const GRANITE: Color = Color::hex(0xa5_a0_96);
+    pub const RED_ROCK: Color = Color::hex(0xc9_7a_4a);
+    pub const SLATE: Color = Color::hex(0x6d_74_80);
+    pub const WOOD: Color = Color::hex(0x9a_6c_43);
+    pub const BAMBOO: Color = Color::hex(0xc9_a8_5c);
+    pub const WHITE: Color = Color::hex(0xee_ea_e0);
+    /// What the white town's ground is, so its walls stand out from it.
+    pub const CHALK: Color = Color::hex(0xd3_cc_bd);
+    pub const CONCRETE: Color = Color::hex(0xb9_b6_b2);
+    pub const PAVING: Color = Color::hex(0x8a_85_8c);
+    pub const BLUE: Color = Color::hex(0x3d_72_c4);
+    pub const ORANGE: Color = Color::hex(0xe0_6f_35);
+    pub const WATER: Color = Color::hex(0x55_9f_b8);
 }
 
 /// A floor of a building, in units: 3 meters.
@@ -95,8 +112,26 @@ pub struct Part {
     /// A block's middle, a solid's foot.
     pub at: Vec3,
     pub turn: f32,
+    /// How far its own x points up, in radians: a plank that leans, a limb.
+    pub tilt: f32,
+    /// A solid's size, 1 as its mesh has it. A block has its own.
+    pub scale: f32,
     pub paint: Color,
     pub tag: (&'static str, u32),
+    /// Whether it is there to stand on, run into and hold. Leaves, water and paint
+    /// are only seen.
+    pub hard: bool,
+}
+
+impl Part {
+    pub fn new(form: Form, at: Vec3, turn: f32, paint: Color, tag: (&'static str, u32)) -> Part {
+        Part { form, at, turn, tilt: 0.0, scale: 1.0, paint, tag, hard: true }
+    }
+
+    /// Its turn, every way.
+    fn turned(&self) -> Turn3 {
+        Turn3::about_z(self.turn) * Turn3::about(vec3(0.0, 1.0, 0.0), -self.tilt)
+    }
 }
 
 /// The town as it stands: its parts, and what was worked out from them.
@@ -104,8 +139,13 @@ pub struct Part {
 pub struct Town {
     pub parts: Vec<Part>,
     pub buildings: Vec<Building>,
+    /// Places worth getting to, in the areas.
+    pub marks: Vec<Mark>,
+    pub lines: Vec<Line>,
     pub solids: Solids,
     pub ledges: Ledges,
+    /// The middle of each part and how far it goes from there, for the drawing.
+    rounds: Vec<(Vec3, f32)>,
 }
 
 /// A frame of a building's own: x along its front and y to its front.
@@ -124,12 +164,12 @@ impl Site {
 
     fn block(&self, parts: &mut Vec<Part>, center: Vec3, size: Vec3, paint: Color) {
         let at = self.place(center.x, center.y).at_height(center.z);
-        parts.push(Part { form: Form::Block { size }, at, turn: self.turn, paint, tag: self.tag });
+        parts.push(Part::new(Form::Block { size }, at, self.turn, paint, self.tag));
     }
 
     fn solid(&self, parts: &mut Vec<Part>, name: &'static str, at: Vec3) {
         let at = self.place(at.x, at.y).at_height(at.z);
-        parts.push(Part { form: Form::Solid { name }, at, turn: self.turn, paint: paint::STONE, tag: self.tag });
+        parts.push(Part::new(Form::Solid { name }, at, self.turn, paint::STONE, self.tag));
     }
 
     /// A box from the ground, `floors` high, with bands and windows, and what its
@@ -311,7 +351,6 @@ pub fn buildings(seed: u64) -> Vec<Building> {
 fn street(parts: &mut Vec<Part>) {
     let site = |tag| Site { at: Vec2::ZERO, turn: 0.0, tag };
     let ground = site(("ground", 0));
-    ground.block(parts, vec3(0.0, 0.0, -5.0), TOWN.at_height(10.0), paint::STONE);
     // The road is a shade on the ground, too low to trip on.
     ground.block(parts, vec3(0.0, 0.0, 0.05), vec3(TOWN.x, 64.0, 0.3), paint::ROAD);
     for (id, (x, y, size, color)) in [
@@ -340,18 +379,25 @@ fn street(parts: &mut Vec<Part>) {
 /// The parts as triangles.
 pub fn solids(parts: &[Part], assets: &Assets) -> Solids {
     let mut solids = Solids::new();
-    for part in parts {
+    for part in parts.iter().filter(|part| part.hard) {
         match part.form {
-            Form::Block { size } => {
+            Form::Block { size } if part.tilt == 0.0 => {
                 solids.add_block(part.at, size, part.turn);
+            }
+            Form::Block { size } => {
+                solids.add_turned_block(part.at, size, part.turned());
             }
             Form::Solid { name } => {
                 let mesh = assets.mesh(name).unwrap_or_else(|| panic!("no mesh `{name}`"));
                 let ahead = Vec2::from_angle(part.turn);
+                let turned = part.turned();
                 let corners: Vec<Vec3> = (mesh.corners().iter())
                     .map(|corner| {
-                        let flat = ahead * corner.x + ahead.perpendicular() * corner.y;
-                        part.at + flat.at_height(corner.height)
+                        let (x, y, z) = (corner.x * part.scale, corner.y * part.scale, corner.height * part.scale);
+                        if part.tilt != 0.0 {
+                            return part.at + turned.apply(vec3(x, y, z));
+                        }
+                        part.at + (ahead * x + ahead.perpendicular() * y).at_height(z)
                     })
                     .collect();
                 let triangles: Vec<[usize; 3]> = (mesh.triangles().iter())
@@ -369,6 +415,19 @@ impl Town {
     /// A town of these buildings on the street.
     pub fn of(buildings: Vec<Building>) -> Town {
         let mut parts = Vec::new();
+        let ground = Site { at: Vec2::ZERO, turn: 0.0, tag: ("ground", 0) };
+        ground.block(&mut parts, vec3(0.0, 0.0, -5.0), TOWN.at_height(10.0), paint::STONE);
+        Town::on(parts, buildings)
+    }
+
+    /// The whole island: the street in the middle, and the areas round it.
+    pub fn whole(buildings: Vec<Building>) -> Town {
+        let mut parts = Vec::new();
+        let (marks, lines) = areas::build(&mut parts);
+        Town { marks, lines, ..Town::on(parts, buildings) }
+    }
+
+    fn on(mut parts: Vec<Part>, buildings: Vec<Building>) -> Town {
         street(&mut parts);
         for (id, building) in buildings.iter().enumerate() {
             building.build(id as u32, &mut parts);
@@ -384,23 +443,54 @@ impl Town {
         };
         let solids = solids(&parts, assets);
         let ledges = Ledges::find(&solids, &RUNNER);
-        Town { parts, buildings, solids, ledges }
+        let rounds = parts.iter().map(|part| round(part, assets)).collect();
+        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), solids, ledges, rounds }
     }
 
     pub fn place(&self) -> Place<'_> {
         Place { solids: &self.solids, ledges: &self.ledges }
     }
 
-    pub fn draw(&self, d: &mut DrawList) {
-        for part in &self.parts {
+    /// Everything that can be made out from `eye`: what the haze hides whole and what
+    /// is too small for how far it is are left out.
+    pub fn draw(&self, d: &mut DrawList, eye: Vec3) {
+        for (part, (middle, round)) in self.parts.iter().zip(&self.rounds) {
+            let away = (*middle - eye).length() - round;
+            if away > SEEN || away > round * SMALL {
+                continue;
+            }
             match part.form {
                 Form::Block { size } => {
-                    d.block(part.at, size, part.paint).turn(part.turn).tag(part.tag.0, part.tag.1);
+                    let block = d.block(part.at, size, part.paint);
+                    let block = if part.tilt == 0.0 { block.turn(part.turn) } else { block.orient(part.turned()) };
+                    let block = if part.hard { block } else { block.no_shadow() };
+                    block.tag(part.tag.0, part.tag.1);
                 }
                 Form::Solid { name } => {
-                    d.solid(name, part.at).turn(part.turn).tag(part.tag.0, part.tag.1);
+                    let solid = d.solid(name, part.at);
+                    let solid = if part.tilt == 0.0 { solid.turn(part.turn) } else { solid.orient(part.turned()) };
+                    let solid = if part.scale == 1.0 { solid } else { solid.scale(part.scale) };
+                    solid.tag(part.tag.0, part.tag.1);
                 }
             }
+        }
+    }
+}
+
+/// Past this the haze hides everything. It is where [`crate::HAZE`] is full.
+pub const SEEN: f32 = 1100.0;
+/// How many times as far as it is wide a thing is still drawn: at this it is some
+/// four pixels of the canvas.
+const SMALL: f32 = 150.0;
+
+/// The middle of a part and how far it goes from there.
+fn round(part: &Part, assets: &Assets) -> (Vec3, f32) {
+    match part.form {
+        Form::Block { size } => (part.at, size.length() * 0.5),
+        Form::Solid { name } => {
+            let mesh = assets.mesh(name).unwrap_or_else(|| panic!("no mesh `{name}`"));
+            let far = mesh.corners().iter().map(|c| vec3(c.x, c.y, c.height).length()).fold(0.0, f32::max);
+            (part.at, far * part.scale)
         }
     }
 }
@@ -412,7 +502,7 @@ pub const SEED: u64 = 7;
 /// The town everyone runs in, worked out once.
 pub fn town() -> &'static Town {
     static TOWN: OnceLock<Town> = OnceLock::new();
-    TOWN.get_or_init(|| Town::of(buildings(SEED)))
+    TOWN.get_or_init(|| Town::whole(buildings(SEED)))
 }
 
 /// The tank stands on roofs that have this much room.

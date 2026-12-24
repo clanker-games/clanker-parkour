@@ -297,12 +297,18 @@ impl Solids {
     pub fn add_block(&mut self, center: Vec3, size: Vec3, turn: f32) -> u32 {
         let ahead = Vec2::from_angle(turn);
         let aside = ahead.perpendicular();
-        let mut corners = [Vec3::ZERO; 8];
-        for (index, corner) in corners.iter_mut().enumerate() {
-            let sign = |bit: usize| if index >> bit & 1 == 1 { 0.5 } else { -0.5 };
-            let flat = ahead * (size.x * sign(0)) + aside * (size.y * sign(1));
-            *corner = center + flat.at_height(size.z * sign(2));
-        }
+        self.add_box(|sign| center + (ahead * (size.x * sign.x) + aside * (size.y * sign.y)).at_height(size.z * sign.z))
+    }
+
+    /// Adds a box as `d.block(center, size, color).orient(turn)` draws it.
+    pub fn add_turned_block(&mut self, center: Vec3, size: Vec3, turn: Turn3) -> u32 {
+        self.add_box(|sign| center + turn.apply(vec3(size.x * sign.x, size.y * sign.y, size.z * sign.z)))
+    }
+
+    /// A box whose corners `place` gives, asked with a half either way of each side.
+    fn add_box(&mut self, place: impl Fn(Vec3) -> Vec3) -> u32 {
+        let sign = |index: usize, bit: usize| if index >> bit & 1 == 1 { 0.5 } else { -0.5 };
+        let corners: [Vec3; 8] = std::array::from_fn(|index| place(vec3(sign(index, 0), sign(index, 1), sign(index, 2))));
         const FACES: [[usize; 3]; 12] = [
             [0, 1, 3], [0, 3, 2], [4, 7, 5], [4, 6, 7],
             [0, 5, 1], [0, 4, 5], [2, 3, 7], [2, 7, 6],
