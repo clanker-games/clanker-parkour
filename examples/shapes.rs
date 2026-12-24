@@ -1,6 +1,8 @@
-//! Writes `assets/town.mesh` from `src/shapes.rs`.
+//! Writes `assets/town.mesh` from `src/shapes.rs` and `assets/people.mesh` from
+//! `src/people.rs`.
 
 fn main() -> std::io::Result<()> {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/town.mesh");
-    std::fs::write(path, parkour::shapes::text())
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/");
+    std::fs::write(format!("{folder}town.mesh"), parkour::shapes::text())?;
+    std::fs::write(format!("{folder}people.mesh"), parkour::people::text())
 }

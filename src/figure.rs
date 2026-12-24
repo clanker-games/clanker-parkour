@@ -4,16 +4,10 @@
 use engine::prelude::*;
 
 use crate::gait::Gait;
-use crate::geom::{cross, lerp, unit};
+use crate::geom::{cross, unit};
+use crate::people::PEOPLE;
 use crate::pose::{BALL, FOOT, FOREARM, Frame, HIP_OUT, Pose, SHIN, SPINE, THIGH, UPPER_ARM};
 use crate::runner::Runner;
-
-const SKIN: Color = Color::hex(0xd9_a0_78);
-const TROUSERS: Color = Color::hex(0x3a_42_58);
-const SHOES: Color = Color::hex(0xe8_e4_dc);
-/// Each seat's shirt.
-const SHIRTS: [Color; 4] =
-    [Color::hex(0xe8_6a_33), Color::hex(0x3f_7f_e0), Color::hex(0x4f_b0_5a), Color::hex(0xb0_5a_c8)];
 
 /// Where every joint of a body is in the scene, for whatever moves it: a [`Pose`], or
 /// bodies that fall. Pairs are the left one and then the right.
@@ -110,11 +104,9 @@ fn turned(up: Vec3, right: Vec3) -> Turn3 {
     Turn3::new((m[0][2] + m[2][0]) / s, (m[1][2] + m[2][1]) / s, s / 4.0, (m[1][0] - m[0][1]) / s)
 }
 
-/// The ways ahead and up of a shoe, by the way from its ankle to the ball of its foot.
-fn shoe(foot: Vec3, right: Vec3) -> (Vec3, Vec3) {
-    let (ahead, down) = (BALL.0 / FOOT, BALL.1 / FOOT);
-    let over = unit(cross(foot, right));
-    (foot * ahead + over * down, over * ahead - foot * down)
+/// The way up out of a shoe, by the way from its ankle to the ball of its foot.
+fn shoe_up(foot: Vec3, right: Vec3) -> Vec3 {
+    unit(cross(foot, right)) * (BALL.0 / FOOT) - foot * (BALL.1 / FOOT)
 }
 
 /// Draws a runner, or of one's own seen through its eyes only the arms.
@@ -124,38 +116,39 @@ pub fn draw(d: &mut DrawList, runner: &Runner, gait: &Gait, seat: usize, whole: 
 
 /// Draws a body by its joints.
 pub fn body(d: &mut DrawList, joints: &Joints, seat: usize, whole: bool) {
-    let tag = seat as u32;
-    let shirt = SHIRTS[seat % SHIRTS.len()];
-    let mut bone = |a: Vec3, b: Vec3, right: Vec3, thick: f32, more: f32, color: Color| {
-        let long = (b - a).length();
-        d.block(lerp(a, b, 0.5), vec3(thick, thick, long + more), color).orient(turned(a - b, right)).tag("runner", tag);
+    let parts = &PEOPLE[seat % PEOPLE.len()];
+    let mut put = |name: &'static str, at: Vec3, up: Vec3, right: Vec3| {
+        d.solid(name, at).orient(turned(up, right)).tag("runner", seat as u32);
     };
     for side in 0..2 {
-        bone(joints.shoulders[side], joints.elbows[side], joints.chest_right, 1.4, 0.5, shirt);
-        bone(joints.elbows[side], joints.wrists[side], joints.chest_right, 1.1, 0.5, SKIN);
-        let on = unit(joints.wrists[side] - joints.elbows[side]);
-        bone(joints.wrists[side], joints.wrists[side] + on * 0.8, joints.chest_right, 1.2, 0.0, SKIN);
+        let (shoulder, elbow, wrist) = (joints.shoulders[side], joints.elbows[side], joints.wrists[side]);
+        // Square to the bend of the arm, so its muscles and the thumb are where it bends to.
+        let across = across(shoulder, elbow, wrist, joints.chest_right, 1.0);
+        put(parts.upper_arm, shoulder, shoulder - elbow, across);
+        put(parts.forearm, elbow, elbow - wrist, across);
+        put(parts.hand, wrist, elbow - wrist, across);
     }
     if !whole {
         return;
     }
     for side in 0..2 {
-        bone(joints.hip_joints[side], joints.knees[side], joints.hip_right, 1.8, 0.6, TROUSERS);
-        bone(joints.knees[side], joints.ankles[side], joints.hip_right, 1.4, 0.4, TROUSERS);
+        let (hip, knee, ankle) = (joints.hip_joints[side], joints.knees[side], joints.ankles[side]);
+        let across = across(hip, knee, ankle, joints.hip_right, -1.0);
+        put(parts.thigh, hip, hip - knee, across);
+        put(parts.shin, knee, knee - ankle, across);
+        let right = unit(across - joints.feet[side] * across.dot(joints.feet[side]));
+        put(parts.shoe, ankle, shoe_up(joints.feet[side], right), right);
     }
     let up = unit(joints.neck - joints.hips);
-    bone(joints.neck, joints.hips + up * 1.0, joints.chest_right, 2.9, 0.0, shirt);
-    for side in 0..2 {
-        let foot = joints.feet[side];
-        let right = unit(joints.hip_right - foot * joints.hip_right.dot(foot));
-        let (level, sole) = shoe(foot, right);
-        d.block(joints.ankles[side] + level * 0.6 - sole * 0.4, vec3(2.9, 1.5, 0.95), SHOES).orient(turned(sole, right)).tag("runner", tag);
-    }
-    let across = unit(joints.chest_right);
-    d.block(lerp(joints.neck, joints.hips, 0.32), vec3(2.6, 4.4, 3.4), shirt).orient(turned(up, across)).tag("runner", tag);
-    d.block(joints.hips, vec3(2.5, 3.4, 2.0), TROUSERS).orient(turned(up, joints.hip_right)).tag("runner", tag);
-    let side = unit(cross(joints.crown, joints.face));
-    let head = turned(joints.crown, side);
-    d.block(joints.neck + joints.crown * 1.8, vec3(2.8, 2.6, 2.9), SKIN).orient(head).tag("runner", tag);
-    d.block(joints.neck + joints.crown * 3.3 - joints.face * 0.3, vec3(3.0, 3.0, 0.9), TROUSERS).orient(head).tag("runner", tag);
+    put(parts.chest, joints.neck, up, joints.chest_right);
+    put(parts.hips, joints.hips, up, joints.hip_right);
+    put(parts.head, joints.neck, joints.crown, unit(cross(joints.crown, joints.face)));
+}
+
+/// The way across a limb that bends from `a` over `b` to `c`, its far end `forward` of
+/// the bend for 1 and behind it for −1, or `right` where it is straight.
+fn across(a: Vec3, b: Vec3, c: Vec3, right: Vec3, forward: f32) -> Vec3 {
+    let bent = cross(b - a, c - b) * -forward;
+    let sure = (bent.length() / 3.0).min(1.0);
+    unit(unit(right) * (1.0 - sure) + unit(bent) * sure)
 }

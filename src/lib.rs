@@ -21,6 +21,7 @@ pub mod gait;
 pub mod geom;
 pub mod ledge;
 pub mod marks;
+pub mod people;
 pub mod pose;
 pub mod runner;
 pub mod shapes;
@@ -383,6 +384,7 @@ impl Game for World {
     /// file there that this list leaves out.
     const ASSETS: &'static [AssetFile<'static>] = &[
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
+        AssetFile { name: "people.mesh", bytes: include_bytes!("../assets/people.mesh") },
         AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
     ];
 

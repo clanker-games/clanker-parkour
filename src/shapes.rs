@@ -43,12 +43,20 @@ pub const HEAP: (f32, f32) = (32.0, 20.0);
 pub const HULL: (f32, f32, f32) = (92.0, 28.0, 15.0);
 
 /// A face's key, and how much lighter than it, in points of a hundred.
-type Skin = (char, i32);
+pub(crate) type Skin = (char, i32);
 
-struct Shape {
-    name: &'static str,
-    corners: Vec<Vec3>,
-    faces: Vec<([usize; 3], Skin)>,
+/// A key of a shape's own, the palette's it stands for, the turn of its hue and how
+/// much lighter it is.
+pub(crate) type Paint = (char, char, i32, i32);
+
+/// A solid of a mesh file.
+pub(crate) struct Shape {
+    pub name: &'static str,
+    pub corners: Vec<Vec3>,
+    pub faces: Vec<([usize; 3], Skin)>,
+    /// Keys of its own that stand for one of the palette's, its hue turned by so many
+    /// degrees and so much lighter.
+    pub paints: Vec<Paint>,
 }
 
 /// To a hundredth, as the file has it.
@@ -60,7 +68,7 @@ fn tidy(v: Vec3) -> Vec3 {
 /// A shape by rings of as many corners each, from the lowest up, closed by a corner
 /// under the first and one over the last. `skin` gives a face's by the ring it goes
 /// up from, 0 for the bottom, and its place round it.
-fn rings(name: &'static str, foot: Vec3, rings: &[Vec<Vec3>], top: Vec3, mut skin: impl FnMut(usize, usize) -> Skin) -> Shape {
+pub(crate) fn rings(name: &'static str, foot: Vec3, rings: &[Vec<Vec3>], top: Vec3, mut skin: impl FnMut(usize, usize) -> Skin) -> Shape {
     let sides = rings[0].len();
     let mut corners = vec![tidy(foot), tidy(top)];
     for ring in rings {
@@ -78,7 +86,7 @@ fn rings(name: &'static str, foot: Vec3, rings: &[Vec<Vec3>], top: Vec3, mut ski
         }
         faces.push(([1, at(rings.len() - 1, k), at(rings.len() - 1, k + 1)], skin(rings.len(), k)));
     }
-    Shape { name, corners, faces }
+    Shape { name, corners, faces, paints: Vec::new() }
 }
 
 /// The way of corner `k` of `sides` round a ring, moved on by `off` of a side.
@@ -224,7 +232,7 @@ fn round(name: &'static str, sides: usize, radius: f32, height: f32, lid: f32, k
             ([a, b + 1, a + 1], (keys[0], 0)),
         ]);
     }
-    Shape { name, corners, faces }
+    Shape { name, corners, faces, paints: Vec::new() }
 }
 
 fn roof() -> Shape {
@@ -239,7 +247,7 @@ fn roof() -> Shape {
         ([3, 2, 5], ('r', 0)), ([3, 5, 4], ('r', 0)),
         ([0, 3, 4], ('m', 0)), ([1, 2, 5], ('m', 0)),
     ];
-    Shape { name: "roof", corners, faces }
+    Shape { name: "roof", corners, faces, paints: Vec::new() }
 }
 
 fn all() -> Vec<Shape> {
@@ -280,17 +288,23 @@ fn all() -> Vec<Shape> {
 
 /// The mesh file.
 pub fn text() -> String {
-    let mut out = String::from(
-        "# The town's shapes that are no box, each a solid of a scene. Written by\n\
-         # `cargo run -q --example shapes` from src/shapes.rs: change that.\n",
-    );
-    for shape in all() {
+    let head = "# The town's shapes that are no box, each a solid of a scene. Written by\n\
+                # `cargo run -q --example shapes` from src/shapes.rs: change that.\n";
+    written(head, all())
+}
+
+/// Shapes as the text of a mesh file, under `head`.
+pub(crate) fn written(head: &str, shapes: Vec<Shape>) -> String {
+    let mut out = String::from(head);
+    for shape in shapes {
         out += &format!("\nsolid {}\n", shape.name);
         for (index, at) in shape.corners.iter().enumerate() {
             out += &format!("corner c{index} {} {} {}\n", at.x, at.y, at.z);
         }
         for ([a, b, c], (key, light)) in shape.faces {
-            let nudge = if light == 0 { String::new() } else { format!(" nudge 0 {light}") };
+            let (key, hue, light) = (shape.paints.iter().find(|paint| paint.0 == key))
+                .map_or((key, 0, light), |&(_, of, hue, more)| (of, hue, light + more));
+            let nudge = if light == 0 && hue == 0 { String::new() } else { format!(" nudge {hue} {light}") };
             out += &format!("triangle c{a} c{b} c{c} {key}{nudge}\n");
         }
     }

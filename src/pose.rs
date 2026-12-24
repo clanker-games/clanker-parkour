@@ -22,8 +22,8 @@ pub const FOREARM: f32 = 2.6;
 pub const SPINE: f32 = 4.9;
 /// How far each hip and each shoulder is to its side, and the shoulders under the neck.
 pub const HIP_OUT: f32 = 1.1;
-pub const SHOULDER_OUT: f32 = 2.3;
-pub const SHOULDER_DOWN: f32 = 0.6;
+pub const SHOULDER_OUT: f32 = 2.08;
+pub const SHOULDER_DOWN: f32 = 0.7;
 /// From the ankle to the ball of the foot, down on the sole: ahead, and down.
 pub const BALL: (f32, f32) = (1.55, 0.85);
 /// How far that is.
@@ -437,6 +437,20 @@ fn flying(rise: f32, lead: usize, speed: f32, time: u32) -> Pose {
     pose
 }
 
+/// Off a hold and up or along the wall, with both hands out for the next one.
+fn reaching(rise: f32, lead: usize) -> Pose {
+    let up = ease(-20.0, 40.0, rise);
+    let mut pose = Pose::trunk(vec3(-0.2, 0.0, 7.4), mix(0.02, 0.12, up), 0.0, 0.0, 0.0);
+    pose.face = unit(vec3(1.0, 0.0, 0.5));
+    pose.crown = unit(vec3(-0.35, 0.0, 1.0));
+    let other = 1 - lead;
+    pose.step(lead, vec3(1.7, SIDES[lead] * 1.1, mix(1.6, 3.6, up)), 0.3);
+    pose.step(other, vec3(mix(0.2, -1.2, up), SIDES[other] * 1.1, mix(1.5, 0.9, up)), mix(0.5, 1.1, up));
+    pose.arm(lead, 2.55, 0.12, 0.35, 0.0);
+    pose.arm(other, 2.2, 0.15, 0.6, 0.0);
+    pose
+}
+
 /// Where each of two hands is on an edge as the body's middle goes `along` it: each stays
 /// where it holds while the other goes on. How far from the middle, and how far up off it.
 pub fn hand_over(along: f32) -> [(f32, f32); 2] {
@@ -625,6 +639,7 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
             };
             (stood.toward(&goes, moves), down)
         }
+        Mode::Air if runner.wall.is_some() => (reaching(runner.vel.z, gait.lead()), air),
         Mode::Air => (flying(runner.vel.z, gait.lead(), runner.vel.ground().length(), gait.since), air),
         Mode::Hang { ledge, along, round } => {
             let Some(hands) = edge_hands(place, ledge, along, round) else {

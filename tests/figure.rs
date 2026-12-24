@@ -22,6 +22,12 @@ fn frames(start: Start, script: &str) -> Vec<(Runner, Joints, [bool; 2])> {
         .collect()
 }
 
+#[test]
+fn the_mesh_file_is_what_the_code_gives() {
+    let file = include_str!("../assets/people.mesh").replace("\r\n", "\n");
+    assert!(file == parkour::people::text(), "run `cargo run -q --example shapes`");
+}
+
 fn ball(joints: &Joints, side: usize) -> Vec3 {
     joints.ankles[side] + joints.feet[side] * FOOT
 }
