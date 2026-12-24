@@ -51,7 +51,7 @@ fn main() {
         let toward: f32 = one.split(',').nth(3).expect("a way to face").parse().expect("degrees");
         let floor = town().solids.floor(at, 60.0).expect("a floor under them").at;
         let runner = Runner::new(floor, toward.to_radians());
-        figure::draw(&mut d, &runner, &Gait::new(&runner, town().place()), seat, true);
+        figure::draw(&mut d, &runner, &Gait::new(&runner, town().place()), &parkour::look::FIRST[seat % 4], seat % 4, true);
     }
     if std::env::var_os("LEDGES").is_some() {
         marks::draw(&mut d, town(), at, None);

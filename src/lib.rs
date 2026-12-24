@@ -10,7 +10,10 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use areas::Area;
+use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
+use look::Look;
+use menu::Menu;
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use town::{Town, town};
 
@@ -20,13 +23,17 @@ pub mod build;
 pub mod details;
 pub mod dive;
 pub mod dress;
+pub mod drill;
+pub mod drills;
 pub mod fall;
 pub mod figure;
 pub mod gait;
 pub mod geom;
 pub mod home;
 pub mod ledge;
+pub mod look;
 pub mod marks;
+pub mod menu;
 pub mod people;
 pub mod pose;
 pub mod pose_dive;
@@ -58,6 +65,9 @@ const TILT: (f32, f32) = (-1.2, 1.2);
 /// A runner this far down has left the town.
 const FALLEN: f32 = -120.0;
 
+/// Steps the picture is white after one is somewhere else at once.
+pub(crate) const FLASH: u32 = 18;
+
 const HUD_INK: Color = Color::hex(0xff_f4_d8);
 const BAR: HintBar = HintBar { actions: World::ACTIONS, ..HintBar::new(Rect::new(0.0, 349.0, 640.0, 11.0)) };
 
@@ -65,6 +75,8 @@ pub const DROP: Act = Act::of(World::ACTIONS, "drop");
 pub const LEDGES: Act = Act::of(World::ACTIONS, "ledges");
 pub const VIEW: Act = Act::of(World::ACTIONS, "view");
 pub const SPRINT: Act = Act::of(World::ACTIONS, "sprint");
+pub const USE: Act = Act::of(World::ACTIONS, "use");
+pub const HOME: Act = Act::of(World::ACTIONS, "home");
 
 /// The keys that drop begins on, the first the one a hint names. In a browser Ctrl with
 /// W, which is the way ahead, shuts the page, and a page is not asked: there it is C
@@ -235,10 +247,19 @@ pub enum Event {
     GotUp { seat: u32 },
     Dived { seat: u32 },
     WentUnder { seat: u32 },
-    /// They fell out of the town and are back at the start.
+    /// They fell out of the town and are back at the start, or of a training place and are
+    /// back where they began.
     Returned { seat: u32 },
     Joined { seat: u32 },
     Left { seat: u32 },
+    /// The mirror or the computer is on.
+    Opened { seat: u32 },
+    /// What they have on is not what it was.
+    Dressed { seat: u32 },
+    WentTo { seat: u32, drill: u32 },
+    /// All of a training place is done.
+    Learned { seat: u32, drill: u32 },
+    WentHome { seat: u32 },
 }
 
 /// A player in the match.
@@ -247,6 +268,7 @@ pub struct Seat {
     pub runner: Runner,
     /// How its body is held, which is only seen.
     pub gait: Gait,
+    pub look: Look,
     /// The way the view faces, and how far it tilts down.
     pub heading: f32,
     pub tilt: f32,
@@ -254,6 +276,26 @@ pub struct Seat {
     pub shows: bool,
     /// Whether they have touched a button: until then friends do not see them.
     pub here: bool,
+    /// What they are choosing at home, if anything.
+    pub menu: Option<Menu>,
+    /// Whether buttons held since a menu closed are still to be let go of.
+    pub hush: bool,
+    /// The training place they are at, and how they get on there.
+    pub run: Option<Drill>,
+    /// The training places they have been through, a bit for each.
+    pub learnt: u16,
+    /// Steps the picture is still white for, and steps a second press still goes home for.
+    pub flash: u32,
+    pub asks: u32,
+}
+
+/// What stays from one evening to the next for one who plays alone.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Kept {
+    pub look: Look,
+    /// By their names, as a later game may have more of them.
+    #[serde(default)]
+    pub learnt: Vec<String>,
 }
 
 /// The whole state of the game. The town is no part of it.
@@ -276,12 +318,35 @@ impl Seat {
         Seat {
             gait: Gait::new(&runner, town().place()),
             runner,
+            look: look::FIRST[seat % SEATS],
             heading,
             tilt: 0.15,
             view: tuning.view,
             shows: tuning.show_ledges,
             here: false,
+            menu: None,
+            hush: false,
+            run: None,
+            learnt: 0,
+            flash: 0,
+            asks: 0,
         }
+    }
+
+    /// Is somewhere else at once, facing and looking a way.
+    pub(crate) fn put(&mut self, at: Vec3, heading: f32) {
+        self.runner = Runner::new(at, heading);
+        self.gait = Gait::new(&self.runner, self.place());
+        (self.heading, self.tilt) = (heading, 0.15);
+    }
+
+    /// What stands round them: the town, or a training place.
+    pub fn town(&self) -> &'static Town {
+        town_of(self.drill())
+    }
+
+    pub fn place(&self) -> runner::Place<'static> {
+        place_of(self.drill())
     }
 
     fn want(&self, input: &Input) -> Want {
@@ -300,7 +365,11 @@ impl Seat {
         self.runner.shown() + vec3(0.0, 0.0, 13.0 - 6.5 * self.runner.low)
     }
 
-    pub fn camera(&self, town: &Town, tuning: &Tuning) -> Camera3 {
+    pub fn camera(&self, tuning: &Tuning) -> Camera3 {
+        if let Some((camera, _)) = menu::before_the_mirror(self) {
+            return camera;
+        }
+        let town = self.town();
         let (head, looks) = (self.head(), self.looks());
         let eye = match self.view {
             View::Eyes => head,
@@ -337,7 +406,9 @@ impl World {
     /// Opens the scene as an eye at `camera` sees it, for seat `index`, who does not
     /// see their own body in a view through their eyes. It is left open.
     pub fn draw_scene(&self, camera: &Camera3, index: usize, d: &mut DrawList) {
-        let town = town();
+        let own = self.seat(index);
+        let drill = own.and_then(Seat::drill);
+        let town = town_of(drill);
         let horizon = self.tuning.bg_color;
         d.clear(horizon);
         d.scene(*camera)
@@ -348,22 +419,42 @@ impl World {
             .sky(Color::hex(0x6f_a8_dc), horizon)
             .shadows(SHADOW_REACH);
         town.draw(d, camera.from, self.tick);
-        dress::draw_far(d, self.tick);
-        home::draw(d, camera.from, self.tick);
+        match drill {
+            Some(at) => drill::draw(d, at, own.and_then(|own| own.run.as_ref()), self.tick),
+            None => {
+                dress::draw_far(d, self.tick);
+                home::draw(d, camera.from, self.tick);
+            }
+        }
         for (other, player) in self.seats.iter().enumerate() {
             let Some(player) = player else {
                 continue;
             };
-            if other != index && !player.here {
+            if other != index && !player.here || player.drill() != drill {
+                continue;
+            }
+            // One at the mirror turns before their own eyes, and stands still for all others.
+            if let Some((_, turn)) = menu::before_the_mirror(player).filter(|_| other == index) {
+                let (mut runner, mut gait) = (player.runner.clone(), player.gait.clone());
+                (runner.heading, gait.facing) = (turn, turn);
+                figure::draw(d, &runner, &gait, &player.look, other, true);
+                continue;
+            }
+            // Nor does a friend stand between them and the eye that looks out of it.
+            let near = (player.runner.pos + vec3(0.0, 0.0, 8.0) - camera.from).length() < 17.0;
+            if near && other != index && own.is_some_and(|own| menu::before_the_mirror(own).is_some()) {
                 continue;
             }
             let whole = other != index || player.view == View::Behind;
-            figure::draw(d, &player.runner, &player.gait, other, whole);
+            figure::draw(d, &player.runner, &player.gait, &player.look, other, whole);
         }
     }
 
     fn hints(&self, seat: &Seat) -> Vec<Hint> {
-        let town = town();
+        if let Some(menu) = &seat.menu {
+            return BAR.fit(menu::hints(menu));
+        }
+        let town = seat.town();
         let mut hints = Vec::new();
         match seat.runner.mode {
             Mode::Hang { ledge, .. } => {
@@ -405,8 +496,13 @@ impl World {
                 hints.push(Hint::key("{drop}", if slides { "slide" } else { "hang from an edge" }));
             }
         }
-        hints.push(Hint::key("{ledges}", "show ledges"));
-        hints.push(Hint::key("{view}", "view"));
+        if seat.run.is_some() {
+            hints.push(Hint::key("{use}", "again"));
+            hints.push(Hint::key("{home}", "home"));
+        } else {
+            hints.push(Hint::key("{ledges}", "show ledges"));
+            hints.push(Hint::key("{view}", "view"));
+        }
         BAR.fit(hints)
     }
 }
@@ -434,6 +530,8 @@ impl Game for World {
         Action::new("ledges", "Show ledges").key(Bind::Tab).pad(Bind::PadNorth),
         Action::new("view", "Change the view").key(Bind::V).pad(Bind::PadRB),
         Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
+        Action::new("use", "Use the mirror or the computer").key(Bind::E).pad(Bind::PadWest),
+        Action::new("home", "Go home").key(Bind::H).pad(Bind::PadLB),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
@@ -473,25 +571,40 @@ impl Game for World {
             std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
         self.tick = self.tick.wrapping_add(1);
         self.comings_and_goings(&inputs, events);
-        let place = town().place();
         let mut did = Vec::new();
         for (index, input) in inputs.iter().enumerate() {
             let pressed = input.newly_pressed(&self.prev_inputs[index]);
             self.prev_inputs[index] = *input;
+            let others = self.others(index);
             let Some(seat) = &mut self.seats[index] else {
                 continue;
             };
             let id = index as u32;
-            let speed = self.tuning.look_speed;
-            seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
-            seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
-            seat.shows ^= pressed.held(LEDGES);
-            if pressed.held(VIEW) {
-                seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
+            seat.flash = seat.flash.saturating_sub(1);
+            if seat.menu.is_none() {
+                let speed = self.tuning.look_speed;
+                seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
+                seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
+                seat.shows ^= pressed.held(LEDGES);
+                if pressed.held(VIEW) {
+                    seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
+                }
             }
-            let want = seat.want(input);
-            seat.here |= want != Want::default();
+            seat.chooses(index, input, &pressed, &others, events);
+            // One in a menu stands, and what is held as it closes is no press for a move.
+            let mut want = if seat.menu.is_some() { Want::default() } else { seat.want(input) };
+            seat.hush &= want.jump || want.drop || want.sprint;
+            if seat.hush {
+                want = Want { go: want.go, ..Want::default() };
+            }
+            if !seat.here && want != Want::default() {
+                // Friends see them from here on, and no two of them in tops of one color.
+                seat.here = true;
+                seat.look = seat.look.apart(&others);
+            }
+            let place = seat.place();
             seat.runner.step(place, &self.tuning.moves, want, &mut did);
+            let went = did.clone();
             events.extend(did.drain(..).map(|did| match did {
                 Did::Jumped => Event::Jumped { seat: id },
                 Did::Landed { speed } => Event::Landed { seat: id, speed },
@@ -512,13 +625,13 @@ impl Game for World {
                 Did::Dived => Event::Dived { seat: id },
                 Did::WentUnder => Event::WentUnder { seat: id },
             }));
-            if seat.runner.pos.z < FALLEN {
+            if seat.run.is_none() && seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
-                seat.runner = Runner::new(pos, heading);
-                seat.gait = Gait::new(&seat.runner, place);
+                seat.put(pos, heading);
                 events.push(Event::Returned { seat: id });
             }
-            seat.gait.step(&seat.runner, place);
+            seat.drills(index, &went, events);
+            seat.gait.step(&seat.runner, seat.place());
         }
     }
 
@@ -527,26 +640,54 @@ impl Game for World {
     }
 
     fn draw_seat(&self, seat: u32, d: &mut DrawList) {
-        let town = town();
         let index = seat as usize;
         let (camera, own) = match self.seat(index) {
-            Some(own) => (own.camera(town, &self.tuning), Some(own)),
-            None => (Seat::new(index, &self.tuning).camera(town, &self.tuning), None),
+            Some(own) => (own.camera(&self.tuning), Some(own)),
+            None => (Seat::new(index, &self.tuning).camera(&self.tuning), None),
         };
         self.draw_scene(&camera, index, d);
-        if let Some(own) = own.filter(|own| own.shows) {
-            marks::draw(d, town, own.runner.pos, own.runner.ledge());
+        if let Some(own) = own.filter(|own| own.shows && own.menu.is_none()) {
+            marks::draw(d, own.town(), own.runner.pos, own.runner.ledge());
         }
         d.end_scene();
 
         if let Some(own) = own {
+            if own.flash > 0 {
+                let white = 255 * own.flash / FLASH;
+                d.rect(canvas_rect(CANVAS_SIZE), Color::rgba(255, 250, 238, white.min(255) as u8)).tag("flash", 0);
+            }
+            match own.menu {
+                Some(_) => menu::draw(self, index, d),
+                None => menu::told(own, &camera, d),
+            }
             BAR.draw(&self.hints(own), d);
-            if own.shows {
+            if own.shows && own.menu.is_none() {
+                let town = own.town();
                 marks::key(d);
                 let said = format!("{} LEDGES FOUND", town.ledges.len());
                 d.text(vec2(8.0, 8.0), &said, HUD_INK).tag("hud", 0);
             }
         }
+    }
+
+    fn saves(event: &Event) -> bool {
+        matches!(event, Event::Dressed { .. } | Event::Learned { .. })
+    }
+
+    /// What the first player has on and has learnt, who is the one who plays alone: a match
+    /// writes no save and begins from none.
+    fn save(&self) -> Option<Save> {
+        let seat = self.seat(0)?;
+        Some(Save::of(&Kept { look: seat.look, learnt: drill::names(seat.learnt) }))
+    }
+
+    fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        let kept: Kept = save.read()?;
+        let mut world = World::new(seed, tuning);
+        if let Some(seat) = &mut world.seats[0] {
+            (seat.look, seat.learnt) = (kept.look.mended(), drill::learnt(&kept.learnt));
+        }
+        Ok(world)
     }
 
     fn set_tuning(&mut self, tuning: Tuning) {
@@ -556,11 +697,23 @@ impl Game for World {
     /// Every runner is somewhere, holds a ledge the town has and hangs right under
     /// it, and has their body in nothing.
     fn check_invariants(&self) -> Result<(), String> {
-        let town = town();
         for (index, seat) in self.seats.iter().enumerate() {
             let Some(seat) = seat else {
                 continue;
             };
+            let town = seat.town();
+            if !seat.look.is_whole() {
+                return Err(format!("player {index} has something on that there is not: {:?}", seat.look));
+            }
+            if seat.here && seat.look.is_as(&self.others(index)) {
+                return Err(format!("player {index} has a top of a friend's color: {:?}", seat.look));
+            }
+            if let Some(run) = &seat.run {
+                run.lessons.check(run.lesson())?;
+            }
+            if seat.menu.as_ref().is_some_and(|menu| seat.run.is_some() || menu.row > 64) {
+                return Err(format!("player {index} is in a menu they cannot be in: {:?}", seat.menu));
+            }
             let runner = &seat.runner;
             let (pos, vel) = (runner.pos, runner.vel);
             if !(pos.is_finite() && vel.is_finite()) {
@@ -617,11 +770,32 @@ impl Game for World {
         goals.reach("on_their_front", matches!(runner.mode, Mode::Crawl { .. }));
         goals.reach("under_and_through", matches!(runner.mode, Mode::Under { .. }));
         goals.reach("down", matches!(runner.mode, Mode::Down { .. }));
-        goals.reach("on_a_roof", runner.mode == Mode::Ground && runner.pos.z > 60.0);
+        goals.reach("on_a_roof", seat.run.is_none() && runner.mode == Mode::Ground && runner.pos.z > 60.0);
+        let at = |thing| seat.menu.as_ref().is_some_and(|menu| menu.thing == thing);
+        goals.reach("at_the_mirror", at(home::Thing::Mirror));
+        goals.reach("at_the_computer", at(home::Thing::Computer));
+        goals.reach("in_a_training_place", seat.run.is_some());
+        goals.reach("further_in_a_training_place", seat.run.as_ref().is_some_and(|run| run.at() > 0));
     }
 
-    /// A stretch of running at things, with a jump, a drop and a look round.
+    /// A stretch of running at things, with a jump, a drop and a look round, or a step in a
+    /// menu that is open.
     fn next_move(&self, rng: &mut Rng) -> Option<Move> {
+        let seat = self.seat(0)?;
+        let is_script = |script: &str| {
+            let script = Script::parse_for::<World>(script).unwrap_or_else(|error| panic!("a move is a script: {error:?}"));
+            Some(Move::new(script))
+        };
+        if seat.menu.is_some() {
+            let press = ["up", "down", "down", "left", "right", "right", "a", "use"];
+            return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
+        }
+        if seat.near().is_some() && rng.chance(0.5) {
+            return is_script("use:2 wait:2");
+        }
+        if rng.chance(0.02) {
+            return is_script("home:2 wait:6 home:2 wait:2");
+        }
         let held = [
             "up", "up", "up", "up+a", "up+a", "up+left", "up+right", "left", "right", "down", "a", "left+a",
             "right+a", "down+a", "drop", "up+drop", "up+sprint", "up+sprint", "up+sprint+a", "up+sprint+drop",
@@ -635,8 +809,6 @@ impl Game for World {
         } else {
             format!("{turn}{}:{} wait", held[rng.index(held.len())], rng.range_i32(2, 70))
         };
-        let script = Script::parse_for::<World>(&script)
-            .unwrap_or_else(|error| panic!("a stretch of running is a script: {error:?}"));
-        Some(Move::new(script))
+        is_script(&script)
     }
 }

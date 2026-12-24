@@ -186,6 +186,8 @@ What says nothing is easy, and is done at a run.
 
 The park has all of them within a few steps, and is the place to learn them. With the park ahead, the three gates are to the right of its start. To the left are the two letter boxes, slots of 1 m and 0.9 m to dive through with a roll between, and behind the painted wall three frames, each a bar over a low wall, to go under feet first.
 
+The computer at home has a lesson for each of them, `docs/home.md`.
+
 To try a fall: `start = "tower"` and climb, or `site`, whose floors are at 24, 48, 72 and 96, so the first two are free, and the others want a roll.
 
 How far each gets one, from edge to edge, at a sprint, at a full run, at nine tenths of it and at three quarters:

@@ -15,9 +15,10 @@ use std::time::{Duration, Instant};
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
 use parkour::areas::By;
+use parkour::home::Thing;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, SEATS, SPRINT, Start, Tuning, World};
+use parkour::{DROP, Event, HOME, SEATS, SPRINT, Start, Tuning, USE, World};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -301,6 +302,49 @@ fn four_friends_dive_and_go_under_bars_on_one_world() {
     }
     println!("{} dives, {} ways under a bar, {} rolls, {} falls", all.dives, all.unders, all.rolls, all.falls);
     assert!(all.dives > 100 && all.unders > 10 && all.rolls > 30 && all.falls > 30);
+}
+
+/// What a seat holds who is at the mirror or the computer: opens it, goes about in it by keys
+/// and by the mouse, goes to a training place or leaves, runs and jumps there and goes home.
+fn at_home(seat: u32, frame: u64, by: u64) -> Input {
+    let at = frame + u64::from(seat) * 23 + by;
+    let phase = at % 260;
+    let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+    match phase {
+        4..8 => act(USE),
+        12..70 if seat.is_multiple_of(2) => Input { look: (((at * 7 % 41) as i16) - 20, ((at * 11 % 31) as i16) - 14), mouse_left: at.is_multiple_of(9), ..Input::NONE },
+        12..70 => Input { down: at % 8 < 3, right: at % 14 > 9, ..Input::NONE },
+        74..78 => Input { a: true, ..Input::NONE },
+        90..220 => with_sprint(Input { up: true, a: at % 50 < 6, ..Input::NONE }),
+        230..234 | 240..244 => act(HOME),
+        _ => Input::NONE,
+    }
+}
+
+#[test]
+fn four_friends_dress_and_train_on_one_world() {
+    let (mut dressed, mut went) = (0, 0);
+    for by in [0, 9, 31] {
+        let mut world = World::new(1, Tuning::default());
+        world.step_players(&[Input { up: true, ..Input::NONE }; SEATS], &mut Vec::new());
+        for (index, seat) in world.seats.iter_mut().enumerate() {
+            let seat = seat.as_mut().expect("four are in");
+            let (at, heading) = Thing::ALL[index / 2].stand();
+            seat.runner = Runner::new(at, heading);
+            seat.heading = heading;
+        }
+        let (friends, state, _) = one_world(world.clone(), (at_home, by), 4, 700, 60);
+        let mut events = Vec::new();
+        for inputs in &friends[0].settled {
+            world.step_players(inputs, &mut events);
+        }
+        dressed += events.iter().filter(|event| matches!(event, Event::Dressed { .. })).count();
+        went += events.iter().filter(|event| matches!(event, Event::WentTo { .. })).count();
+        let sent = serde_json::to_string(&state).unwrap().len();
+        assert!(sent < 12_000, "the state is {sent} bytes");
+    }
+    println!("dressed {dressed} times, went to a training place {went} times");
+    assert!(dressed >= 2 && went >= 8);
 }
 
 #[test]

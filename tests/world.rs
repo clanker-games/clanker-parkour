@@ -37,6 +37,28 @@ fn a_climb_is_the_same_twice_and_from_any_frame() {
     assert!(caught >= 3, "{:?}", runner.events());
 }
 
+/// To the computer, the second of its list, a run and a jump there, and home again.
+const TRAINS: &str = "down:14 right:34 wait:6 use:2 wait:30 down:2 wait:4 a:2 wait:10 up:52 up+a:4 up:30 wait:20 home:2 wait:20";
+
+#[test]
+fn a_time_at_a_training_place_is_the_same_twice_and_from_any_frame() {
+    let run = run(Start::Home, TRAINS);
+    check_determinism(&run).unwrap_or_else(|error| panic!("{error:?}"));
+    check_restore(&run).unwrap_or_else(|error| panic!("{error:?}"));
+    let mut runner = run.runner();
+    let mut drawn = 0;
+    for frame in (0..=run.end()).step_by(6) {
+        runner.run_to(frame);
+        let mut list = DrawList::new();
+        runner.state().draw(&mut list);
+        check_gpu::<World>(&list).unwrap_or_else(|why| panic!("frame {frame}: {why}"));
+        drawn += usize::from(runner.state().seats[0].as_ref().unwrap().run.is_some());
+    }
+    let events: Vec<&Event> = runner.events().iter().map(|event| &event.event).collect();
+    assert!(events.contains(&&Event::WentTo { seat: 0, drill: 1 }) && events.contains(&&Event::WentHome { seat: 0 }), "{events:?}");
+    assert!(drawn > 10);
+}
+
 /// The street, and a run and a jump into each area.
 fn areas_too() -> Vec<(Start, &'static str)> {
     let mut runs = vec![(Start::Wall, CLIMB), (Start::Street, "up:90 ledges up:30"), (Start::Roof, "drop:2 wait:60")];

@@ -21,7 +21,7 @@ From all of it together, and what was built by:
 
 ## The areas
 
-To begin in one, put its name at `start` in `tuning.toml`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge. The places made for a vault, a wall run or a swing, two or so in each area, are in the table of `docs/moves.md`, "Where to try each".
+To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins at home, at the east end of the street: `docs/home.md`. Everything is reached on foot from the street too. Lines are named in the code by `b.line`, and gaps are from edge to edge. The places made for a vault, a wall run or a swing, two or so in each area, are in the table of `docs/moves.md`, "Where to try each".
 
 **Easy is for a run, and hard and wild are for a sprint.** An easy line is made at three quarters of a run. A hard one is not made at a run at all, and at a sprint there is an eighth to a third of a second to press jump in. A wild one leaves a tenth or less, 2 to 7 steps. No place is behind a hard line alone: everything named is got to at a run too, by a longer way.
 

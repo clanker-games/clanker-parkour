@@ -5,7 +5,7 @@ use engine::prelude::*;
 
 use crate::gait::Gait;
 use crate::geom::{cross, unit};
-use crate::people::PEOPLE;
+use crate::look::{Look, Worn};
 use crate::pose::{BALL, FOOT, FOREARM, Frame, HIP_OUT, Pose, SHIN, SPINE, THIGH, UPPER_ARM};
 use crate::runner::Runner;
 
@@ -81,7 +81,7 @@ impl Joints {
 }
 
 /// A turn that has a thing's own z go `up` and its y as near to `right` as that lets it.
-fn turned(up: Vec3, right: Vec3) -> Turn3 {
+pub(crate) fn turned(up: Vec3, right: Vec3) -> Turn3 {
     let z = unit(up);
     let x = unit(cross(right, z));
     let y = cross(z, x);
@@ -109,24 +109,36 @@ fn shoe_up(foot: Vec3, right: Vec3) -> Vec3 {
     unit(cross(foot, right)) * (BALL.0 / FOOT) - foot * (BALL.1 / FOOT)
 }
 
-/// Draws a runner, or of one's own seen through its eyes only the arms.
-pub fn draw(d: &mut DrawList, runner: &Runner, gait: &Gait, seat: usize, whole: bool) {
-    body(d, &Joints::of(&gait.shown, &gait.frame(runner)), seat, whole);
+/// Draws a runner of a look, or of one's own seen through its eyes only the arms.
+pub fn draw(d: &mut DrawList, runner: &Runner, gait: &Gait, look: &Look, seat: usize, whole: bool) {
+    body(d, &Joints::of(&gait.shown, &gait.frame(runner)), &look.worn(), seat, whole);
 }
 
 /// Draws a body by its joints.
-pub fn body(d: &mut DrawList, joints: &Joints, seat: usize, whole: bool) {
-    let parts = &PEOPLE[seat % PEOPLE.len()];
-    let mut put = |name: &'static str, at: Vec3, up: Vec3, right: Vec3| {
-        d.solid(name, at).orient(turned(up, right)).tag("runner", seat as u32);
+pub fn body(d: &mut DrawList, joints: &Joints, worn: &Worn, seat: usize, whole: bool) {
+    each(joints, worn, whole, |name, at, turn| d.solid(name, at).orient(turn).tag("runner", seat as u32));
+}
+
+/// Draws the one who shows how a move goes: it gives light, and casts no shadow.
+pub fn ghost(d: &mut DrawList, joints: &Joints) {
+    each(joints, &crate::look::GHOST, true, |name, at, turn| d.solid(name, at).orient(turn).no_shadow().shine(0.55).tag("ghost", 0));
+}
+
+/// Every solid of a body, with its place and its turn.
+fn each(joints: &Joints, worn: &Worn, whole: bool, mut put: impl FnMut(&'static str, Vec3, Turn3)) {
+    let mut put_all = |names: &[Option<&'static str>], at: Vec3, up: Vec3, right: Vec3| {
+        let turn = turned(up, right);
+        for name in names.iter().flatten() {
+            put(name, at, turn);
+        }
     };
     for side in 0..2 {
         let (shoulder, elbow, wrist) = (joints.shoulders[side], joints.elbows[side], joints.wrists[side]);
         // Square to the bend of the arm, so its muscles and the thumb are where it bends to.
         let across = across(shoulder, elbow, wrist, joints.chest_right, 1.0);
-        put(parts.upper_arm, shoulder, shoulder - elbow, across);
-        put(parts.forearm, elbow, elbow - wrist, across);
-        put(parts.hand, wrist, elbow - wrist, across);
+        put_all(&worn.upper_arm, shoulder, shoulder - elbow, across);
+        put_all(&worn.forearm, elbow, elbow - wrist, across);
+        put_all(&worn.hand, wrist, elbow - wrist, across);
     }
     if !whole {
         return;
@@ -134,15 +146,15 @@ pub fn body(d: &mut DrawList, joints: &Joints, seat: usize, whole: bool) {
     for side in 0..2 {
         let (hip, knee, ankle) = (joints.hip_joints[side], joints.knees[side], joints.ankles[side]);
         let across = across(hip, knee, ankle, joints.hip_right, -1.0);
-        put(parts.thigh, hip, hip - knee, across);
-        put(parts.shin, knee, knee - ankle, across);
+        put_all(&[Some(worn.thigh)], hip, hip - knee, across);
+        put_all(&worn.shin, knee, knee - ankle, across);
         let right = unit(across - joints.feet[side] * across.dot(joints.feet[side]));
-        put(parts.shoe, ankle, shoe_up(joints.feet[side], right), right);
+        put_all(&[Some(worn.shoe)], ankle, shoe_up(joints.feet[side], right), right);
     }
     let up = unit(joints.neck - joints.hips);
-    put(parts.chest, joints.neck, up, joints.chest_right);
-    put(parts.hips, joints.hips, up, joints.hip_right);
-    put(parts.head, joints.neck, joints.crown, unit(cross(joints.crown, joints.face)));
+    put_all(&[Some(worn.chest)], joints.neck, up, joints.chest_right);
+    put_all(&[Some(worn.hips)], joints.hips, up, joints.hip_right);
+    put_all(&worn.head, joints.neck, joints.crown, unit(cross(joints.crown, joints.face)));
 }
 
 /// The way across a limb that bends from `a` over `b` to `c`, its far end `forward` of

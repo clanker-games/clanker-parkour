@@ -148,7 +148,8 @@ pub fn explore_over(
     let mut found = Found { places: vec![start], ways: vec![Vec::new()], stuck: Vec::new() };
     let mut keys: BTreeMap<Key, u32> = BTreeMap::new();
     keys.insert(key(start), 0);
-    let mut next = 0;
+    // What is out of here is got to and not gone on from, and has no say in which ways are tried.
+    let (mut next, mut gone_over) = (0, 0);
     // One who sprints can run as well, and gets to other places by it.
     let runs = Moves { sprint_speed: moves.run_speed, ..moves.clone() };
     let paces = if sprints(moves) { vec![&runs, moves] } else { vec![moves] };
@@ -169,7 +170,8 @@ pub fn explore_over(
             (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap, Try::Feet]),
             (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back, Try::Feet]),
         };
-        let turned = (next % 5) as f32 * 0.1;
+        let turned = (gone_over % 5) as f32 * 0.1;
+        gone_over += 1;
         for k in 0..ways {
             let way = Vec2::from_angle(std::f32::consts::TAU * k as f32 / ways as f32 + turned);
             let mut held = false;
