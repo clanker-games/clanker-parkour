@@ -28,6 +28,7 @@ fn main() {
         first = turn.to_radians();
         let seat = world.seats[0].as_mut().expect("the first seat");
         seat.runner = parkour::runner::Runner::new(vec3(x, y, z), first);
+        seat.gait = parkour::gait::Gait::new(&seat.runner, town().place());
         seat.heading = first;
     }
     let heading = first + side.to_radians();

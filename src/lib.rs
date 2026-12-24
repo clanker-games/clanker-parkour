@@ -10,15 +10,18 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use areas::Area;
+use gait::Gait;
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use town::{Town, town};
 
 pub mod areas;
 pub mod bar;
 pub mod figure;
+pub mod gait;
 pub mod geom;
 pub mod ledge;
 pub mod marks;
+pub mod pose;
 pub mod runner;
 pub mod shapes;
 pub mod town;
@@ -209,6 +212,8 @@ pub enum Event {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Seat {
     pub runner: Runner,
+    /// How its body is held, which is only seen.
+    pub gait: Gait,
     /// The way the view faces, and how far it tilts down.
     pub heading: f32,
     pub tilt: f32,
@@ -232,8 +237,10 @@ pub struct World {
 impl Seat {
     fn new(seat: usize, tuning: &Tuning) -> Seat {
         let (pos, heading) = tuning.start.slot(seat);
+        let runner = Runner::new(pos, heading);
         Seat {
-            runner: Runner::new(pos, heading),
+            gait: Gait::new(&runner, town().place()),
+            runner,
             heading,
             tilt: 0.15,
             view: tuning.view,
@@ -314,7 +321,7 @@ impl World {
                 continue;
             }
             let whole = other != index || player.view == View::Behind;
-            figure::draw(d, &player.runner, &town.ledges, other, whole);
+            figure::draw(d, &player.runner, &player.gait, other, whole);
         }
     }
 
@@ -440,8 +447,10 @@ impl Game for World {
             if seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
                 seat.runner = Runner::new(pos, heading);
+                seat.gait = Gait::new(&seat.runner, place);
                 events.push(Event::Returned { seat: id });
             }
+            seat.gait.step(&seat.runner, place);
         }
     }
 

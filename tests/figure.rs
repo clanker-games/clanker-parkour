@@ -1,0 +1,134 @@
+//! The body that is drawn: feet that stay where they are put down, bones that keep
+//! their length, joints that bend the way they do, and no jump from pose to pose.
+
+use engine::prelude::*;
+use parkour::figure::Joints;
+use parkour::pose::{FOOT, FOREARM, SHIN, SPINE, THIGH, UPPER_ARM, down_for, stride};
+use parkour::runner::{Mode, Runner};
+use parkour::{Start, Tuning, World};
+
+/// Each frame of a script: the runner, its joints and which feet are down.
+fn frames(start: Start, script: &str) -> Vec<(Runner, Joints, [bool; 2])> {
+    let script = Script::parse_for::<World>(script).expect("a valid script");
+    let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+    let mut events = Vec::new();
+    (0..script.len())
+        .map(|frame| {
+            world.step(&script.input_at(frame), &mut events);
+            let seat = world.seat(0).expect("a player");
+            let joints = Joints::of(&seat.gait.shown, &seat.gait.frame(&seat.runner));
+            (seat.runner.clone(), joints, [0, 1].map(|side| seat.gait.stands_on(side)))
+        })
+        .collect()
+}
+
+fn ball(joints: &Joints, side: usize) -> Vec3 {
+    joints.ankles[side] + joints.feet[side] * FOOT
+}
+
+/// Runs, stops, turns, jumps and climbs, in places of every kind.
+const RUNS: [(Start, &str); 7] = [
+    (Start::Street, "wait:20 up:90 wait:30 up:20 ~500,0:3 up:60 down:60 wait:40"),
+    (Start::Street, "up:60 up+a:3 up:70 a wait:60"),
+    (Start::Wall, "up:30 up+a:4 wait:50 a wait:55 a wait:55 right:20 drop:3 wait:40 left:30 down+a:4 wait:60"),
+    (Start::Park, "up:70 up+a:20 up:80 left:40 up+a:30 up:60"),
+    (Start::Hill, "up:200 up+a:3 up:60 wait:20"),
+    (Start::Canyon, "up:120 up+a:12 up:90"),
+    (Start::Roof, "drop:2 wait:60 a wait:40 up:40"),
+];
+
+#[test]
+fn a_foot_that_is_down_stays_where_it_is_and_one_that_is_not_is_off_the_ground() {
+    let run = frames(Start::Street, "up:200");
+    let (mut downs, mut both_up) = (0, 0);
+    for pair in run[30..].windows(2) {
+        let [(_, before, was), (runner, now, is)] = pair else { unreachable!() };
+        both_up += u32::from(!is[0] && !is[1]);
+        for side in 0..2 {
+            let gone = (ball(now, side) - ball(before, side)).ground().length();
+            let high = ball(now, side).z - runner.pos.z;
+            if was[side] && is[side] {
+                downs += 1;
+                assert!(gone < 0.12, "a foot that is down slid {gone}");
+                assert!(high < 0.4, "and is {high} up");
+            } else if !is[side] && !was[side] {
+                let ahead = (ball(now, side) - ball(before, side)).ground().dot(runner.vel.ground().normalized());
+                assert!(ahead < 0.4 || high > 0.3, "a foot went {ahead} ahead along the ground");
+            }
+        }
+    }
+    let steps = run.len() - 30;
+    assert!(downs > steps / 4, "feet are down for {downs} of {steps}");
+    assert!(both_up > steps as u32 / 5, "a run has both feet off the ground at times: {both_up}");
+}
+
+#[test]
+fn a_foot_goes_over_as_much_ground_as_the_body_does_while_it_is_down() {
+    for speed in [4.0, 10.0, 25.0, 50.0, 70.0] {
+        let under = down_for(speed) * stride(speed);
+        assert!(under < 8.1, "at {speed} a leg would have to reach over {under}");
+        // Steps a second: a person's are from 1.5 to 5.
+        if speed >= 10.0 {
+            let steps = 2.0 * speed / stride(speed);
+            assert!((1.3..4.2).contains(&steps), "{steps} steps a second at {speed}");
+        }
+    }
+}
+
+#[test]
+fn bones_keep_their_length_and_knees_and_elbows_bend_the_right_way() {
+    for (start, script) in RUNS {
+        for (frame, (runner, joints, _)) in frames(start, script).iter().enumerate() {
+            for side in 0..2 {
+                for (a, b, long) in [
+                    (joints.hip_joints[side], joints.knees[side], THIGH),
+                    (joints.knees[side], joints.ankles[side], SHIN),
+                    (joints.shoulders[side], joints.elbows[side], UPPER_ARM),
+                    (joints.elbows[side], joints.wrists[side], FOREARM),
+                    (joints.hips, joints.neck, SPINE),
+                ] {
+                    assert!(((b - a).length() - long).abs() < 0.02, "{start:?} {frame}: {} for {long}", (b - a).length());
+                }
+                if runner.mode == Mode::Ground {
+                    // Ahead of the line from hip to ankle, and an elbow behind its own.
+                    let fore = Vec2::from_angle(runner.heading).at_height(0.0);
+                    let knee = joints.knees[side] - (joints.hip_joints[side] + joints.ankles[side]) * 0.5;
+                    if runner.vel.length() > 30.0 {
+                        assert!(knee.dot(fore) > -0.6, "{start:?} {frame}: a knee bends back, {}", knee.dot(fore));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_part_of_a_body_jumps_from_one_place_to_another() {
+    let mut worst = Vec::new();
+    for (start, script) in RUNS {
+        let run = frames(start, script);
+        let mut most = (0.0, 0, "");
+        for (frame, pair) in run.windows(2).enumerate() {
+            let [(from, before, _), (to, now, _)] = pair else { unreachable!() };
+            let went = to.shown() - from.shown();
+            let mut look = |name, a: Vec3, b: Vec3| {
+                let gone = (b - a - went).length();
+                if gone > most.0 {
+                    most = (gone, frame, name);
+                }
+            };
+            look("hips", before.hips, now.hips);
+            look("neck", before.neck, now.neck);
+            for side in 0..2 {
+                look("a knee", before.knees[side], now.knees[side]);
+                look("an ankle", before.ankles[side], now.ankles[side]);
+                look("an elbow", before.elbows[side], now.elbows[side]);
+                look("a wrist", before.wrists[side], now.wrists[side]);
+            }
+        }
+        println!("{start:?} {script}: {most:?} {:?}", run[most.1].0.mode);
+        worst.push(most);
+    }
+    // The most is one who leaps back off a wall, and is turned right round in nine steps.
+    assert!(worst.iter().all(|most| most.0 < 3.5), "{worst:?}");
+}

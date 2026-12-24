@@ -8,6 +8,7 @@
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at};
 use parkour::areas::Area;
+use parkour::gait::Gait;
 use parkour::town::town;
 use parkour::runner::Runner;
 use parkour::{Start, World, figure, marks};
@@ -46,7 +47,8 @@ fn main() {
         let at = place(one);
         let toward: f32 = one.split(',').nth(3).expect("a way to face").parse().expect("degrees");
         let floor = town().solids.floor(at, 60.0).expect("a floor under them").at;
-        figure::draw(&mut d, &Runner::new(floor, toward.to_radians()), &town().ledges, seat, true);
+        let runner = Runner::new(floor, toward.to_radians());
+        figure::draw(&mut d, &runner, &Gait::new(&runner, town().place()), seat, true);
     }
     if std::env::var_os("LEDGES").is_some() {
         marks::draw(&mut d, town(), at, None);

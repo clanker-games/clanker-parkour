@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Runners run like people: feet push off and stay where they land, knees come up, arms swing, and the body leans into a start and a turn. Before, a foot slid along the ground on every step.
+- Every move flows into the next: a jump leads with one leg, a landing gives at the knees, and hands and feet find their hold.
+
 ## Interface
 
 ## Fixes
