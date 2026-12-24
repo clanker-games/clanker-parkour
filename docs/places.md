@@ -92,7 +92,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Everything is reached
 | Parts, triangles, ledges | 805, 10,296, 852 | 2,896, 37,810, 5,874 | the same |
 | Of them only seen, and the dress | | 573 | 573 and 2,763 |
 | Made at the start, ledges and all | 0.16 s | 0.6 s | 0.6 s |
-| A step of four runners | 0.003 ms | 0.003 ms | 0.01 ms, with the bodies' poses |
+| A step of four runners | 0.003 ms | 0.003 ms | 0.007 ms, with the bodies' poses |
 | A frame of 640×360 by the processor | 4.5 ms | 5 to 8 ms | 8 to 14 ms |
 | What a graphics card is given, triangles | | 35,000 to 46,000 | 96,000 to 146,000 |
 | and runs of one mesh, each one draw | | 190 to 310 | 125 to 150 |

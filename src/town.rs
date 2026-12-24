@@ -563,12 +563,16 @@ fn face_of(part: &Part) -> Option<&'static str> {
     if middle < 5.0 {
         return None;
     }
-    if dress::is_box(size) {
-        return Some("ribs");
+    // The boxes of the harbor, wherever they got to, and the crates in the street.
+    match part.paint {
+        _ if dress::is_box(size) => return Some("ribs"),
+        paint::TEAL if part.tag.0 == "prop" => return Some("ribs"),
+        paint::GOLD if part.tag.0 == "prop" => return Some("boards"),
+        _ => {}
     }
-    const MADE_OF: [(Color, &str); 14] = [
+    const MADE_OF: [(Color, &str); 13] = [
         (paint::GRASS, "turf"), (paint::SAND, "dunes"), (paint::STONE, "flags"), (paint::PAVING, "paving"), (paint::BRICK, "bricks"),
-        (paint::WOOD, "boards"), (paint::BAMBOO, "boards"), (paint::CONCRETE, "panels"), (paint::ROAD, "tar"),
+        (paint::WOOD, "boards"), (paint::BAMBOO, "boards"), (paint::CONCRETE, "panels"),
         (paint::CHALK, "flags"), (paint::WATER, "ripples"), (paint::GRANITE, "flags"), (paint::RED_ROCK, "strata"),
         (paint::GLASS, "panes"),
     ];

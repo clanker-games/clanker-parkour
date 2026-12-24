@@ -15,7 +15,6 @@ surface blocks    planks 12 8 1  steps 0 -1  fade 4 10
 surface boards    planks 40 4 1  steps 0 -1  fade 4 10
 surface panels    grid 36 36 1  steps 0 -1  fade 4 10
 side    grid 36 14 1  steps 0 -1  fade 4 10
-surface tar       noise 3  steps 0 0 0 -1  far 2
 surface ripples   streaks 30 6 0  steps 0 0 -1 1  far 1.5
 surface ribs      grid 4 256 1  steps 0 -1  fade 4 10
 surface tiles     planks 6 5 1  steps 0 -1  fade 4 10

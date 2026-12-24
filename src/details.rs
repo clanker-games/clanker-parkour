@@ -860,22 +860,28 @@ fn cargo(name: &'static str, skin: Skin, kind: usize) -> Shape {
     m.mirrored().done()
 }
 
-/// A picture on a wall, of someone in the middle of a leap, 30 wide and 22 high.
+/// A picture on a wall, 30 wide and 22 high: someone who leaps from roof to roof with
+/// both arms out ahead, in front of a low sun.
 fn mural() -> Shape {
     let mut m = Maker::new("mural");
-    let round = |y: f32, z: f32, wide: f32| -> Vec<(f32, f32)> { (0..12).map(|k| { let at = way(TAU * k as f32 / 12.0) * wide; (y + at.x, z + at.y) }).collect() };
-    m.paint(&round(1.0, 11.0, 10.4), 0.1, key('3', 2));
-    m.paint(&round(1.0, 11.0, 8.2), 0.14, key('O', 2));
-    for (k, wide) in [(0.0, 9.0), (1.0, 13.0), (2.0, 7.0)] {
-        m.stroke((-15.0 + k * 2.0, 6.0 + 3.6 * k), (-15.0 + k * 2.0 + wide * 0.6, 6.0 + 3.6 * k), 1.0, 0.18, key('w', 0));
+    m.square((-15.0, 15.0), (0.0, 22.0), 0.1, key('w', 4));
+    let sun: Vec<(f32, f32)> = (0..12).map(|k| { let at = way(TAU * k as f32 / 12.0) * 5.4; (-5.6 + at.x, 9.4 + at.y) }).collect();
+    m.paint(&sun, 0.14, key('3', 4));
+    // The two roofs, their windows lit.
+    for (y, high, skin) in [((-15.0, -8.0), 8.6, key('b', 2)), ((6.4, 15.0), 6.4, key('b', 6)), ((-8.0, 6.4), 3.0, key('c', 4))] {
+        m.square(y, (0.0, high), 0.18, skin);
     }
-    let ink = key('b', -4);
-    m.paint(&round(6.4, 17.4, 1.9), 0.22, ink);
+    for (y, z) in [(-13.4, 5.2), (-10.6, 5.2), (-13.4, 2.0), (-10.6, 2.0), (8.4, 3.2), (11.6, 3.2)] {
+        m.square((y, y + 1.4), (z, z + 1.6), 0.22, key('3', 8));
+    }
+    let white = key('V', 4);
+    let head: Vec<(f32, f32)> = (0..8).map(|k| { let at = way(TAU * k as f32 / 8.0) * 1.5; (3.6 + at.x, 17.4 + at.y) }).collect();
+    m.paint(&head, 0.26, white);
     for (a, b, wide) in [
-        ((5.0, 15.4), (1.6, 10.0), 3.2), ((4.6, 14.6), (9.4, 13.0), 1.5), ((9.4, 13.0), (12.4, 15.6), 1.3), ((4.4, 15.0), (0.4, 16.4), 1.5),
-        ((0.4, 16.4), (-2.4, 13.6), 1.3), ((1.8, 9.8), (7.4, 8.6), 2.1), ((7.4, 8.6), (9.8, 4.4), 1.7), ((1.4, 9.6), (-3.4, 7.2), 2.1), ((-3.4, 7.2), (-8.4, 8.8), 1.7),
+        ((2.4, 15.4), (-1.6, 12.8), 2.8), ((2.4, 15.6), (7.8, 16.2), 1.2), ((2.2, 14.6), (7.6, 14.4), 1.2),
+        ((-1.8, 12.6), (-6.2, 13.0), 1.8), ((-6.2, 13.0), (-9.6, 11.8), 1.4), ((-1.6, 12.2), (-5.4, 10.4), 1.8), ((-5.4, 10.4), (-9.2, 9.4), 1.4),
     ] {
-        m.stroke(a, b, wide, 0.22, ink);
+        m.stroke(a, b, wide, 0.26, white);
     }
     m.done()
 }
