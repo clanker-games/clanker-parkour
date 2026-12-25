@@ -10,8 +10,16 @@ opened = { preset = "bar", pitch = 1.3, stretch = 0.5, energy = -40 }           
 travel = { preset = "inrush", pitch = 1.1, stretch = 0.8, energy = -33 }           # somewhere else at once
 passed = { preset = "bar", pitch = 1.0, energy = -31 }                             # a step of a training place is done
 joined = { preset = "hand_bell", pitch = 1.2, stretch = 0.8, energy = -32 }        # a friend is in
+race = { preset = "hand_bell", pitch = 0.9, stretch = 0.6, energy = -32 }          # two flags are up, and there is a race to try
+best = { preset = "hand_bell", pitch = 1.6, stretch = 1.0, energy = -30 }          # the best time of a race is beaten
+finished = { preset = "bar", pitch = 0.8, stretch = 1.2, energy = -31 }            # at the second flag, and not the best
+mark = { preset = "bar", pitch = 0.7, stretch = 0.4, energy = -38 }                # on the mark
+set_off = { preset = "bar", pitch = 1.6, stretch = 0.4, energy = -36 }             # the clock goes
+flags_up = { preset = "whoosh", pitch = 1.2, stretch = 0.4, energy = -40 }         # flags taken up, or a race left
 
 # ---- What a body does ----
+
+flag = { preset = "knock", pitch = 1.1, stretch = 0.5, energy = -32 }              # a pole goes into the ground
 
 land_wood = { preset = "knock", pitch = 0.62, stretch = 0.8, energy = -33, vary = 1.0 }  # both feet on boards, hollow
 step_wood = { preset = "knock", pitch = 0.85, stretch = 0.5, energy = -43, vary = 1.0 }  # a shoe on boards

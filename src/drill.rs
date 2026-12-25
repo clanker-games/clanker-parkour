@@ -377,6 +377,7 @@ impl Seat {
     /// Sends them to a drill, to its first pad.
     pub(crate) fn go_to(&mut self, drill: u8, index: usize) {
         self.run = Some(Run::new(drill));
+        self.no_race();
         self.back_at_the_pad(index);
         self.flash = crate::FLASH;
     }

@@ -11,6 +11,11 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Races: press F, or the right stick on a gamepad, to plant a flag, run anywhere, and press it again to plant the second. That is a race, by any route you like, and your friends see it and can try to beat your time.
+- The best run goes along as a pale runner beside whoever tries it, and so does the next one ahead of you.
+- E, or X on a gamepad, at a flag puts you on the mark, and again for another go, at once. The clock starts when you do.
+- Twelve races are there from the start, along the painted lines. Your phone lists every race: press I and then Tab, pick one and go straight to its start.
+
 ## Interface
 
 ## Fixes

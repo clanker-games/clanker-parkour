@@ -143,6 +143,14 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::PhoneAway { seat: whose } => own(whose, "phone_away"),
         Event::Dialed { seat: whose, .. } => own(whose, "dial"),
         Event::Tuned { .. } => None,
+        Event::FlagPlanted { .. } => Some("flag"),
+        // A race to try, and a best time that is beaten, are for all.
+        Event::RacePlanted { .. } => Some("race"),
+        Event::Raced { best: true, .. } => Some("best"),
+        Event::Raced { seat: whose, .. } => own(whose, "finished"),
+        Event::OnTheMark { seat: whose } => own(whose, "mark"),
+        Event::SetOff { seat: whose } => own(whose, "set_off"),
+        Event::FlagsUp { seat: whose } | Event::RaceLeft { seat: whose } => own(whose, "flags_up"),
     }
 }
 
@@ -167,7 +175,8 @@ pub fn place(event: &Event) -> Option<[f32; 3]> {
         | Event::Fell { at, .. }
         | Event::GotUp { at, .. }
         | Event::Dived { at, .. }
-        | Event::WentUnder { at, .. } => Some(at.into()),
+        | Event::WentUnder { at, .. }
+        | Event::FlagPlanted { at, .. } => Some(at.into()),
         _ => None,
     }
 }

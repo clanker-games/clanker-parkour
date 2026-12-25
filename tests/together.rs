@@ -23,7 +23,7 @@ use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
+use parkour::{DROP, Event, FLAG, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -350,6 +350,51 @@ fn four_friends_dress_and_train_on_one_world() {
     }
     println!("dressed {dressed} times, went to a training place {went} times");
     assert!(dressed >= 2 && went >= 8);
+}
+
+/// What a seat holds who marks out a race straight on, or waits at a friend's, and then runs
+/// it again and again, `by` steps after the others.
+fn racing(seat: u32, frame: u64, by: u64) -> Input {
+    let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+    let at = frame + u64::from(seat) * by;
+    match at {
+        ..200 if seat == 0 || seat == 3 => return Input::NONE,
+        20..24 => return act(FLAG),
+        30..150 => return Input { up: true, ..Input::NONE },
+        150..154 => return act(FLAG),
+        ..200 => return Input::NONE,
+        _ => {}
+    }
+    match (at - 200) % 230 {
+        0..4 => act(USE),
+        on @ 12..200 => {
+            let input = Input { up: true, a: on % (50 + 9 * u64::from(seat)) < 4, ..Input::NONE };
+            if on > 30 * u64::from(seat) { with_sprint(input) } else { input }
+        }
+        _ => Input::NONE,
+    }
+}
+
+#[test]
+fn four_friends_plant_flags_and_race_on_one_world() {
+    let (mut planted, mut raced, mut best) = (0, 0, 0);
+    for by in [0, 5, 23] {
+        let mut world = World::new(1, Tuning { start: Start::Park, ..Tuning::default() });
+        let (friends, state, _) = one_world(world.clone(), (racing, by), 4, 1100, 60);
+        let mut events = Vec::new();
+        for inputs in &friends[0].settled {
+            world.step_players(inputs, &mut events);
+        }
+        planted += events.iter().filter(|event| matches!(event, Event::RacePlanted { .. })).count();
+        raced += events.iter().filter(|event| matches!(event, Event::Raced { .. })).count();
+        best += events.iter().filter(|event| matches!(event, Event::Raced { best: true, .. })).count();
+        let sent = serde_json::to_string(&state).unwrap().len();
+        println!("{} races, {sent} bytes", state.races.planted.len());
+        assert!(sent < 60_000, "the state is {sent} bytes");
+        assert!(state.races.planted.iter().any(|race| race.runs.len() > 1));
+    }
+    println!("{planted} planted, {raced} run, {best} of them the best");
+    assert!(planted >= 5 && raced > 20 && best > 3);
 }
 
 /// What a seat has at home: an outfit like no other's but for the top, which has the color of

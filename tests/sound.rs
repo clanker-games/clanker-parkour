@@ -62,6 +62,14 @@ fn each_event(at: Vec3) -> Vec<Event> {
         Event::PhoneOut { seat },
         Event::PhoneAway { seat },
         Event::Dialed { seat, station: 0 },
+        Event::FlagPlanted { seat, at },
+        Event::RacePlanted { seat },
+        Event::FlagsUp { seat },
+        Event::OnTheMark { seat },
+        Event::SetOff { seat },
+        Event::RaceLeft { seat },
+        Event::Raced { seat, steps: 600, best: true },
+        Event::Raced { seat, steps: 600, best: false },
     ];
     for on in [Ground::Hard, Ground::Wood, Ground::Soft, Ground::Metal, Ground::Water] {
         all.push(Event::Stepped { seat, at, on });
@@ -81,7 +89,7 @@ fn every_event_has_a_sound_and_every_sound_is_heard() {
         heard.insert(sound);
         // What a body does has a place and a friend hears it; what is said to one has neither.
         let placed = World::sound_place(&event).is_some();
-        let told = matches!(event, Event::Joined { .. });
+        let told = matches!(event, Event::Joined { .. } | Event::RacePlanted { .. } | Event::Raced { best: true, .. });
         assert_eq!(World::sound_seat(&event, 0).is_some(), placed || told, "{event:?}");
     }
     heard.extend(["wind", "sea", "slide", "gull", "bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"]);
