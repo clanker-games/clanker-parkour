@@ -35,9 +35,9 @@ pub const APART: f32 = 40.0;
 pub const LONGEST: u32 = 180 * 60;
 /// How many races one player has out, and how many there are of all.
 pub const EACH: usize = 4;
-pub const MOST: usize = 32;
+pub const MOST: usize = 64;
 /// How many times a race keeps, one a player, and how many of the best are kept whole.
-pub const TIMES: usize = 8;
+pub const TIMES: usize = 16;
 pub const WHOLE: usize = 3;
 /// The bytes of runs that are kept in all: a match copies them at each step.
 pub const KEPT: usize = 200_000;

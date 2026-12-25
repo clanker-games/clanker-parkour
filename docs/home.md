@@ -7,7 +7,7 @@ The owner asked for a home in the city to start at, where one changes outfit and
 `src/home.rs`. A loft at the east end of the street, one for the whole crew, `start = "home"` in `tuning.toml` and the default. Every other start still works.
 
 - Out by the door, a window, or up over the beds and through the hatch to the roof. A box by the door and bands on the front are the way up from outside. The little house on the roof is there to find it by.
-- A bed for each of four, two sofas, a kitchen, clothes on a rail. What feet and hands meet is in `build` and is a part of the town, so `tests/areas.rs` climbs it with the street. What is only seen is in `dress`, and what gives light in `draw`.
+- Beds for four, two sofas for the rest, a kitchen, clothes on a rail. What feet and hands meet is in `build` and is a part of the town, so `tests/areas.rs` climbs it with the street. What is only seen is in `dress`, and what gives light in `draw`.
 - `Thing` is what can be used: the mirror and the computer, each with the place one stands at. Within 13 units the prompt shows and `use` opens it.
 
 ## Buttons
@@ -30,7 +30,7 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
 | Hair | 6, in 8 colors |
 | Skin | 6 |
 
-- Everything goes with everything. The four friends as they were are `FIRST`, what each seat begins in.
+- Everything goes with everything. The eight of `FIRST` are what each seat begins in, the first four of them the friends as they were.
 - **No two friends who are in have a top of one color**, so that they can be told apart from across the island. A color a friend has on is crossed out, and one who comes in with it is given the next free one.
 - A solid cannot be painted anew as it is drawn, so each shape is baked in each color, 468 of them, 2.5 MB of text that is read in 0.05 s.
 - **What one has on and has learnt is each player's own** (the engine's `OWN_SAVES`, its A204). It goes with them into every match, one that is on already too, and what they change or learn there stays theirs. The owner's word, 2026-12-24, who turned down a saved world a group for it.

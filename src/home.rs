@@ -1,5 +1,5 @@
 //! Home: the loft at the east end of the street where everyone starts, one for the whole
-//! crew. A big open door to the road, windows to go out by, a bed for each, somewhere to
+//! crew. A big open door to the road, windows to go out by, beds, somewhere to
 //! sit, a mirror to change clothes at and a computer that goes to the training places. A
 //! hatch over the beds is the way up to the roof.
 //!
@@ -14,6 +14,7 @@ use crate::build::{Maker, Span};
 use crate::figure::turned;
 use crate::look::{Piece, name};
 use crate::town::{Part, paint};
+use crate::ABREAST;
 
 /// The middle of its front wall, on the ground: x to the right of one who looks out of it,
 /// which is the way the road goes, and y back into it.
@@ -80,10 +81,12 @@ pub fn inside(at: Vec3) -> bool {
     x.abs() < WIDE && (0.0..DEEP).contains(&y) && (-1.0..ROOF).contains(&at.z)
 }
 
-/// Where a seat starts: side by side in the middle, looking out of the door.
+/// Where a seat starts: four side by side in the middle and four before them, looking out of
+/// the door.
 pub fn slot(seat: usize) -> (Vec3, f32) {
-    let x = 4.0 + (seat as f32 - 1.5) * 8.0;
-    (place(vec3(x, 36.0, 0.0)), std::f32::consts::FRAC_PI_2)
+    let x = 4.0 + ((seat % ABREAST) as f32 - 1.5) * 8.0;
+    let y = 36.0 - 10.0 * (seat / ABREAST) as f32;
+    (place(vec3(x, y, 0.0)), std::f32::consts::FRAC_PI_2)
 }
 
 fn maker(parts: &mut Vec<Part>) -> Maker<'_> {
@@ -129,7 +132,7 @@ pub fn build(parts: &mut Vec<Part>) {
     m.block((-inner, edge), (from, back), (high - 2.0, high), paint::WOOD);
     m.block((edge - 2.4, edge), (from, from + 2.4), (0.0, high - 2.0), paint::WOOD);
     m.block((-16.0, -4.0), (53.0, back), (0.0, 12.0), paint::BAMBOO);
-    // A bed for each, low enough to step on, and a box under the hatch.
+    // Beds, low enough to step on, and a box under the hatch.
     for (k, color) in [paint::ORANGE, paint::BLUE, paint::LEAF, paint::TEAL].into_iter().enumerate() {
         let y = 35.4 + 7.2 * k as f32;
         m.block((-47.6, -31.0), (y, y + 6.0), (high, high + 1.4), paint::WOOD);
@@ -145,7 +148,7 @@ pub fn build(parts: &mut Vec<Part>) {
     }
     m.block((-46.6, -45.0), (41.0, 57.0), (8.6, 17.2), paint::ROAD);
 
-    // To sit: a long sofa by the wall and a short one across from the road, for four and more.
+    // To sit: a long sofa by the wall and a short one across from the road, for all who have no bed.
     m.block((36.6, 47.6), (10.0, 40.0), (0.0, 6.6), paint::TEAL);
     m.block((44.6, 47.8), (10.0, 40.0), (6.6, 13.0), paint::TEAL);
     for y in [7.6, 40.0] {

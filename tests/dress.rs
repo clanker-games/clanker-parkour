@@ -70,7 +70,7 @@ fn no_tree_stands_in_the_way() {
     assert!(trees.len() > 30, "{}", trees.len());
     let far = |at: Vec2| trees.iter().map(|tree| (*tree - at).length()).fold(f32::INFINITY, f32::min);
     for (name, start) in Start::ALL {
-        for seat in 0..4 {
+        for seat in 0..parkour::SEATS {
             let near = far(start.slot(seat).0.ground());
             assert!(near > 24.0, "one is {near} from the start in {name}");
         }

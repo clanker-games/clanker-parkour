@@ -152,6 +152,10 @@ impl Track {
     pub fn add(&mut self, step: u32, runner: &Runner, last: bool) {
         let (what, gone, more) = what(runner);
         let before = self.len().checked_sub(1).map(|k| self.sample(k));
+        // A second flag is planted before the step that would go on from the last one taken in.
+        if before.is_some_and(|before| step <= before.step) {
+            return;
+        }
         let begins = before.is_none_or(|before| before.what != what || gone == Some(0));
         if !begins && !last && before.is_some_and(|before| step < before.step + EVERY) {
             return;

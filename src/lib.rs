@@ -1,5 +1,5 @@
 //! The game. So far it is its moves and places to do them in: an island made by code
-//! whose ledges and bars are found from its shape, and up to four runners who climb,
+//! whose ledges and bars are found from its shape, and up to eight runners who climb,
 //! vault, run on walls and swing over it together. `docs/ledges.md` and
 //! `docs/moves.md` are the design.
 //!
@@ -62,7 +62,9 @@ pub mod wall;
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
 
 /// The most players of a match.
-pub const SEATS: usize = 4;
+pub const SEATS: usize = 8;
+/// How many of them start side by side: the others stand in a second row.
+pub const ABREAST: usize = 4;
 
 /// The way toward the sun, its length the steps it lifts what faces it.
 pub const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
@@ -170,10 +172,29 @@ impl Start {
 
     /// A seat's place: on the ground or a roof, and the way it faces.
     pub fn slot(self, seat: usize) -> (Vec3, f32) {
-        let town = town();
         if self == Start::Home {
             return home::slot(seat);
         }
+        let (front, heading) = self.front(seat % ABREAST);
+        if seat < ABREAST {
+            return (front, heading);
+        }
+        // The second row is behind the first or before it, wherever there is room.
+        let solids = &town().solids;
+        let way = Vec2::from_angle(heading);
+        let under = |at: Vec3| solids.floor(at + vec3(0.0, 0.0, 3.0), 6.0).map(|hit| hit.at);
+        let stands = |at: &Vec3| {
+            let wide = [way, way * -1.0, way.perpendicular(), way.perpendicular() * -1.0].into_iter().all(|to| under(*at + (to * 3.0).at_height(0.0)).is_some());
+            wide && solids.fits(&runner::RUNNER.body, *at) && Area::of(at.ground()) == Area::of(front.ground())
+        };
+        let row = |by: f32| under(front + (way * by).at_height(0.0)).filter(stands);
+        let at = [-10.0, 10.0, -16.0, 16.0, -24.0, 24.0].into_iter().find_map(row);
+        (at.unwrap_or(front), heading)
+    }
+
+    /// A place in the first row, by its place from the left.
+    fn front(self, seat: usize) -> (Vec3, f32) {
+        let town = town();
         let aside = (seat as f32 - 1.5) * 9.0;
         if let Some(area) = self.area() {
             // Side by side, and all looking the same way.

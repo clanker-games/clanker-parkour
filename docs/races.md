@@ -21,8 +21,8 @@ Defaults, none of them the owner's word. Each is a number at the top of `src/rac
 |---|---|
 | Two flags are at least | 5 m apart |
 | A race takes at most | 3 minutes |
-| One player has at most | 4 races out, and all together 32 |
-| A race keeps | the best time of each of 8 players |
+| One player has at most | 4 races out, and all together 64, which is four for each of sixteen |
+| A race keeps | the best time of each of 16 players |
 | Runs kept whole, to play back | the best 3 of a race, and 200 KB in all |
 | Pale runners beside one | 2 |
 
@@ -34,7 +34,7 @@ Defaults, none of them the owner's word. Each is a number at the top of `src/rac
 
 ## A shared world
 
-A group of friends may keep a world: `Shared worlds` on the first screen, up to three that one player makes, each with up to eight friends, four of them in at once (the engine's A191). It keeps the flags, the times and the best runs, so one races another's run on an evening when they are not there. All else is as in a match: what a player has on and has learnt is their own save (A204) and goes with them. A match with friends without a world works as before, and its flags go with it. So do those of one who plays alone: a world with nobody else in it keeps theirs.
+A group of friends may keep a world: `Shared worlds` on the first screen, up to three that one player makes, each with up to sixteen friends, eight of them in at once (the engine's A191). It keeps the flags, the times and the best runs, so one races another's run on an evening when they are not there. All else is as in a match: what a player has on and has learnt is their own save (A204) and goes with them. A match with friends without a world works as before, and its flags go with it. So do those of one who plays alone: a world with nobody else in it keeps theirs.
 
 - **Whose is whose** is a member's number in the world and never the seat, so a time is still Ann's when she sits in another place.
 - It is saved when a race is planted, run or taken up, at most once a minute, every five minutes, and when someone leaves.
@@ -56,8 +56,8 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 ## What is checked
 
 - `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twelve trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
-- `tests/together.rs`, `four_friends_plant_flags_and_race_on_one_world`: four simulated players over a late link plant, race and beat each other's times, and all four end on the same world.
-- `tests/worlds.rs`: three evenings of one world over a late link, with friends who are not all in at once and never in the same seats: Cat beats Ann's time while Ann is away. Times of an older version, flags whose ground is gone, a world as full as can be, 250 KB, which costs a step nothing one would notice, and that every world in `tests/worlds/` still opens.
+- `tests/together.rs`, `four_and_eight_friends_plant_flags_and_race_on_one_world`: four and eight simulated players over a late link plant, race and beat each other's times, and all end on the same world.
+- `tests/worlds.rs`: three evenings of one world over a late link, with friends who are not all in at once and never in the same seats: Cat beats Ann's time while Ann is away. Times of an older version, flags whose ground is gone, a world as full as can be, 420 KB, whose step takes as long as an empty one's and whose copy takes 0.06 ms, eight in at once with two who go and two who come in on their seats, and that every world in `tests/worlds/` still opens.
 - `tests/older.rs`: every number of the moves and a wall half a unit aside are noticed, and a wall far off is not.
 - By hand, once: the shipped player with its menus, on a hub in memory. Two players over three evenings of one world, with the plant, the join, the times and the runs beside them right in each.
 - `sim fuzz` from four starts, and `cargo run -q --release --example races`, which draws each part of it to `out/races/`.

@@ -109,6 +109,19 @@ fn two_flags_are_a_race_and_the_way_between_its_first_time() {
 }
 
 #[test]
+fn a_run_is_read_again_whenever_the_second_flag_was_planted() {
+    // At every step between two that a run takes in, and with the state sent as it stands on
+    // the way, as to a friend who comes in.
+    for steps in 60..80 {
+        let world = raced(steps);
+        assert_eq!(world.races.planted[0].runs.len(), 1, "{steps}");
+        let sent: World = serde_json::from_str(&serde_json::to_string(&world).unwrap()).unwrap_or_else(|error| panic!("{steps}: {error}"));
+        assert!(sent == world);
+        World::load(1, Tuning::default(), &world.world_save().unwrap()).unwrap_or_else(|error| panic!("{steps}: {error}"));
+    }
+}
+
+#[test]
 fn a_race_marked_out_at_a_run_has_no_time_and_one_in_the_air_waits_for_the_ground() {
     let mut world = street();
     holds(&mut world, 0, UP, 60);

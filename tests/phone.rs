@@ -3,7 +3,7 @@
 
 use engine::prelude::*;
 use parkour::radio::{KeptRadio, LOUDEST, Radio, STATIONS};
-use parkour::{Event, HOME, Kept, PHONE, SEATS, Seat, Start, Tuning, USE, World};
+use parkour::{Event, HOME, Kept, PHONE, Seat, Start, Tuning, USE, World};
 
 const NONE: Input = Input::NONE;
 const UP: Input = Input { up: true, ..NONE };
@@ -137,7 +137,7 @@ fn the_mouse_picks_a_station_and_how_loud_and_turns_no_view() {
 #[test]
 fn one_who_has_it_out_stands_and_the_others_run_on() {
     let mut world = out();
-    let from: Vec<Vec3> = (0..SEATS).map(|k| world.seat(k).unwrap().runner.pos).collect();
+    let from: Vec<Vec3> = (0..2).map(|k| world.seat(k).unwrap().runner.pos).collect();
     for _ in 0..60 {
         step(&mut world, UP, UP);
     }

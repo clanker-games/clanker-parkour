@@ -9,9 +9,9 @@
 //! later game.
 
 use engine::prelude::*;
-use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
+use net::{DirectRelay, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::look::{FIRST, Look};
-use parkour::race::{Course, KEPT, KeptRaces, Race, Races, Run, trials};
+use parkour::race::{Course, KEPT, KeptRaces, MOST, Race, Races, Run, trials};
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
 use parkour::town::town;
@@ -31,6 +31,11 @@ const UP: Input = Input { up: true, ..Input::NONE };
 /// A friend of the world, by their number in it, and what they have on at home.
 fn outfit(member: u8) -> Look {
     Look { shoes: member, hat: member % 5, top_color: member, ..FIRST[0] }
+}
+
+/// One who is in with no one else.
+fn alone(input: Input) -> [Input; SEATS] {
+    std::array::from_fn(|index| if index == 0 { input } else { Input::AWAY })
 }
 
 /// What a friend holds at a frame of an evening.
@@ -115,6 +120,106 @@ fn evening(left: Option<&Save>, friends: &[(u8, Holds)], end: u64) -> (World, Ve
     (world, events)
 }
 
+/// Eight are in at once, of a world of ten. Two of them go, and the two who found it full come
+/// in, one after the other, each to a seat another had, while the rest run on.
+#[test]
+fn eight_play_at_once_and_two_come_in_as_two_go() {
+    const END: u64 = 1500;
+    let runs = |member: u8, frame: u64| {
+        let at = frame + u64::from(member) * 31;
+        let input = Input { up: at % 200 < 150, a: at % 60 < 4, left: at % 170 > 130, ..Input::NONE };
+        match at % 300 {
+            20..23 | 160..163 => Input { actions: FLAG.bit(), ..input },
+            _ if at % 110 < 60 => Input { actions: SPRINT.bit(), ..input },
+            _ => input,
+        }
+    };
+    let own = |member: u8| Save::of(&Kept { look: outfit(member), learnt: Vec::new(), radio: KeptRadio::default() });
+    let hub = PacketHub::new(SEATS as u32, 5, (2, 6), 100);
+    let start = World::new(1, Tuning { start: Start::Park, ..Tuning::default() });
+    type Link = RollbackLink<World, DirectRelay<net::MemoryPackets>>;
+    let mut links: Vec<Option<(u8, Link)>> = (0..SEATS as u32)
+        .map(|seat| {
+            let mut rollback = Rollback::new(SEATS as u32, seat, World::ROLLBACK_DELAY, WINDOW);
+            (0..SEATS as u32).for_each(|seat| rollback.member(seat, seat as u8 + 1));
+            let mut link = RollbackLink::new(rollback, DirectRelay::new(SEATS as u32, seat, 7, hub.packets(seat)), start.clone());
+            link.keep_saves();
+            link.bring(&own(seat as u8 + 1));
+            Some((seat as u8 + 1, link))
+        })
+        .collect();
+    let mut coming: Vec<(u32, u8, DirectRelay<net::MemoryPackets>, Vec<net::Message>)> = Vec::new();
+    let mut came = Vec::new();
+    for tick in 0..END * 6 {
+        hub.tick();
+        for (at, seat) in [(400, 3u32), (600, 6)] {
+            if tick == at {
+                hub.close_seat(seat);
+                links[seat as usize] = None;
+            }
+        }
+        for (at, seat, member) in [(800, 6u32, 9u8), (1100, 3, 10)] {
+            if tick == at {
+                let mut relay = DirectRelay::new(SEATS as u32, seat, 7, hub.reopen(seat));
+                relay.comes_in();
+                (0..SEATS as u32).filter(|other| *other != seat && links[*other as usize].is_none()).for_each(|other| relay.absent(other));
+                coming.push((seat, member, relay, Vec::new()));
+            }
+        }
+        for (_, link) in links.iter_mut().flatten() {
+            if !link.rollback().coming().is_empty() {
+                link.pause_for_coming();
+            }
+        }
+        let first = &mut links[0].as_mut().unwrap().1;
+        if let Some(&seat) = first.rollback().coming().first()
+            && first.rollback().still()
+            && let Some((_, member, ..)) = coming.iter().find(|(coming, ..)| *coming == seat)
+        {
+            came.push((seat, first.frame()));
+            first.give_back(seat, *member).unwrap();
+        }
+        for (member, link) in links.iter_mut().flatten() {
+            link.poll(&mut Vec::new(), &mut Vec::new()).unwrap();
+            if link.frame() < END {
+                link.step(runs(*member, link.frame()), &mut Vec::new(), &mut Vec::new());
+            }
+        }
+        for at in (0..coming.len()).rev() {
+            let (_, _, relay, held) = &mut coming[at];
+            relay.poll(held);
+            assert_eq!(relay.take_error(), None);
+            if let Some(bytes) = relay.take_state() {
+                let (seat, member, relay, held) = coming.remove(at);
+                let mut link = RollbackLink::came_back(&bytes, seat, (World::ROLLBACK_DELAY, WINDOW), relay, held).unwrap();
+                link.bring(&own(member));
+                links[seat as usize] = Some((member, link));
+            }
+        }
+        if links.iter().all(|link| link.as_ref().is_some_and(|(_, link)| link.rollback().settled() >= END)) {
+            break;
+        }
+    }
+    assert_eq!(came.len(), 2, "{came:?}");
+    let links: Vec<_> = links.into_iter().flatten().collect();
+    assert_eq!(links.len(), SEATS);
+    let world = links[0].1.settled_state();
+    world.check_invariants().unwrap();
+    for (member, link) in &links {
+        assert_eq!((link.rollback().settled(), link.rollback().desync()), (END, None));
+        assert!(link.settled_state() == world, "member {member} ended elsewhere");
+    }
+    let who: Vec<u32> = world.seats.iter().flatten().map(|seat| seat.who).collect();
+    assert_eq!(who, [1, 2, 3, 10, 5, 6, 9, 8]);
+    for seat in world.seats.iter().flatten() {
+        assert_eq!(seat.chosen, outfit(seat.who as u8));
+    }
+    // What the two planted who went is still theirs.
+    let planted: Vec<u32> = world.races.planted.iter().map(|race| race.who).collect();
+    println!("{}, planted by {planted:?}", world.races.summary());
+    assert!(planted.len() > 8 && planted.contains(&4) && planted.contains(&7), "{planted:?}");
+}
+
 fn who_and_steps(runs: &[Run]) -> Vec<(u32, u32)> {
     runs.iter().map(|run| (run.who, run.steps)).collect()
 }
@@ -135,7 +240,7 @@ fn a_time_is_there_to_beat_when_its_player_is_not() {
     half.seats[0].as_mut().unwrap().put(at, heading);
     for frame in 0..130 {
         let input = Input { member: 5, ..races(frame) };
-        half.step_players(&[input, Input::AWAY, Input::AWAY, Input::AWAY], &mut Vec::new());
+        half.step_players(&alone(input), &mut Vec::new());
     }
     let racing = half.seat(0).unwrap().racing.as_ref().unwrap();
     assert_eq!(racing.pales.iter().map(|pale| pale.who).collect::<Vec<_>>(), [1]);
@@ -256,7 +361,7 @@ fn flags_whose_ground_is_gone_stay_and_cannot_be_run() {
     let mut events = Vec::new();
     for frame in 0..10 {
         let input = Input { member: 1, ..if frame == 4 { acts(USE) } else { Input::NONE } };
-        world.step_players(&[input, Input::AWAY, Input::AWAY, Input::AWAY], &mut events);
+        world.step_players(&alone(input), &mut events);
     }
     assert!(!events.iter().any(|event| matches!(event, Event::OnTheMark { .. })));
     let mut d = DrawList::new();
@@ -296,18 +401,30 @@ fn no_place_one_gets_to_is_taken_for_ground_that_is_gone() {
 #[test]
 fn a_world_as_full_as_can_be_is_small_enough() {
     let mut races = Races::default();
-    for who in 1..=8 {
-        for (k, _) in trials().iter().enumerate() {
-            races.take(Course::Trial(k as u8), made_up(who, k, 10_000 + who * 60));
+    // All sixteen have the longest times there can be in each of the island's own, and each has
+    // four flags out that all have run.
+    let members = 2 * SEATS as u32;
+    for id in 0..MOST as u32 {
+        let trial = &trials()[id as usize % trials().len()];
+        races.planted.push(Race { id, who: 1 + id % members, top: 0, start: trial.start, finish: trial.finish, runs: Vec::new() });
+    }
+    for who in 1..=members {
+        for k in 0..trials().len() {
+            races.take(Course::Trial(k as u8), made_up(who, k, 10_000 + who * 40));
+        }
+        for id in 0..MOST {
+            races.take(Course::Planted(id as u32), made_up(who, id % trials().len(), 400 + who));
         }
     }
+    assert_eq!(races.summary(), "64 races, 1216 times");
     let size: usize = races.boards.iter().flat_map(|board| &board.runs).map(|run| run.track.size()).sum();
     assert!(size <= KEPT, "{size}");
     // The best is kept whole of every one.
-    assert!(races.boards.iter().filter(|board| !board.runs[0].track.is_empty()).count() >= 9);
+    assert!(races.boards.iter().filter(|board| !board.runs[0].track.is_empty()).count() >= 6);
+    assert!(races.planted.iter().all(|race| !race.runs[0].track.is_empty()));
     let save = Save::of(&races.kept());
     println!("{} bytes", save.json().len());
-    assert!(save.json().len() < 400_000);
+    assert!(save.json().len() < 500_000);
     let world = World::load(1, Tuning::default(), &save).unwrap();
     assert_eq!(world.races.boards, races.boards);
 }
