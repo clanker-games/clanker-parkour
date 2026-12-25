@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Fixes
 
+- In Chrome and Edge, playing the game no longer shows a black screen.
+
 # v0.3 · 2026-12-25
 
 ## Gameplay
