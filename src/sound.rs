@@ -21,7 +21,7 @@ const APART: f32 = 4000.0;
 /// comes down at 57.
 const HEAVY: f32 = 85.0;
 
-/// What is underfoot, as it sounds.
+/// What is underfoot, as a landing on it sounds, and a step in water.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Ground {
@@ -99,13 +99,8 @@ const JUMPS: [&str; 3] = ["jump_1", "jump_2", "jump_3"];
 pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
     let own = |whose: u32, sound: &'static str| (whose == seat).then_some(sound);
     match *event {
-        Event::Stepped { on, at, .. } => Some(match on {
-            Ground::Hard => "step",
-            Ground::Wood => "step_wood",
-            Ground::Soft => one_of(&STEPS_SOFT, at),
-            Ground::Metal => "step_metal",
-            Ground::Water => one_of(&STEPS_WATER, at),
-        }),
+        // One step for all that is dry, as the owner has it for now.
+        Event::Stepped { on, at, .. } => Some(one_of(if on == Ground::Water { &STEPS_WATER } else { &STEPS_SOFT }, at)),
         Event::Landed { on: Ground::Water, .. } => Some("splash"),
         Event::Landed { speed, .. } if speed > HEAVY => Some("land_heavy"),
         Event::Landed { on, at, .. } => Some(match on {
@@ -116,7 +111,8 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         }),
         Event::Jumped { at, .. } => Some(one_of(&JUMPS, at)),
         Event::Caught { .. } => Some("catch"),
-        Event::Climbed { .. } => Some("climb"),
+        // The feet that come down after it are enough: the owner wants none of its own.
+        Event::Climbed { .. } => None,
         Event::Hopped { .. } | Event::Leapt { .. } => Some("leap"),
         Event::Dropped { .. } => Some("let_go"),
         Event::Vaulted { .. } => Some("vault"),
@@ -250,16 +246,6 @@ impl World {
         let held = matches!(own.runner.mode, Mode::Way { .. } | Mode::Hang { .. });
         let (level, pitch) = wind(if held { 0.0 } else { -own.runner.vel.z });
         voices.play("wind").level(level).pitch(pitch);
-
-        // One for each who is there while any of them slides, so that none takes another's place.
-        let slides = |seat: &Seat| matches!(seat.runner.mode, Mode::Slide { .. });
-        if self.seats.iter().flatten().any(slides) {
-            for player in self.seats.iter().flatten() {
-                let speed = player.runner.vel.length();
-                let level = if slides(player) { (speed / 60.0).clamp(0.2, 1.0) } else { 0.0 };
-                voices.play("slide").level(level).pitch((0.75 + speed / 200.0).clamp(0.75, 1.3)).place(player.sounds_from().into());
-            }
-        }
 
         if own.drill().is_none() {
             if let Some(at) = sea(own.head()) {

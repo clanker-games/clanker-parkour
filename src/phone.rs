@@ -16,7 +16,7 @@ const COMES: u32 = 12;
 const BODY: Rect = Rect::new(446.0, 16.0, 178.0, 326.0);
 const SCREEN: Rect = Rect::new(BODY.x + 6.0, BODY.y + 6.0, BODY.w - 12.0, BODY.h - 12.0);
 /// The first row, off, and how far one is from the next.
-const ROWS: (f32, f32) = (SCREEN.y + 74.0, 29.0);
+const ROWS: (f32, f32) = (SCREEN.y + 74.0, 25.0);
 /// How loud it is, a step for each.
 const LOUD: Rect = Rect::new(SCREEN.x + 12.0, SCREEN.y + 292.0, SCREEN.w - 24.0, 9.0);
 
@@ -158,12 +158,12 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
             d.rect(at(Rect::new(row.x, row.y, 3.0, row.h)), color).tag("station", k as u32);
         }
         if k == 0 {
-            say(d, row.x + 54.0, row.y + 9.0, title, if here { HUD_INK } else { DIM });
+            say(d, row.x + 54.0, row.y + 7.0, title, if here { HUD_INK } else { DIM });
             continue;
         }
-        say(d, row.x + 48.0 - dial.len() as f32 * 8.0, row.y + 9.0, dial, color);
-        say(d, row.x + 54.0, row.y + 4.0, title, if here { HUD_INK } else { DIM });
-        say(d, row.x + 54.0, row.y + 15.0, plays, if here { color } else { Color::hex(0x7c_7e_92) });
+        say(d, row.x + 48.0 - dial.len() as f32 * 8.0, row.y + 7.0, dial, color);
+        say(d, row.x + 54.0, row.y + 2.0, title, if here { HUD_INK } else { DIM });
+        say(d, row.x + 54.0, row.y + 12.0, plays, if here { color } else { Color::hex(0x7c_7e_92) });
     }
 
     say(d, LOUD.x, LOUD.y - 12.0, "Volume", DIM);

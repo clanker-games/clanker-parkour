@@ -42,7 +42,6 @@ RECORDINGS = {
     389170: ("eval", "Fabric Flap.wav", "akennedybrewer"),
     392647: ("dev", "Ambience EXT day beach medium waves splash (estoril portugal).flac", "corkob"),
     395564: ("dev", "Running in forest/grass.MP3", "SoundsForHim"),
-    396429: ("dev", "ClothingEquip.mp3", "SoundEffEcks"),
     422854: ("dev", "Footsteps_Dirt_02.wav", "IPaddeh"),
     50623: ("dev", "water_splash_10shots.wav", "vibe_crc"),
 }
@@ -66,26 +65,28 @@ def drop(pitch):
 
 # Each sound: how loud it is heard, in the decibels of `loud` in `cargo sim sound`, and its pieces.
 SOUNDS = {
-    "step_soft_1": (-45, grass(1.74, 0.24, 0.53)),
-    "step_soft_2": (-45, grass(2.42, 0.24, 1.13)),
-    "step_soft_3": (-45, grass(3.10, 0.22, 1.71)),
-    "step_soft_4": (-45, grass(8.50, 0.24, 2.36)),
-    "step_water_1": (-42, drop(0.88)),
-    "step_water_2": (-42, drop(1.0)),
-    "step_water_3": (-42, drop(1.12)),
-    "step_water_4": (-42, drop(0.94)),
+    "step_soft_1": (-52, grass(1.74, 0.24, 0.53)),
+    "step_soft_2": (-52, grass(2.42, 0.24, 1.13)),
+    "step_soft_3": (-52, grass(3.10, 0.22, 1.71)),
+    "step_soft_4": (-52, grass(8.50, 0.24, 2.36)),
+    "step_water_1": (-48, drop(0.88)),
+    "step_water_2": (-48, drop(1.0)),
+    "step_water_3": (-48, drop(1.12)),
+    "step_water_4": (-48, drop(0.94)),
     # A sole that pushes off, and the shirt that goes with it.
     "jump_1": (-42, [piece(170505, 2.49, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.04, 90, 2000, 0.03, 0.15)]),
     "jump_2": (-42, [piece(170505, 1.69, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.05, 90, 2000, 0.03, 0.15, 0.93)]),
     "jump_3": (-42, [piece(170501, 1.67, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.04, 90, 2000, 0.03, 0.15, 1.08)]),
     "land_soft_1": (-38, [piece(346692, 0.46, 0.30, 1.0, 0.0, 130, 2500, 0.004, 0.12), *grass(8.44, 0.40, 1.71, 0.35)]),
     "land_soft_2": (-38, [piece(346695, 0.60, 0.30, 1.0, 0.0, 130, 2500, 0.004, 0.12), *grass(1.74, 0.26, 2.36, 0.35)]),
+    # Hands take an edge: the weight that comes on them, low and with no slap in it.
+    "catch": (-50, [piece(346694, 0.46, 0.26, 1.0, 0.0, 140, 500, 0.012, 0.17)]),
     "splash": (-34, [piece(212143, 0.0, 1.5, 1.0, 0.0, 100, 3000, 0.004, 0.7)]),
     # A palm on the stone, the body over it, and a sole that brushes it.
     "vault": (-37, [piece(369117, 0.0, 0.26, 1.0, 0.0, 150, 3000, 0.002, 0.14), piece(330967, 0.36, 0.5, 0.45, 0.06, 90, 1600, 0.04, 0.3), piece(170501, 2.03, 0.14, 0.25, 0.24, 90, 2400)]),
     "kick": (-37, [piece(369089, 0.02, 0.26, 0.8, 0.0, 130, 2500, 0.002, 0.16), piece(170505, 2.87, 0.17, 0.8, 0.0, 90, 2600)]),
-    # Down on a hip: a body, and its clothes.
-    "slide_in": (-40, [piece(346694, 0.46, 0.30, 0.8, 0.0, 150, 1600, 0.01, 0.16), piece(330967, 0.36, 0.5, 0.5, 0.03, 110, 1500, 0.04, 0.3)]),
+    # Down on a hip: a body, and its clothes. It is all there is of a slide.
+    "slide_in": (-39, [piece(346694, 0.46, 0.30, 0.8, 0.0, 150, 1600, 0.01, 0.16), piece(330967, 0.36, 0.5, 0.5, 0.03, 110, 1500, 0.04, 0.3)]),
     # A back, a shoulder and the feet, in cloth.
     "roll": (-38, [piece(346694, 0.46, 0.36, 1.0, 0.0, 130, 1800, 0.01, 0.16), piece(330967, 0.36, 0.55, 0.5, 0.04, 90, 1500, 0.05, 0.3), piece(346692, 0.46, 0.26, 0.55, 0.24, 130, 1800, 0.01, 0.14), piece(170501, 1.67, 0.14, 0.3, 0.44, 90, 2200)]),
     "get_up": (-43, [piece(365620, 7.42, 0.32, 1.0, 0.0, 90, 2200, 0.03, 0.14), piece(365620, 1.44, 0.24, 0.5, 0.26, 90, 2200, 0.03, 0.12)]),
@@ -101,9 +102,6 @@ ROUND = {
         piece(182899, 0.0, 2.6, 1.0, 0.0, 140, 600, **GUST), piece(182905, 0.4, 3.4, 1.0, 1.8, 140, 600, **GUST),
         piece(182899, 4.4, 3.4, 1.0, 4.4, 140, 600, **GUST)]),
     "sea": (-42, 24.0, [piece(392647, 0.5, 26.0, 1.0, 0.0, 80, 2600, 2.0, 2.0)]),
-    # A jacket along the ground, with no scrape in it.
-    "slide": (-46, 1.05, [
-        piece(396429, 0.62, 0.75, 1.0, 0.0, 150, 1500, 0.2, 0.2), piece(396429, 0.70, 0.70, 1.0, 0.55, 150, 1500, 0.2, 0.2, 0.9)]),
 }
 
 

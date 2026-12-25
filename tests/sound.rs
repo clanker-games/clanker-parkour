@@ -36,7 +36,6 @@ fn each_event(at: Vec3) -> Vec<Event> {
     let mut all = vec![
         Event::Jumped { seat, at },
         Event::Caught { seat, at, ledge: 0 },
-        Event::Climbed { seat, at, ledge: 0 },
         Event::Hopped { seat, at },
         Event::Leapt { seat, at },
         Event::Dropped { seat, at },
@@ -84,7 +83,7 @@ fn every_event_has_a_sound_and_every_sound_is_heard() {
         let told = matches!(event, Event::Joined { .. });
         assert_eq!(World::sound_seat(&event, 0).is_some(), placed || told, "{event:?}");
     }
-    heard.extend(["wind", "sea", "slide", "gull", "bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"]);
+    heard.extend(["wind", "sea", "gull", "bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"]);
     heard.extend(STATIONS.map(|station| station.sound));
     let made: BTreeSet<&str> = assets.sounds().map(|sound| sound.name.as_str()).collect();
     assert_eq!(made, heard);
@@ -215,19 +214,51 @@ fn friends_on_one_station_hear_one_bar_of_it() {
 
 /// The owner had the first of these all hiss and far too loud.
 #[test]
-fn what_goes_round_under_the_game_is_quieter_than_a_step_and_does_not_hiss() {
+fn what_goes_round_under_the_game_is_quieter_than_a_landing_and_does_not_hiss() {
     let assets = Assets::of::<World>().unwrap();
     let sound = |name: &str| assets.sound(name).unwrap().sound();
-    let step = sound("step").loud_db().unwrap();
-    for name in ["wind", "sea", "slide"] {
+    let land = sound("land").loud_db().unwrap();
+    for name in ["wind", "sea"] {
         let own = sound(name);
-        assert!(own.loud_db().unwrap() < step + 9.0, "{name}: {:?} and a step {step}", own.loud_db());
+        assert!(own.loud_db().unwrap() < land - 1.0, "{name}: {:?} and a landing {land}", own.loud_db());
         assert!(own.makeup().half_hz.unwrap() < 1200.0, "{name}: {:?}", own.makeup().half_hz);
         // It comes round without a click: the step from its end to its start is one like others.
         let samples = &own.samples;
         let usual = samples.windows(2).map(|two| (two[1] - two[0]).abs()).fold(0.0f32, f32::max);
         assert!((samples[0] - samples[samples.len() - 1]).abs() <= usual, "{name}");
     }
+}
+
+/// The owner had steps too loud and a click as hands took an edge: both are to stay under the rest.
+#[test]
+fn steps_and_hands_on_an_edge_are_quiet_and_have_no_click() {
+    let assets = Assets::of::<World>().unwrap();
+    let sound = |name: &str| assets.sound(name).unwrap().sound();
+    let at = Vec3::ZERO;
+    let step = |on| World::sound_seat(&Event::Stepped { seat: 0, at, on }, 0).unwrap();
+    // The same shoe on all that is dry.
+    for on in [Ground::Hard, Ground::Wood, Ground::Metal] {
+        assert_eq!(step(on), step(Ground::Soft));
+    }
+    let land = sound("land").loud_db().unwrap();
+    for name in [step(Ground::Soft), step(Ground::Water), "catch"] {
+        assert!(sound(name).loud_db().unwrap() < land - 10.0, "{name}: {:?} and a landing {land}", sound(name).loud_db());
+    }
+    let catch = sound("catch").makeup();
+    assert!(catch.half_hz.unwrap() < 400.0, "{:?}", catch.half_hz);
+}
+
+/// The owner's word: up over an edge is not heard, and a slide only as it begins.
+#[test]
+fn a_climb_is_silent_and_a_slide_has_no_scrape() {
+    assert_eq!(World::sound_seat(&Event::Climbed { seat: 0, at: Vec3::ZERO, ledge: 0 }, 0), None);
+    let script = Script::parse_for::<World>("up+sprint:70 up+drop:20").unwrap();
+    let mut runner = Run::<World>::new(1, Tuning { start: Start::Street, ..Tuning::default() }, script).runner();
+    runner.run_to(90);
+    let world = runner.state();
+    assert!(matches!(world.seats[0].as_ref().unwrap().runner.mode, parkour::runner::Mode::Slide { .. }));
+    let on: Vec<_> = voices(world, 0).into_iter().filter(|voice| voice.heard.level > 0.0).map(|voice| voice.name).collect();
+    assert!(on.iter().all(|name| ["radio_lofi", "sea", "gull"].contains(name) || name.starts_with("bird_song")), "{on:?}");
 }
 
 /// A song that is cut in a wave clicks each time round.
@@ -239,7 +270,7 @@ fn the_songs_go_round_and_are_as_loud_as_one_another() {
         let sound = assets.sound(station.sound).unwrap().sound();
         let samples = &sound.samples;
         let seconds = samples.len() as f32 / sound.rate as f32;
-        assert!((60.0..90.0).contains(&seconds), "{}: {seconds} s", station.name);
+        assert!((40.0..90.0).contains(&seconds), "{}: {seconds} s", station.name);
         let peak = samples.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
         assert!((0.2..0.95).contains(&peak), "{}: a peak of {peak}", station.name);
         // From its last sample to its first is a step like any other round there.

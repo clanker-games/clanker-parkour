@@ -1,8 +1,10 @@
 # Credits
 
-Sounds of this game that are other people's recordings, each cut from the
+Sounds and music of this game that are other people's, each cut from the
 original and converted to one channel. The game's own code, art, sounds and
 music are not listed here.
+
+assets/radio_cafe.wav: "The Cafe" by Zakiro, from Free Casual Game Music Pack Vol. 2, https://zakiro101.itch.io/free-casual-game-music-pack-vol-2, free for commercial and non-commercial projects
 
 assets/bird_song_1.wav: "Robin 1" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-1-s1667.html
 assets/bird_song_2.wav: "Robin 5" by Joseph Sardin (BigSoundBank), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/. https://bigsoundbank.com/robin-5-s1671.html
@@ -22,6 +24,7 @@ assets/jump_2.wav: "Footsteps, Tile, Male Sneakers, Fast Pace.wav" by SpliceSoun
 assets/jump_3.wav: "Footsteps, Tile, Male Tennis Shoes, Fast Pace.wav" by SpliceSound, https://freesound.org/s/170501/; "Fabric Flap.wav" by akennedybrewer, https://freesound.org/s/389170/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/land_soft_1.wav: "Body fall_04.wav" by Adam_N, https://freesound.org/s/346692/; "Running in forest/grass.MP3" by SoundsForHim, https://freesound.org/s/395564/; "Footsteps_Dirt_02.wav" by IPaddeh, https://freesound.org/s/422854/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/land_soft_2.wav: "Body fall_01.wav" by Adam_N, https://freesound.org/s/346695/; "Running in forest/grass.MP3" by SoundsForHim, https://freesound.org/s/395564/; "Footsteps_Dirt_02.wav" by IPaddeh, https://freesound.org/s/422854/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+assets/catch.wav: "Body fall_02.wav" by Adam_N, https://freesound.org/s/346694/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/splash.wav: "SPLASH (by blaukreuz)" by qubodup, https://freesound.org/s/212143/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/vault.wav: "VSH-15-hand-slap-concrete wall-short.wav" by newagesoup, https://freesound.org/s/369117/; "Bird Flap B 05.wav" by Adam_N, https://freesound.org/s/330967/; "Footsteps, Tile, Male Tennis Shoes, Fast Pace.wav" by SpliceSound, https://freesound.org/s/170501/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/kick.wav: "VSH-45-fist-kick-short.wav" by newagesoup, https://freesound.org/s/369089/; "Footsteps, Tile, Male Sneakers, Fast Pace.wav" by SpliceSound, https://freesound.org/s/170505/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
@@ -31,4 +34,3 @@ assets/get_up.wav: "Standing up from the floor.mp3" by Caitlin_100, https://free
 assets/under_bar.wav: "VSH-30-hand-slap-metal pipe-short.wav" by newagesoup, https://freesound.org/s/369088/; "Bird Flap B 05.wav" by Adam_N, https://freesound.org/s/330967/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/wind.wav: "kitchen window 10 - 3.2.11.wav" by toiletrolltube, https://freesound.org/s/182899/; "kitchen window 3 - 3.2.11.wav" by toiletrolltube, https://freesound.org/s/182905/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
 assets/sea.wav: "Ambience EXT day beach medium waves splash (estoril portugal).flac" by corkob, https://freesound.org/s/392647/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/
-assets/slide.wav: "ClothingEquip.mp3" by SoundEffEcks, https://freesound.org/s/396429/ (Freesound, by way of FSD50K), CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/

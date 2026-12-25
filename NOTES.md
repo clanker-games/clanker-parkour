@@ -11,6 +11,11 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- A seventh radio station: The Cafe, with music by Zakiro.
+- Footsteps are quieter, and the same soft step on stone, wood, grass and metal.
+- Grabbing a ledge is a quiet thud and no longer a click, and pulling yourself up over it makes no rush of air.
+- A slide is heard as you go down, with no scrape after it.
+
 ## Interface
 
 ## Fixes

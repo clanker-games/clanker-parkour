@@ -8,9 +8,9 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 
 - **What a body does all hear**, from where it is, to 35 meters, `HEARING`: steps, jumps, landings, catches, vaults, kicks, slides and the rest, a sound for each event.
 - **What one does in a menu is theirs alone**: the mirror, the computer, the phone, a step of the training done.
-- **Feet sound as what they are on**, `Ground`: stone, wood, grass or sand, metal, water. It is told from a part's paint and shape, so a new part has a sound by itself. A step is heard as `Gait` puts a foot down, so it is in time with the feet that are seen.
+- **What feet are on is told**, `Ground`: stone, wood, grass or sand, metal, water. It is told from a part's paint and shape, so a new part has a sound by itself. A step is heard as `Gait` puts a foot down, so it is in time with the feet that are seen.
 - A landing over 85 units a second is a heavy one. A jump on the level comes down at 57.
-- **What lasts** is worked out from the state each frame: the wind, in a long fall alone, a slide for as long as it goes, the sea from the side the shore is on, birds in the wood, the park and by the white houses, and a gull that is drawn overhead.
+- **What lasts** is worked out from the state each frame: the wind, in a long fall alone, the sea from the side the shore is on, birds in the wood, the park and by the white houses, and a gull that is drawn overhead.
 - A training place is far over the town for the ear, `APART`, since all of them are about the same spot: a friend who is at another is not heard.
 
 ## The phone
@@ -23,21 +23,23 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 
 ## The radio
 
-`src/radio.rs` is the stations, `examples/music/` the songs: a file each, on one synthesizer, `synth.rs`.
+`src/radio.rs` is the stations, `examples/music/` the songs: a file each, on one synthesizer, `synth.rs`. The Cafe alone is someone else's.
 
 | | Station | Plays |
 |---|---|---|
 | 88.1 | ROOFTOP | lo-fi beats |
 | 92.4 | NIGHT DRIVE | synthwave |
+| 94.1 | THE CAFE | "The Cafe" by Zakiro |
 | 96.7 | FULL SPRINT | drum & bass |
 | 101.5 | THE STOOP | funk |
 | 104.3 | HIGH AIR | ambient |
 | 107.9 | COIN-OP | chiptune |
 
 - The first station is on for one who has not touched the dial yet, the owner's word. Turned off, it stays off.
-- One song a station, 64 to 75 seconds, that goes round without a seam. All were written for this game as code: `cargo run --release --example music` makes all six, and `-- funk` one.
+- One song a station, 43 to 75 seconds, that goes round without a seam. Six were written for this game as code: `cargo run --release --example music` makes all six, and `-- funk` one.
+- The Cafe is the owner's find, from Zakiro's Free Casual Game Music Pack Vol. 2 on itch.io, which is free for commercial and non-commercial projects and asks for a credit: it is in `CREDITS.txt`. `scripts/song.py` cuts it to its 64 beats, as loud as the others. itch.io asks that no script fetch from its download pages: the owner downloads a pack.
 - **A station goes on whether anyone listens or not**, by the clock of the match, so friends on one station hear the same bar.
-- They are WAV files, 22,050 Hz and mono, 19 MB in all, since the engine plays no other music that long. That is most of what the game weighs. Fewer stations or shorter songs are the way to less.
+- They are WAV files, 22,050 Hz and mono, 21 MB in all, since the engine plays no other music that long. That is most of what the game weighs. Fewer stations or shorter songs are the way to less.
 - A song more: a file in `examples/music/`, a line in `SONGS` there, in `ASSETS` and in `STATIONS`. `Station::name` is what is kept, so it never changes.
 
 ## Recordings
@@ -65,7 +67,12 @@ Heard by the owner on 2026-12-24, the first of each:
 
 The recorded ones, heard later that day: all good but four. The wind and both of the slide were bad a second time, and one step in water of the four, which are now all of the one that was good. The sea, the splash and the dive are good as loud as they are now.
 
+On 2026-12-25, in the game: "the concrete running sounds bad in game, the grass is not bad, but to loud, maybe just make all the grass sound but quiter for now. and the "click" when grabbing a ledge needs to go. make it a very quite thud". So one step, the one in grass, for all that is dry, 7 decibels down, and the ones in water 6 down to go with it. The steps on stone, wood and metal are in the history, `assets/sounds.toml` at 33d2b6b. The catch is a low thud from a recording, 15 decibels under what it was.
+
+The owner's picks later that day, of six slides and four winds: of the slide "only the drop, then nothing", so `slide_in` and no sound that lasts, and of the wind "silent, but for a long fall". And of the climb: "can we remove the wind noise (or turn it down a lot), for lifting over a ledge?". It has no sound now but the catch before it and the steps after.
+
 ## Open
 
-- **The slide and the wind are waiting for the owner's pick**, of six and of four, on the page `out/choices/index.html`, which `out/choices/make.py` made. In the game until then are the A of each: a slide of clothes with no scrape, and wind in a long fall alone. Both are stand-ins that Claude chose and put in while the owner slept, on the night of 2026-12-24. They are new and not the ones called bad, and the owner has not heard them.
+- **One step for all grounds is "for now"**: steps for stone, wood and metal are to be cut from recordings, not made of noise.
+
 - The engine's menu has one volume for all sound. The radio has its own on the phone.

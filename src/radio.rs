@@ -1,6 +1,7 @@
 //! The radio: its stations, and which of them one has on and how loud. Each plays one song,
 //! round and round, by the clock of the match and for everyone the same, whether anyone listens
-//! or not. The songs are made by `cargo run --release --example music`.
+//! or not. The songs are made by `cargo run --release --example music`, but for The Cafe, which is
+//! Zakiro's and is cut by `scripts/song.py`.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -18,9 +19,10 @@ pub struct Station {
 }
 
 /// Up the dial.
-pub const STATIONS: [Station; 6] = [
+pub const STATIONS: [Station; 7] = [
     Station { name: "lofi", sound: "radio_lofi", dial: "88.1", title: "ROOFTOP", plays: "lo-fi beats", color: Color::hex(0xe0_a0_6a) },
     Station { name: "night", sound: "radio_night", dial: "92.4", title: "NIGHT DRIVE", plays: "synthwave", color: Color::hex(0xe8_5f_b0) },
+    Station { name: "cafe", sound: "radio_cafe", dial: "94.1", title: "THE CAFE", plays: "mellow tunes", color: Color::hex(0xd8_8a_78) },
     Station { name: "jungle", sound: "radio_jungle", dial: "96.7", title: "FULL SPRINT", plays: "drum & bass", color: Color::hex(0x8f_d0_74) },
     Station { name: "funk", sound: "radio_funk", dial: "101.5", title: "THE STOOP", plays: "funk", color: Color::hex(0xf0_b8_30) },
     Station { name: "ambient", sound: "radio_ambient", dial: "104.3", title: "HIGH AIR", plays: "ambient", color: Color::hex(0x7f_c8_e0) },

@@ -1,5 +1,5 @@
 # What is heard: feet, hands and air on the island, the sea, birds, the phone. The radio's music
-# is assets/radio_*.wav, from examples/music, and what is a recording is in CREDITS.txt.
+# is assets/radio_*.wav, from examples/music and scripts/song.py, and what is a recording is in CREDITS.txt.
 # docs/sound.md says which event plays which. `energy` sets how loud, read by `cargo sim sound`.
 
 # ---- What is only said to the one who does it ----
@@ -14,7 +14,6 @@ joined = { preset = "hand_bell", pitch = 1.2, stretch = 0.8, energy = -32 }     
 # ---- What a body does ----
 
 land_wood = { preset = "knock", pitch = 0.62, stretch = 0.8, energy = -33, vary = 1.0 }  # both feet on boards, hollow
-step_wood = { preset = "knock", pitch = 0.85, stretch = 0.5, energy = -43, vary = 1.0 }  # a shoe on boards
 fly = { preset = "whoosh", pitch = 1.0, stretch = 0.8, energy = -34, vary = 1.0 }        # let go of a bar at speed
 dive = { preset = "whoosh", pitch = 0.8, stretch = 1.1, energy = -39, vary = 1.0 }       # head first through the air
 tumble = { preset = "body_hit", energy = -27, vary = 1.0 }                               # down hard, all of the body
@@ -27,7 +26,7 @@ gull = { vary = 0.5 }          # a gull over the harbor or the cliffs: a recordi
 
 # Recordings, cut and laid together by scripts/foley.py, which says how loud each is. A few of
 # what is heard over and over, and which of them it is goes by where it happened.
-step_soft_1 = { vary = 1.0 }   # a shoe in grass or sand
+step_soft_1 = { vary = 1.0 }   # a shoe on anything but water
 step_soft_2 = { vary = 1.0 }   # the same
 step_soft_3 = { vary = 1.0 }   # the same
 step_soft_4 = { vary = 1.0 }   # the same
@@ -40,6 +39,7 @@ jump_2 = { vary = 1.0 }        # the same
 jump_3 = { vary = 1.0 }        # the same
 land_soft_1 = { vary = 1.0 }   # down on both feet in grass or sand
 land_soft_2 = { vary = 1.0 }   # the same
+catch = { vary = 1.0 }         # hands take an edge: a low thud, no slap
 splash = { vary = 0.5 }        # into the sea
 vault = { vary = 1.0 }         # a palm on the stone, and the body over it
 kick = { vary = 1.0 }          # a foot off a wall
@@ -47,49 +47,6 @@ slide_in = { vary = 1.0 }      # down on a hip, in cloth
 roll = { vary = 1.0 }          # a back, a shoulder and the feet
 get_up = { vary = 0.5 }        # up off the ground
 under_bar = { vary = 1.0 }     # hands on a pipe, and the body under it
-
-# A rubber sole on stone or concrete at a run: a soft slap, and the foot's weight.
-[step]
-energy = -44
-vary = 1.0
-
-[[step.layer]]
-kind = "noise"
-filter = "band"
-hz = 850
-q = 0.8
-decay = 0.012
-seconds = 0.09
-
-[[step.layer]]
-kind = "noise"
-filter = "high"
-hz = 2600
-decay = 0.004
-level = 0.35
-
-[[step.layer]]
-kind = "thump"
-hz = [170, 95]
-decay = 0.02
-level = 0.07
-
-# On the steel box of a ship: the slap of the sole, and the plate answers.
-[step_metal]
-energy = -41
-vary = 1.0
-
-[[step_metal.layer]]
-kind = "noise"
-filter = "band"
-hz = 1100
-decay = 0.008
-
-[[step_metal.layer]]
-kind = "modes"
-hz = 178
-modes = [[1.0, 0.5, 0.07], [1.63, 0.6, 0.06], [2.41, 0.5, 0.05], [3.87, 0.3, 0.035], [5.9, 0.15, 0.02]]
-level = 0.22
 
 # Both feet down on stone: two soles, not quite together, and the weight behind them.
 [land]
@@ -166,66 +123,6 @@ over = 0.2
 hz = [1200, 3600]
 count = 12
 level = 0.3
-
-# Hands take an edge: two palms, one just after the other, and a breath of cloth.
-[catch]
-energy = -35
-vary = 1.0
-
-[[catch.layer]]
-kind = "noise"
-filter = "band"
-hz = 1250
-q = 0.9
-decay = 0.011
-
-[[catch.layer]]
-kind = "noise"
-filter = "band"
-hz = 1500
-q = 0.9
-decay = 0.009
-at = 0.034
-level = 0.75
-
-[[catch.layer]]
-kind = "thump"
-hz = [230, 140]
-decay = 0.022
-level = 0.07
-
-[[catch.layer]]
-kind = "noise"
-filter = "band"
-hz = [900, 500]
-sweep = 0.12
-rise = 0.03
-decay = 0.05
-at = 0.03
-level = 0.3
-
-# Up over an edge: cloth and shoes drawn over stone.
-[climb]
-energy = -37
-vary = 1.0
-
-[[climb.layer]]
-kind = "noise"
-filter = "band"
-hz = [650, 1100]
-sweep = 0.2
-q = 0.9
-rise = 0.09
-hold = 0.05
-decay = 0.07
-
-[[climb.layer]]
-kind = "noise"
-filter = "band"
-hz = 1700
-decay = 0.02
-at = 0.2
-level = 0.6
 
 # From one hold to the next: a push of the feet off the wall.
 [leap]
