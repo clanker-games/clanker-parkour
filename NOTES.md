@@ -20,7 +20,7 @@ v0.3, dated today, and commits nothing. -->
 - Twelve races are there from the start, along the painted lines. Your phone lists every race: press I and then Tab, pick one and go straight to its start.
 - A seventh radio station: The Cafe, with music by Zakiro.
 - Footsteps are quieter, and the same soft step on stone, wood, grass and metal.
-- Grabbing a ledge is a quiet thud and no longer a click, and pulling yourself up over it makes no rush of air.
+- Grabbing a ledge is a quiet thud and no longer a click, and pulling yourself up makes no rush of air, from ledge to ledge or over the top.
 - A slide is heard as you go down, with no scrape after it.
 
 ## Interface

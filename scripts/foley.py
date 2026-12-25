@@ -81,6 +81,8 @@ SOUNDS = {
     "land_soft_2": (-38, [piece(346695, 0.60, 0.30, 1.0, 0.0, 130, 2500, 0.004, 0.12), *grass(1.74, 0.26, 2.36, 0.35)]),
     # Hands take an edge: the weight that comes on them, low and with no slap in it.
     "catch": (-50, [piece(346694, 0.46, 0.26, 1.0, 0.0, 140, 500, 0.012, 0.17)]),
+    # From one hold to the next: a sole pushes off the wall, with no air in it.
+    "leap": (-49, [piece(170505, 2.49, 0.16, 1.0, 0.0, 110, 600, 0.008, 0.1)]),
     "splash": (-34, [piece(212143, 0.0, 1.5, 1.0, 0.0, 100, 3000, 0.004, 0.7)]),
     # A palm on the stone, the body over it, and a sole that brushes it.
     "vault": (-37, [piece(369117, 0.0, 0.26, 1.0, 0.0, 150, 3000, 0.002, 0.14), piece(330967, 0.36, 0.5, 0.45, 0.06, 90, 1600, 0.04, 0.3), piece(170501, 2.03, 0.14, 0.25, 0.24, 90, 2400)]),

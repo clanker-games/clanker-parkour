@@ -664,6 +664,7 @@ impl Game for World {
         AssetFile { name: "gull.wav", bytes: include_bytes!("../assets/gull.wav") },
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "people.mesh", bytes: include_bytes!("../assets/people.mesh") },
+        AssetFile { name: "leap.wav", bytes: include_bytes!("../assets/leap.wav") },
         AssetFile { name: "radio_ambient.wav", bytes: include_bytes!("../assets/radio_ambient.wav") },
         AssetFile { name: "radio_cafe.wav", bytes: include_bytes!("../assets/radio_cafe.wav") },
         AssetFile { name: "radio_chip.wav", bytes: include_bytes!("../assets/radio_chip.wav") },

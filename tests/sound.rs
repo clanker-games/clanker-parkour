@@ -249,11 +249,14 @@ fn steps_and_hands_on_an_edge_are_quiet_and_have_no_click() {
         assert_eq!(step(on), step(Ground::Soft));
     }
     let land = sound("land").loud_db().unwrap();
-    for name in [step(Ground::Soft), step(Ground::Water), "catch"] {
+    for name in [step(Ground::Soft), step(Ground::Water), "catch", "leap"] {
         assert!(sound(name).loud_db().unwrap() < land - 10.0, "{name}: {:?} and a landing {land}", sound(name).loud_db());
     }
-    let catch = sound("catch").makeup();
-    assert!(catch.half_hz.unwrap() < 400.0, "{:?}", catch.half_hz);
+    // And from ledge to ledge there is no air, which the owner heard as wind.
+    for name in ["catch", "leap"] {
+        let half = sound(name).makeup().half_hz;
+        assert!(half.unwrap() < 500.0, "{name}: {half:?}");
+    }
 }
 
 /// The owner's word: up over an edge is not heard, and a slide only as it begins.

@@ -69,7 +69,7 @@ The recorded ones, heard later that day: all good but four. The wind and both of
 
 On 2026-12-25, in the game: "the concrete running sounds bad in game, the grass is not bad, but to loud, maybe just make all the grass sound but quiter for now. and the "click" when grabbing a ledge needs to go. make it a very quite thud". So one step, the one in grass, for all that is dry, 7 decibels down, and the ones in water 6 down to go with it. The steps on stone, wood and metal are in the history, `assets/sounds.toml` at 33d2b6b. The catch is a low thud from a recording, 15 decibels under what it was.
 
-The owner's picks later that day, of six slides and four winds: of the slide "only the drop, then nothing", so `slide_in` and no sound that lasts, and of the wind "silent, but for a long fall". And of the climb: "can we remove the wind noise (or turn it down a lot), for lifting over a ledge?". It has no sound now but the catch before it and the steps after.
+The owner's picks later that day, of six slides and four winds: of the slide "only the drop, then nothing", so `slide_in` and no sound that lasts, and of the wind "silent, but for a long fall". And of the climb: "can we remove the wind noise (or turn it down a lot), for lifting over a ledge?". It has no sound now but the catch before it and the steps after. "Pulling up from a ledge still makes a "wind" noise" was the hop from one ledge to the next, `leap`, which had air made of noise in it: it is now a sole off the wall from a recording, 12 decibels down.
 
 ## Open
 
