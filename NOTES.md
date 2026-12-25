@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.2 · 2026-12-25
+
+## Gameplay
+
 - Home: everyone starts in a loft at the end of the street, with a door to the road, a bed each, sofas, windows to vault out of and a hatch to the roof. The little house on its roof shows the way back, and H, or LB on a gamepad, pressed twice takes you there.
 - Outfits: use the mirror at home, with E or X on a gamepad, to pick a top, trousers, shoes, a hat, hair and skin, any of them in any color. Friends see it at once, and no two of you wear a top of the same color. Your outfit stays yours: you have it on again next time, alone or in any match with friends.
 - Training: the computer at home takes you to twelve small places in the sky, one for each move and one with all of them. A pale runner shows how it goes, a fall puts you back at once, and friends can come along. What you have finished stays ticked, in every match too.
@@ -37,8 +45,6 @@ v0.3, dated today, and commits nothing. -->
 
 - The game is called Parkour now, and no longer Clanker Parkour.
 - Slide, roll and drop are on Ctrl now, with C as before, since Shift is the sprint. In a browser they are on C alone, because Ctrl and W would close the page.
-
-## Fixes
 
 # v0.1 · 2026-12-24
 
