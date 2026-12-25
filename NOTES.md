@@ -11,6 +11,10 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Sound: steps, jumps, landings, catches, vaults and slides are heard, yours and your friends', from where they are. Feet sound different on stone, wood, grass, metal and in water.
+- The wind rushes past in a long fall, waves break at the shore, and birds sing in the wood.
+- A phone with a radio: press I, or LT on a gamepad, and pick one of six stations: lo-fi beats, synthwave, drum & bass, funk, ambient or chiptune. Lo-fi is on when you start. The music plays on while you run, friends on the same station hear the same bar, and your station is still on next time.
+
 ## Interface
 
 ## Fixes

@@ -427,6 +427,7 @@ impl Seat {
             self.learnt |= 1 << run.drill;
             events.push(Event::Learned { seat: id, drill: u32::from(run.drill) });
         } else if run.done.is_none() && run.at() != was {
+            events.push(Event::Passed { seat: id, drill: u32::from(run.drill) });
             (run.did, run.since, run.wrong, run.said) = (0, 0, 0, 0);
         }
         let run = self.run.as_mut().expect("they are at one");

@@ -1,0 +1,360 @@
+# What is heard: feet, hands and air on the island, the sea, birds, the phone. The radio's music
+# is assets/radio_*.wav, from examples/music, and what is a recording is in CREDITS.txt.
+# docs/sound.md says which event plays which. `energy` sets how loud, read by `cargo sim sound`.
+
+# ---- What is only said to the one who does it ----
+
+phone_out = { preset = "whoosh", pitch = 1.9, stretch = 0.35, energy = -42 }       # the phone comes out of a pocket
+phone_away = { preset = "whoosh", pitch = 1.4, stretch = 0.3, energy = -44 }       # and goes back in
+opened = { preset = "bar", pitch = 1.3, stretch = 0.5, energy = -40 }              # the mirror or the computer is on
+travel = { preset = "inrush", pitch = 1.1, stretch = 0.8, energy = -33 }           # somewhere else at once
+passed = { preset = "bar", pitch = 1.0, energy = -31 }                             # a step of a training place is done
+joined = { preset = "hand_bell", pitch = 1.2, stretch = 0.8, energy = -32 }        # a friend is in
+
+# ---- What a body does ----
+
+land_wood = { preset = "knock", pitch = 0.62, stretch = 0.8, energy = -33, vary = 1.0 }  # both feet on boards, hollow
+step_wood = { preset = "knock", pitch = 0.85, stretch = 0.5, energy = -43, vary = 1.0 }  # a shoe on boards
+fly = { preset = "whoosh", pitch = 1.0, stretch = 0.8, energy = -34, vary = 1.0 }        # let go of a bar at speed
+dive = { preset = "whoosh", pitch = 0.8, stretch = 1.1, energy = -39, vary = 1.0 }       # head first through the air
+tumble = { preset = "body_hit", energy = -27, vary = 1.0 }                               # down hard, all of the body
+
+bird_song_1 = { vary = 0.5 }   # a robin in the wood, the park or by the white houses: a recording
+bird_song_2 = { vary = 0.5 }   # the same
+bird_song_3 = { vary = 0.5 }   # the same
+bird_song_4 = { vary = 0.5 }   # the same
+gull = { vary = 0.5 }          # a gull over the harbor or the cliffs: a recording
+
+# Recordings, cut and laid together by scripts/foley.py, which says how loud each is. A few of
+# what is heard over and over, and which of them it is goes by where it happened.
+step_soft_1 = { vary = 1.0 }   # a shoe in grass or sand
+step_soft_2 = { vary = 1.0 }   # the same
+step_soft_3 = { vary = 1.0 }   # the same
+step_soft_4 = { vary = 1.0 }   # the same
+step_water_1 = { vary = 1.0 }  # a shoe in shallow water
+step_water_2 = { vary = 1.0 }  # the same
+step_water_3 = { vary = 1.0 }  # the same
+step_water_4 = { vary = 1.0 }  # the same
+jump_1 = { vary = 1.0 }        # a sole pushes off, and a shirt goes with it
+jump_2 = { vary = 1.0 }        # the same
+jump_3 = { vary = 1.0 }        # the same
+land_soft_1 = { vary = 1.0 }   # down on both feet in grass or sand
+land_soft_2 = { vary = 1.0 }   # the same
+splash = { vary = 0.5 }        # into the sea
+vault = { vary = 1.0 }         # a palm on the stone, and the body over it
+kick = { vary = 1.0 }          # a foot off a wall
+slide_in = { vary = 1.0 }      # down on a hip, in cloth
+roll = { vary = 1.0 }          # a back, a shoulder and the feet
+get_up = { vary = 0.5 }        # up off the ground
+under_bar = { vary = 1.0 }     # hands on a pipe, and the body under it
+
+# A rubber sole on stone or concrete at a run: a soft slap, and the foot's weight.
+[step]
+energy = -44
+vary = 1.0
+
+[[step.layer]]
+kind = "noise"
+filter = "band"
+hz = 850
+q = 0.8
+decay = 0.012
+seconds = 0.09
+
+[[step.layer]]
+kind = "noise"
+filter = "high"
+hz = 2600
+decay = 0.004
+level = 0.35
+
+[[step.layer]]
+kind = "thump"
+hz = [170, 95]
+decay = 0.02
+level = 0.07
+
+# On the steel box of a ship: the slap of the sole, and the plate answers.
+[step_metal]
+energy = -41
+vary = 1.0
+
+[[step_metal.layer]]
+kind = "noise"
+filter = "band"
+hz = 1100
+decay = 0.008
+
+[[step_metal.layer]]
+kind = "modes"
+hz = 178
+modes = [[1.0, 0.5, 0.07], [1.63, 0.6, 0.06], [2.41, 0.5, 0.05], [3.87, 0.3, 0.035], [5.9, 0.15, 0.02]]
+level = 0.22
+
+# Both feet down on stone: two soles, not quite together, and the weight behind them.
+[land]
+energy = -34
+vary = 1.0
+
+[[land.layer]]
+kind = "noise"
+filter = "band"
+hz = 640
+q = 0.7
+decay = 0.022
+
+[[land.layer]]
+kind = "noise"
+filter = "band"
+hz = 900
+decay = 0.014
+at = 0.028
+level = 0.6
+
+[[land.layer]]
+kind = "thump"
+hz = [150, 70]
+decay = 0.045
+level = 0.12
+
+# Both feet down on a steel box: a boom inside it.
+[land_metal]
+energy = -31
+vary = 1.0
+
+[[land_metal.layer]]
+kind = "noise"
+filter = "band"
+hz = 800
+decay = 0.014
+
+[[land_metal.layer]]
+kind = "modes"
+hz = 104
+modes = [[1.0, 0.6, 0.2], [1.63, 0.7, 0.17], [2.37, 0.6, 0.13], [3.71, 0.4, 0.09], [5.6, 0.2, 0.05]]
+level = 0.3
+
+# A far fall taken by the feet: the ground answers, and grit after it.
+[land_heavy]
+energy = -27
+vary = 1.0
+
+[[land_heavy.layer]]
+kind = "noise"
+filter = "low"
+hz = [900, 260]
+sweep = 0.06
+decay = 0.055
+
+[[land_heavy.layer]]
+kind = "noise"
+filter = "band"
+hz = 1300
+decay = 0.012
+level = 0.7
+
+[[land_heavy.layer]]
+kind = "thump"
+hz = [130, 52]
+decay = 0.09
+level = 0.16
+
+[[land_heavy.layer]]
+kind = "grains"
+at = 0.05
+over = 0.2
+hz = [1200, 3600]
+count = 12
+level = 0.3
+
+# Hands take an edge: two palms, one just after the other, and a breath of cloth.
+[catch]
+energy = -35
+vary = 1.0
+
+[[catch.layer]]
+kind = "noise"
+filter = "band"
+hz = 1250
+q = 0.9
+decay = 0.011
+
+[[catch.layer]]
+kind = "noise"
+filter = "band"
+hz = 1500
+q = 0.9
+decay = 0.009
+at = 0.034
+level = 0.75
+
+[[catch.layer]]
+kind = "thump"
+hz = [230, 140]
+decay = 0.022
+level = 0.07
+
+[[catch.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 500]
+sweep = 0.12
+rise = 0.03
+decay = 0.05
+at = 0.03
+level = 0.3
+
+# Up over an edge: cloth and shoes drawn over stone.
+[climb]
+energy = -37
+vary = 1.0
+
+[[climb.layer]]
+kind = "noise"
+filter = "band"
+hz = [650, 1100]
+sweep = 0.2
+q = 0.9
+rise = 0.09
+hold = 0.05
+decay = 0.07
+
+[[climb.layer]]
+kind = "noise"
+filter = "band"
+hz = 1700
+decay = 0.02
+at = 0.2
+level = 0.6
+
+# From one hold to the next: a push of the feet off the wall.
+[leap]
+energy = -37
+vary = 1.0
+
+[[leap.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 1500]
+sweep = 0.04
+decay = 0.022
+
+[[leap.layer]]
+kind = "noise"
+filter = "band"
+hz = [500, 1200]
+sweep = 0.12
+rise = 0.06
+decay = 0.06
+level = 0.6
+
+# Hands let go: fingers slide off.
+[let_go]
+energy = -43
+vary = 1.0
+
+[[let_go.layer]]
+kind = "noise"
+filter = "band"
+hz = [1500, 800]
+sweep = 0.06
+rise = 0.015
+decay = 0.03
+
+# The first foot on a wall: a slap, flat on.
+[on_wall]
+energy = -37
+vary = 1.0
+
+[[on_wall.layer]]
+kind = "noise"
+filter = "band"
+hz = 1150
+q = 0.8
+decay = 0.016
+
+[[on_wall.layer]]
+kind = "thump"
+hz = [200, 110]
+decay = 0.025
+level = 0.07
+
+# Hands close round a steel bar: a smack, and the pipe hums for a moment.
+[grab_bar]
+energy = -33
+vary = 1.0
+
+[[grab_bar.layer]]
+kind = "noise"
+filter = "band"
+hz = 1400
+decay = 0.01
+
+[[grab_bar.layer]]
+kind = "modes"
+hz = 310
+modes = [[1.0, 0.5, 0.12], [2.32, 0.55, 0.1], [4.25, 0.35, 0.06], [6.63, 0.15, 0.03]]
+level = 0.16
+
+[[grab_bar.layer]]
+kind = "thump"
+hz = [180, 110]
+decay = 0.03
+level = 0.06
+
+# ---- Said to one ----
+
+# Back where they began: two soft notes down.
+[returned]
+energy = -36
+
+[[returned.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 1.0, 0.14], [2, 0.25, 0.08], [3.9, 0.1, 0.04]]
+attack = 0.004
+notes = [[0.0, 523.25], [0.12, 392.0, 0.9]]
+
+# Something else to wear: cloth shaken out.
+[dressed]
+energy = -40
+
+[[dressed.layer]]
+kind = "noise"
+filter = "band"
+hz = [900, 1500]
+sweep = 0.08
+rise = 0.04
+decay = 0.05
+notes = [[0.0, 900], [0.15, 1200, 0.7]]
+
+# All of a training place is done: up a chord, and the last note stays.
+[learned]
+energy = -26
+
+[[learned.layer]]
+kind = "modes"
+hz = 440
+modes = [[1, 1.0, 0.5], [2, 0.35, 0.3], [3.98, 0.18, 0.12]]
+attack = 0.003
+notes = [[0.0, 523.25, 0.7], [0.1, 659.25, 0.75], [0.2, 783.99, 0.85], [0.34, 1046.5, 1.0], [0.34, 659.25, 0.5]]
+
+# The dial turned: a click, and a breath of what is between two stations.
+[dial]
+energy = -45
+
+[[dial.layer]]
+kind = "noise"
+filter = "band"
+hz = 1800
+decay = 0.003
+
+[[dial.layer]]
+kind = "noise"
+filter = "band"
+hz = [700, 1900]
+sweep = 0.06
+q = 1.6
+rise = 0.02
+decay = 0.035
+level = 0.4

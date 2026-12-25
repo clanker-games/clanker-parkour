@@ -978,15 +978,25 @@ pub fn draw_far(d: &mut DrawList, tick: u32) {
         d.solid("balloon", vec3(x + 120.0 * cos, y + 60.0 * sin, z + 10.0 * trig::sin(time * 0.11))).scale(1.5).no_shadow().tag("balloon", k as u32);
     }
     // Gulls, round and round over the harbor, the cliffs and the sea by the park.
-    for k in 0..14 {
-        let (x, y) = [(600.0, 470.0), (-620.0, 500.0), (-160.0, 610.0)][k % 3];
-        let (far, fast) = (50.0 + 9.0 * k as f32, 0.32 - 0.012 * k as f32);
-        let turn = time * fast + k as f32 * 1.9;
-        let at = vec2(x, y) + Vec2::from_angle(turn) * far;
-        let z = 95.0 + 6.0 * (k % 5) as f32 + 5.0 * trig::sin(time * 0.5 + k as f32);
+    for k in 0..GULLS {
+        let (at, turn) = gull(k, tick);
         // A few beats, then a glide.
-        let beat = (tick / 9 + k as u32 * 5) % 22;
+        let beat = (tick / 9 + k * 5) % 22;
         let name = if beat < 8 && beat % 2 == 1 { "gull_down" } else { "gull_up" };
-        d.solid(name, at.at_height(z)).turn(turn + HALF).tag("gull", k as u32);
+        d.solid(name, at).turn(turn + HALF).tag("gull", k);
     }
+}
+
+/// How many gulls there are.
+pub const GULLS: u32 = 14;
+
+/// Where a gull is at a step of the game, and how far round its ring.
+pub fn gull(k: u32, tick: u32) -> (Vec3, f32) {
+    let (time, n) = (tick as f32 / 60.0, k as f32);
+    let (x, y) = [(600.0, 470.0), (-620.0, 500.0), (-160.0, 610.0)][k as usize % 3];
+    let (far, fast) = (50.0 + 9.0 * n, 0.32 - 0.012 * n);
+    let turn = time * fast + n * 1.9;
+    let at = vec2(x, y) + Vec2::from_angle(turn) * far;
+    let z = 95.0 + 6.0 * (k % 5) as f32 + 5.0 * trig::sin(time * 0.5 + n);
+    (at.at_height(z), turn)
 }

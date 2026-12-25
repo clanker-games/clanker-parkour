@@ -19,6 +19,7 @@ use crate::geom::Solids;
 use crate::ledge::Ledges;
 use crate::runner::{Place, RUNNER};
 use crate::shapes::{RING, ROOF, TANK, TOWER};
+use crate::sound::Ground;
 
 /// The colors, each the middle of its ramp in `assets/palette.txt`.
 pub mod paint {
@@ -146,6 +147,8 @@ pub struct Town {
     pub tricks: Vec<Trick>,
     pub flows: Vec<Flow>,
     pub solids: Solids,
+    /// What each thing of `solids` is to the feet on it, by its number there.
+    pub under: Vec<Ground>,
     pub ledges: Ledges,
     /// What it is dressed with, which is only seen and no part of the rest.
     pub dress: Vec<Part>,
@@ -448,9 +451,10 @@ impl Town {
     /// A town of any parts, its ledges found on them.
     pub fn from_parts(parts: Vec<Part>, buildings: Vec<Building>) -> Town {
         let solids = solids(&parts, assets());
+        let under = parts.iter().filter(|part| part.hard).map(Ground::of).collect();
         let ledges = Ledges::find(&solids, &RUNNER);
         let looks = looks(&parts, &[]);
-        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), tricks: Vec::new(), flows: Vec::new(), solids, ledges, dress: Vec::new(), looks }
+        Town { parts, buildings, marks: Vec::new(), lines: Vec::new(), tricks: Vec::new(), flows: Vec::new(), solids, under, ledges, dress: Vec::new(), looks }
     }
 
     pub fn place(&self) -> Place<'_> {

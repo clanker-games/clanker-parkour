@@ -14,7 +14,10 @@ use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use look::Look;
 use menu::Menu;
+use phone::Phone;
+use radio::{KeptRadio, Radio};
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
+use sound::Ground;
 use town::{Town, town};
 
 pub mod areas;
@@ -35,12 +38,15 @@ pub mod look;
 pub mod marks;
 pub mod menu;
 pub mod people;
+pub mod phone;
 pub mod pose;
 pub mod pose_dive;
 pub mod pose_low;
+pub mod radio;
 pub mod runner;
 pub mod shapes;
 pub mod slide;
+pub mod sound;
 pub mod town;
 pub mod under;
 pub mod vault;
@@ -77,6 +83,7 @@ pub const VIEW: Act = Act::of(World::ACTIONS, "view");
 pub const SPRINT: Act = Act::of(World::ACTIONS, "sprint");
 pub const USE: Act = Act::of(World::ACTIONS, "use");
 pub const HOME: Act = Act::of(World::ACTIONS, "home");
+pub const PHONE: Act = Act::of(World::ACTIONS, "phone");
 
 /// The keys that drop begins on, the first the one a hint names. In a browser Ctrl with
 /// W, which is the way ahead, shuts the page, and a page is not asked: there it is C
@@ -224,29 +231,32 @@ impl Default for Tuning {
 }
 
 /// A fact the game emits during a step. `seat` is whose it is, and `ledge` the
-/// number of one of the town's.
+/// number of one of the town's. `at` is where it is heard from, which is where it was but
+/// that a training place is far over the town, for the ear alone.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Event {
-    Jumped { seat: u32 },
-    Landed { seat: u32, speed: f32 },
-    Caught { seat: u32, ledge: u32 },
-    Climbed { seat: u32, ledge: u32 },
-    Hopped { seat: u32 },
-    Leapt { seat: u32 },
-    Dropped { seat: u32 },
-    Vaulted { seat: u32 },
-    WallRan { seat: u32, up: bool },
-    Kicked { seat: u32 },
-    Swung { seat: u32, bar: u32 },
-    Flew { seat: u32 },
-    Slid { seat: u32 },
-    Rolled { seat: u32 },
+    /// A foot came down, of one who runs on the ground or on a wall.
+    Stepped { seat: u32, at: Vec3, on: Ground },
+    Jumped { seat: u32, at: Vec3 },
+    Landed { seat: u32, at: Vec3, speed: f32, on: Ground },
+    Caught { seat: u32, at: Vec3, ledge: u32 },
+    Climbed { seat: u32, at: Vec3, ledge: u32 },
+    Hopped { seat: u32, at: Vec3 },
+    Leapt { seat: u32, at: Vec3 },
+    Dropped { seat: u32, at: Vec3 },
+    Vaulted { seat: u32, at: Vec3 },
+    WallRan { seat: u32, at: Vec3, up: bool },
+    Kicked { seat: u32, at: Vec3 },
+    Swung { seat: u32, at: Vec3, bar: u32 },
+    Flew { seat: u32, at: Vec3 },
+    Slid { seat: u32, at: Vec3 },
+    Rolled { seat: u32, at: Vec3 },
     /// Too hard a fall: they are down.
-    Fell { seat: u32 },
-    GotUp { seat: u32 },
-    Dived { seat: u32 },
-    WentUnder { seat: u32 },
+    Fell { seat: u32, at: Vec3 },
+    GotUp { seat: u32, at: Vec3 },
+    Dived { seat: u32, at: Vec3 },
+    WentUnder { seat: u32, at: Vec3 },
     /// They fell out of the town and are back at the start, or of a training place and are
     /// back where they began.
     Returned { seat: u32 },
@@ -257,9 +267,17 @@ pub enum Event {
     /// What they have on is not what it was.
     Dressed { seat: u32 },
     WentTo { seat: u32, drill: u32 },
+    /// One step of a training place is done, and there is another.
+    Passed { seat: u32, drill: u32 },
     /// All of a training place is done.
     Learned { seat: u32, drill: u32 },
     WentHome { seat: u32 },
+    PhoneOut { seat: u32 },
+    PhoneAway { seat: u32 },
+    /// Another station is on, or it is louder or softer.
+    Dialed { seat: u32, station: u32 },
+    /// The phone is put away with the radio other than it was.
+    Tuned { seat: u32, station: u32 },
 }
 
 /// A player in the match.
@@ -281,6 +299,9 @@ pub struct Seat {
     pub here: bool,
     /// What they are choosing at home, if anything.
     pub menu: Option<Menu>,
+    /// Their phone, while it is out, and what is on its radio, which plays on when it is not.
+    pub phone: Option<Phone>,
+    pub radio: Radio,
     /// Whether buttons held since a menu closed are still to be let go of.
     pub hush: bool,
     /// The training place they are at, and how they get on there.
@@ -302,6 +323,8 @@ pub struct Kept {
     /// By their names, as a later game may have more of them.
     #[serde(default)]
     pub learnt: Vec<String>,
+    #[serde(default)]
+    pub radio: KeptRadio,
 }
 
 /// The whole state of the game. The town is no part of it.
@@ -332,6 +355,8 @@ impl Seat {
             shows: tuning.show_ledges,
             here: false,
             menu: None,
+            phone: None,
+            radio: Radio::default(),
             hush: false,
             run: None,
             learnt: 0,
@@ -343,7 +368,7 @@ impl Seat {
 
     /// What is kept for them.
     fn kept(&self) -> Kept {
-        Kept { look: self.chosen, learnt: drill::names(self.learnt) }
+        Kept { look: self.chosen, learnt: drill::names(self.learnt), radio: self.radio.into() }
     }
 
     /// Has on and knows what was kept for them, with nothing a friend's client made up and no
@@ -353,6 +378,7 @@ impl Seat {
         self.look = self.chosen.apart(others);
         // What they learnt in the moment before it came stays.
         self.learnt |= drill::learnt(&kept.learnt);
+        self.radio = Radio::from(&kept.radio);
     }
 
     /// Is somewhere else at once, facing and looking a way.
@@ -476,6 +502,9 @@ impl World {
         if let Some(menu) = &seat.menu {
             return BAR.fit(menu::hints(menu));
         }
+        if seat.phone.is_some() {
+            return BAR.fit(phone::hints());
+        }
         let town = seat.town();
         let mut hints = Vec::new();
         match seat.runner.mode {
@@ -524,6 +553,7 @@ impl World {
         } else {
             hints.push(Hint::key("{ledges}", "show ledges"));
             hints.push(Hint::key("{view}", "view"));
+            hints.push(Hint::key("{phone}", "radio"));
         }
         BAR.fit(hints)
     }
@@ -545,6 +575,8 @@ impl Game for World {
     const NETCODE: Netcode = Netcode::Rollback;
     /// A friend may come into a match that is on.
     const JOIN_RUNNING: Joining = Joining::Friends;
+    /// A sound in the island carries 35 meters.
+    const HEARING: f32 = sound::HEARING;
     /// What one has on and has learnt is each player's own, and goes with them into every match
     /// (the engine's A204).
     const OWN_SAVES: bool = true;
@@ -557,14 +589,50 @@ impl Game for World {
         Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
         Action::new("use", "Use the mirror or the computer").key(Bind::E).pad(Bind::PadWest),
         Action::new("home", "Go home").key(Bind::H).pad(Bind::PadLB),
+        Action::new("phone", "Phone and radio").key(Bind::I).pad(Bind::PadLT),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
     /// file there that this list leaves out.
     const ASSETS: &'static [AssetFile<'static>] = &[
+        AssetFile { name: "bird_song_1.wav", bytes: include_bytes!("../assets/bird_song_1.wav") },
+        AssetFile { name: "bird_song_2.wav", bytes: include_bytes!("../assets/bird_song_2.wav") },
+        AssetFile { name: "bird_song_3.wav", bytes: include_bytes!("../assets/bird_song_3.wav") },
+        AssetFile { name: "bird_song_4.wav", bytes: include_bytes!("../assets/bird_song_4.wav") },
         AssetFile { name: "details.mesh", bytes: include_bytes!("../assets/details.mesh") },
+        AssetFile { name: "gull.wav", bytes: include_bytes!("../assets/gull.wav") },
         AssetFile { name: "palette.txt", bytes: include_bytes!("../assets/palette.txt") },
         AssetFile { name: "people.mesh", bytes: include_bytes!("../assets/people.mesh") },
+        AssetFile { name: "radio_ambient.wav", bytes: include_bytes!("../assets/radio_ambient.wav") },
+        AssetFile { name: "radio_chip.wav", bytes: include_bytes!("../assets/radio_chip.wav") },
+        AssetFile { name: "radio_funk.wav", bytes: include_bytes!("../assets/radio_funk.wav") },
+        AssetFile { name: "radio_jungle.wav", bytes: include_bytes!("../assets/radio_jungle.wav") },
+        AssetFile { name: "radio_lofi.wav", bytes: include_bytes!("../assets/radio_lofi.wav") },
+        AssetFile { name: "radio_night.wav", bytes: include_bytes!("../assets/radio_night.wav") },
+        AssetFile { name: "get_up.wav", bytes: include_bytes!("../assets/get_up.wav") },
+        AssetFile { name: "jump_1.wav", bytes: include_bytes!("../assets/jump_1.wav") },
+        AssetFile { name: "jump_2.wav", bytes: include_bytes!("../assets/jump_2.wav") },
+        AssetFile { name: "jump_3.wav", bytes: include_bytes!("../assets/jump_3.wav") },
+        AssetFile { name: "kick.wav", bytes: include_bytes!("../assets/kick.wav") },
+        AssetFile { name: "land_soft_1.wav", bytes: include_bytes!("../assets/land_soft_1.wav") },
+        AssetFile { name: "land_soft_2.wav", bytes: include_bytes!("../assets/land_soft_2.wav") },
+        AssetFile { name: "roll.wav", bytes: include_bytes!("../assets/roll.wav") },
+        AssetFile { name: "sea.wav", bytes: include_bytes!("../assets/sea.wav") },
+        AssetFile { name: "slide.wav", bytes: include_bytes!("../assets/slide.wav") },
+        AssetFile { name: "slide_in.wav", bytes: include_bytes!("../assets/slide_in.wav") },
+        AssetFile { name: "splash.wav", bytes: include_bytes!("../assets/splash.wav") },
+        AssetFile { name: "step_soft_1.wav", bytes: include_bytes!("../assets/step_soft_1.wav") },
+        AssetFile { name: "step_soft_2.wav", bytes: include_bytes!("../assets/step_soft_2.wav") },
+        AssetFile { name: "step_soft_3.wav", bytes: include_bytes!("../assets/step_soft_3.wav") },
+        AssetFile { name: "step_soft_4.wav", bytes: include_bytes!("../assets/step_soft_4.wav") },
+        AssetFile { name: "step_water_1.wav", bytes: include_bytes!("../assets/step_water_1.wav") },
+        AssetFile { name: "step_water_2.wav", bytes: include_bytes!("../assets/step_water_2.wav") },
+        AssetFile { name: "step_water_3.wav", bytes: include_bytes!("../assets/step_water_3.wav") },
+        AssetFile { name: "step_water_4.wav", bytes: include_bytes!("../assets/step_water_4.wav") },
+        AssetFile { name: "under_bar.wav", bytes: include_bytes!("../assets/under_bar.wav") },
+        AssetFile { name: "vault.wav", bytes: include_bytes!("../assets/vault.wav") },
+        AssetFile { name: "wind.wav", bytes: include_bytes!("../assets/wind.wav") },
+        AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
         AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
         AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
     ];
@@ -609,7 +677,8 @@ impl Game for World {
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
                 seat.has(&kept, &others);
             }
-            if seat.menu.is_none() {
+            let phone = seat.phones(index, input, &pressed, events);
+            if seat.menu.is_none() && !phone {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
                 seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
@@ -618,9 +687,11 @@ impl Game for World {
                     seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
                 }
             }
-            seat.chooses(index, input, &pressed, &others, events);
-            // One in a menu stands, and what is held as it closes is no press for a move.
-            let mut want = if seat.menu.is_some() { Want::default() } else { seat.want(input) };
+            if !phone {
+                seat.chooses(index, input, &pressed, &others, events);
+            }
+            // One in a menu, or with the phone out, stands, and what is held as it closes is no press for a move.
+            let mut want = if seat.menu.is_some() || seat.phone.is_some() { Want::default() } else { seat.want(input) };
             seat.hush &= want.jump || want.drop || want.sprint;
             if seat.hush {
                 want = Want { go: want.go, ..Want::default() };
@@ -633,25 +704,26 @@ impl Game for World {
             let place = seat.place();
             seat.runner.step(place, &self.tuning.moves, want, &mut did);
             let went = did.clone();
+            let at = seat.sounds_from();
             events.extend(did.drain(..).map(|did| match did {
-                Did::Jumped => Event::Jumped { seat: id },
-                Did::Landed { speed } => Event::Landed { seat: id, speed },
-                Did::Caught { ledge } => Event::Caught { seat: id, ledge },
-                Did::Climbed { ledge } => Event::Climbed { seat: id, ledge },
-                Did::Hopped => Event::Hopped { seat: id },
-                Did::Leapt => Event::Leapt { seat: id },
-                Did::Dropped => Event::Dropped { seat: id },
-                Did::Vaulted => Event::Vaulted { seat: id },
-                Did::WallRan { up } => Event::WallRan { seat: id, up },
-                Did::Kicked => Event::Kicked { seat: id },
-                Did::Swung { bar } => Event::Swung { seat: id, bar },
-                Did::Flew => Event::Flew { seat: id },
-                Did::Slid => Event::Slid { seat: id },
-                Did::Rolled => Event::Rolled { seat: id },
-                Did::Fell => Event::Fell { seat: id },
-                Did::GotUp => Event::GotUp { seat: id },
-                Did::Dived => Event::Dived { seat: id },
-                Did::WentUnder => Event::WentUnder { seat: id },
+                Did::Jumped => Event::Jumped { seat: id, at },
+                Did::Landed { speed } => Event::Landed { seat: id, at, speed, on: seat.treads() },
+                Did::Caught { ledge } => Event::Caught { seat: id, at, ledge },
+                Did::Climbed { ledge } => Event::Climbed { seat: id, at, ledge },
+                Did::Hopped => Event::Hopped { seat: id, at },
+                Did::Leapt => Event::Leapt { seat: id, at },
+                Did::Dropped => Event::Dropped { seat: id, at },
+                Did::Vaulted => Event::Vaulted { seat: id, at },
+                Did::WallRan { up } => Event::WallRan { seat: id, at, up },
+                Did::Kicked => Event::Kicked { seat: id, at },
+                Did::Swung { bar } => Event::Swung { seat: id, at, bar },
+                Did::Flew => Event::Flew { seat: id, at },
+                Did::Slid => Event::Slid { seat: id, at },
+                Did::Rolled => Event::Rolled { seat: id, at },
+                Did::Fell => Event::Fell { seat: id, at },
+                Did::GotUp => Event::GotUp { seat: id, at },
+                Did::Dived => Event::Dived { seat: id, at },
+                Did::WentUnder => Event::WentUnder { seat: id, at },
             }));
             if seat.run.is_none() && seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
@@ -659,8 +731,35 @@ impl Game for World {
                 events.push(Event::Returned { seat: id });
             }
             seat.drills(index, &went, events);
+            let foot = seat.gait.foot();
             seat.gait.step(&seat.runner, seat.place());
+            // Friends hear no one they do not see, and a landing is heard as one.
+            let landed = went.iter().any(|did| matches!(did, Did::Landed { .. }));
+            if seat.here && !landed && seat.gait.foot() != foot && seat.gait.runs() {
+                let on = if seat.runner.mode == Mode::Ground { seat.treads() } else { Ground::Hard };
+                events.push(Event::Stepped { seat: id, at: seat.sounds_from(), on });
+            }
         }
+    }
+
+    fn sound(event: &Event) -> Option<&'static str> {
+        sound::of(event, 0)
+    }
+
+    fn sound_seat(event: &Event, seat: u32) -> Option<&'static str> {
+        sound::of(event, seat)
+    }
+
+    fn sound_place(event: &Event) -> Option<[f32; 3]> {
+        sound::place(event)
+    }
+
+    fn listener(&self, seat: u32) -> Option<Listener> {
+        self.hears(seat)
+    }
+
+    fn voices(&self, seat: u32, voices: &mut Voices) {
+        self.sounds_on(seat, voices);
     }
 
     fn draw(&self, d: &mut DrawList) {
@@ -688,6 +787,7 @@ impl Game for World {
                 Some(_) => menu::draw(self, index, d),
                 None => menu::told(own, &camera, d),
             }
+            phone::draw(self, index, d);
             BAR.draw(&self.hints(own), d);
             if own.shows && own.menu.is_none() {
                 let town = own.town();
@@ -699,7 +799,7 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::Dressed { .. } | Event::Learned { .. })
+        matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. })
     }
 
     /// The first player's, who is the one who plays alone.
@@ -711,7 +811,7 @@ impl Game for World {
         self.seat(seat as usize).map(|seat| Save::of(&seat.kept()))
     }
 
-    /// Of two devices' the newer look, and what was learnt on either.
+    /// Of two devices' the newer look and radio, and what was learnt on either.
     fn own_of_two(newer: &Save, older: &Save) -> Save {
         let (Ok(newer_kept), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
             return newer.clone();
@@ -752,6 +852,9 @@ impl Game for World {
             }
             if seat.menu.as_ref().is_some_and(|menu| seat.run.is_some() || menu.row > 64) {
                 return Err(format!("player {index} is in a menu they cannot be in: {:?}", seat.menu));
+            }
+            if !seat.radio.is_whole() || seat.phone.is_some() && seat.menu.is_some() {
+                return Err(format!("player {index} has a radio there is not, {:?}, or a phone out in a menu", seat.radio));
             }
             let runner = &seat.runner;
             let (pos, vel) = (runner.pos, runner.vel);
@@ -813,6 +916,8 @@ impl Game for World {
         let at = |thing| seat.menu.as_ref().is_some_and(|menu| menu.thing == thing);
         goals.reach("at_the_mirror", at(home::Thing::Mirror));
         goals.reach("at_the_computer", at(home::Thing::Computer));
+        goals.reach("with_the_phone_out", seat.phone.is_some());
+        goals.reach("with_the_radio_on", seat.radio.station().is_some());
         goals.reach("in_a_training_place", seat.run.is_some());
         goals.reach("further_in_a_training_place", seat.run.as_ref().is_some_and(|run| run.at() > 0));
     }
@@ -828,6 +933,13 @@ impl Game for World {
         if seat.menu.is_some() {
             let press = ["up", "down", "down", "left", "right", "right", "a", "use"];
             return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
+        }
+        if seat.phone.is_some() {
+            let press = ["up", "down", "down", "left", "right", "phone", "a"];
+            return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
+        }
+        if rng.chance(0.02) {
+            return is_script("phone:2 wait:2");
         }
         if seat.near().is_some() && rng.chance(0.5) {
             return is_script("use:2 wait:2");

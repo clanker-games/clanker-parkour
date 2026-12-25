@@ -1,0 +1,71 @@
+# Sound and the radio
+
+The owner asked for sound in the game, and for a phone, opened with I, that plays radio stations of different genres with no singing. What was built, what was decided on the way and what no one has checked. Written 2026-12-24.
+
+## What is heard
+
+`src/sound.rs` says which event plays what, where it is heard from, and which sounds last. What each is made of is `assets/sounds.toml`, and `scripts/foley.py` for the recorded ones. None of it is in the state, and no move reads it.
+
+- **What a body does all hear**, from where it is, to 35 meters, `HEARING`: steps, jumps, landings, catches, vaults, kicks, slides and the rest, a sound for each event.
+- **What one does in a menu is theirs alone**: the mirror, the computer, the phone, a step of the training done.
+- **Feet sound as what they are on**, `Ground`: stone, wood, grass or sand, metal, water. It is told from a part's paint and shape, so a new part has a sound by itself. A step is heard as `Gait` puts a foot down, so it is in time with the feet that are seen.
+- A landing over 85 units a second is a heavy one. A jump on the level comes down at 57.
+- **What lasts** is worked out from the state each frame: the wind, in a long fall alone, a slide for as long as it goes, the sea from the side the shore is on, birds in the wood, the park and by the white houses, and a gull that is drawn overhead.
+- A training place is far over the town for the ear, `APART`, since all of them are about the same spot: a friend who is at another is not heard.
+
+## The phone
+
+`src/phone.rs`. The action `phone`, I or a gamepad's LT, anywhere, a training place too.
+
+- Up and down go through the stations, which play at once, and left and right are how loud. Or point and click. The button again, or any other, puts it away.
+- One who has it out stands, as the same keys move them. The radio plays on with the phone away.
+- It is in its player's `Seat`, so each has their own and it stops no one else. The station and how loud are kept with their outfit, the station by its name.
+
+## The radio
+
+`src/radio.rs` is the stations, `examples/music/` the songs: a file each, on one synthesizer, `synth.rs`.
+
+| | Station | Plays |
+|---|---|---|
+| 88.1 | ROOFTOP | lo-fi beats |
+| 92.4 | NIGHT DRIVE | synthwave |
+| 96.7 | FULL SPRINT | drum & bass |
+| 101.5 | THE STOOP | funk |
+| 104.3 | HIGH AIR | ambient |
+| 107.9 | COIN-OP | chiptune |
+
+- The first station is on for one who has not touched the dial yet, the owner's word. Turned off, it stays off.
+- One song a station, 64 to 75 seconds, that goes round without a seam. All were written for this game as code: `cargo run --release --example music` makes all six, and `-- funk` one.
+- **A station goes on whether anyone listens or not**, by the clock of the match, so friends on one station hear the same bar.
+- They are WAV files, 22,050 Hz and mono, 19 MB in all, since the engine plays no other music that long. That is most of what the game weighs. Fewer stations or shorter songs are the way to less.
+- A song more: a file in `examples/music/`, a line in `SONGS` there, in `ASSETS` and in `STATIONS`. `Station::name` is what is kept, so it never changes.
+
+## Recordings
+
+All are in the public domain, CC0 1.0, and `CREDITS.txt` has where each is from.
+
+- The birds and the gull are from the owner's other games.
+- What was made of filtered noise and heard as raspy or windy is now cut from recordings: steps in grass and water, the jump, landing soft, the splash, the vault, the kick, the slide, the roll, getting up, the way under a bar, the wind and the sea. `scripts/foley.py` has every cut, from which recording and how loud, and makes them anew: `scripts/foley.py vault` makes one. The recordings are from FSD50K, a published set of Freesound's clips with a licence for each, and only those of CC0 were looked at.
+- What is heard over and over has a few of it, `step_soft_1` to `_4` say, and `one_of` in `src/sound.rs` picks by where it happened.
+- Freesound, BigSoundBank, Kenney and OpenGameArt ask that no AI or script fetch from them. Take nothing there but by hand.
+
+## What is checked
+
+- `tests/sound.rs`: every event has a sound and every sound is used, steps are heard at a run and not from one who stands, each ground, friends from their side and not from another place, the sea, the wind, the birds, that two on one station hear one bar, and that the songs go round and are about as loud as one another.
+- `tests/phone.rs`: the stations and how loud by keys and mouse, that one stands and the others run on, that every button puts it away and is no jump, and that it is kept.
+
+## What the owner said
+
+Heard by the owner on 2026-12-24, the first of each:
+
+- Good: every sound of the phone, the menus and the training, steps and landings on stone, wood and metal, the heavy landing, the catch, the climb, the leap, letting go, running on a wall, the bar, flying off it, the tumble, the birds, the gull and all six stations. "Great" of synthwave, "nice" of ambient, "make this the default" of lo-fi.
+- Good but too loud: the dive.
+- Bad: steps in grass, "to much like a light tap to a snare drum", steps in water, the jump, landing soft, the splash, "to raspy and loud", the vault, "to windy / raspy", the kick, both of the slide, the roll, getting up, the way under a bar, the wind. The sea was "way to loud".
+- Of them all: "Lots of them had to much raspy / windy to them". So no more air or cloth from noise: a recording, with little left over 2,500 Hz.
+
+The recorded ones, heard later that day: all good but four. The wind and both of the slide were bad a second time, and one step in water of the four, which are now all of the one that was good. The sea, the splash and the dive are good as loud as they are now.
+
+## Open
+
+- **The slide and the wind are waiting for the owner's pick**, of six and of four, on the page `out/choices/index.html`, which `out/choices/make.py` made. In the game until then are the A of each: a slide of clothes with no scrape, and wind in a long fall alone. Both are stand-ins that Claude chose and put in while the owner slept, on the night of 2026-12-24. They are new and not the ones called bad, and the owner has not heard them.
+- The engine's menu has one volume for all sound. The radio has its own on the phone.

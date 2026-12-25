@@ -95,6 +95,27 @@ fn listed(k: usize) -> Rect {
     Rect::new(DESK.x + 14.0, DESK.y + LIST.0 - 30.0 + LIST.1 * k as f32, LIST_WIDE, LIST.1 - 2.0)
 }
 
+/// Moves a pointer by the mouse, and says whether it did.
+pub(crate) fn pointed(pointer: &mut Option<Vec2>, input: &Input) -> bool {
+    let moved = input.look != (0, 0);
+    if moved {
+        // It comes from the middle of the picture.
+        let at = pointer.unwrap_or(vec2(320.0, 180.0));
+        let to = at + vec2(f32::from(input.look.0), f32::from(input.look.1)) * POINTER;
+        *pointer = Some(vec2(to.x.clamp(0.0, 639.0), to.y.clamp(0.0, 359.0)));
+    }
+    moved
+}
+
+/// The way that is pressed anew, or held for long enough to go on: `held` is for how long.
+pub(crate) fn turned_to(held: &mut u32, input: &Input, pressed: &Input) -> (i32, i32) {
+    let holds = input.up || input.down || input.left || input.right;
+    *held = if holds { held.saturating_add(1) } else { 0 };
+    let goes = *held > HOLDS && (*held - HOLDS).is_multiple_of(AGAIN);
+    let from = if goes { input } else { pressed };
+    (from.axis_x() as i32, from.axis_y() as i32)
+}
+
 impl Menu {
     fn new(thing: Thing, row: usize) -> Menu {
         Menu { thing, row: row as u32, pointer: None, held: 0, since: 0, changed: false }
@@ -123,25 +144,10 @@ impl Menu {
         }
     }
 
-    /// The way that is pressed anew, or held for long enough to go on.
-    fn way(&mut self, input: &Input, pressed: &Input) -> (i32, i32) {
-        let held = input.up || input.down || input.left || input.right;
-        self.held = if held { self.held + 1 } else { 0 };
-        let goes = self.held > HOLDS && (self.held - HOLDS).is_multiple_of(AGAIN);
-        let from = if goes { input } else { pressed };
-        (from.axis_x() as i32, from.axis_y() as i32)
-    }
-
     fn step(&mut self, look: &mut Look, others: &[Look], input: &Input, pressed: &Input) -> Chose {
         self.since = self.since.saturating_add(1);
-        let moved = input.look != (0, 0);
-        if moved {
-            // It comes from the middle of the picture.
-            let at = self.pointer.unwrap_or(vec2(320.0, 180.0));
-            let to = at + vec2(f32::from(input.look.0), f32::from(input.look.1)) * POINTER;
-            self.pointer = Some(vec2(to.x.clamp(0.0, 639.0), to.y.clamp(0.0, 359.0)));
-        }
-        let (x, y) = self.way(input, pressed);
+        let moved = pointed(&mut self.pointer, input);
+        let (x, y) = turned_to(&mut self.held, input, pressed);
         if (x, y) != (0, 0) {
             self.pointer = None;
         }
@@ -310,10 +316,14 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
         Thing::Computer => computer(world, seat, menu, d),
     }
     if let Some(at) = menu.pointer {
-        // A small hand of its own: an arrow with a dark edge.
-        for (grow, color) in [(1.6, Color::hex(0x18_1c_28)), (0.0, HUD_INK)] {
-            d.triangle(at + vec2(-grow, -grow * 1.6), at + vec2(-grow, 13.0 + grow), at + vec2(9.5 + grow, 9.0 + grow), color).tag("menu", 0);
-        }
+        pointer(d, at);
+    }
+}
+
+/// A small hand of its own: an arrow with a dark edge.
+pub(crate) fn pointer(d: &mut DrawList, at: Vec2) {
+    for (grow, color) in [(1.6, Color::hex(0x18_1c_28)), (0.0, HUD_INK)] {
+        d.triangle(at + vec2(-grow, -grow * 1.6), at + vec2(-grow, 13.0 + grow), at + vec2(9.5 + grow, 9.0 + grow), color).tag("menu", 0);
     }
 }
 

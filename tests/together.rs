@@ -20,6 +20,7 @@ use net::{DirectRelay, Message, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::areas::By;
 use parkour::home::Thing;
 use parkour::look::{FIRST, Look};
+use parkour::radio::KeptRadio;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
 use parkour::{DROP, Event, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
@@ -355,7 +356,7 @@ fn four_friends_dress_and_train_on_one_world() {
 /// the last one's, and two places learnt.
 fn at_their_home(seat: u32) -> Kept {
     let look = Look { shoes: 1 + seat as u8, hat: 1 + seat as u8, top: 4, top_color: [6, 6, 9, 9][seat as usize], ..FIRST[0] };
-    Kept { look, learnt: drill::names(0b11 << (2 * seat)) }
+    Kept { look, learnt: drill::names(0b11 << (2 * seat)), radio: KeptRadio::default() }
 }
 
 /// What one holds who turns to the mirror and walks there.
@@ -497,7 +498,7 @@ fn an_outfit_and_what_was_learnt_come_along_with_one_who_comes_in_late_too() {
         }
         // What these wrote is what they had with the one thing changed: their top's own color,
         // though a friend has it on, and never what a new player has.
-        assert_eq!(friend.wrote, [Kept { look: own.chosen, learnt: had.learnt.clone() }]);
+        assert_eq!(friend.wrote, [Kept { look: own.chosen, learnt: had.learnt.clone(), radio: had.radio.clone() }]);
         let same = Look { hat: own.chosen.hat, hat_color: own.chosen.hat_color, ..had.look };
         assert!(own.chosen != had.look && own.chosen == same, "{:?} of {:?}", own.chosen, had.look);
         assert_ne!(own.look.top_color, own.chosen.top_color);

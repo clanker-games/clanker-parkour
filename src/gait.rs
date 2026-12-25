@@ -157,6 +157,16 @@ impl Gait {
         self.down[side].is_some()
     }
 
+    /// Which foot came down last, the left one 0.
+    pub fn foot(&self) -> usize {
+        usize::from(self.phase >= 0.5)
+    }
+
+    /// Whether the feet take steps, fast enough to be heard.
+    pub fn runs(&self) -> bool {
+        self.speed > 8.0 && matches!(self.kind, Kind::Ground | Kind::Wall)
+    }
+
     /// Goes on by a step, after the runner has.
     pub fn step(&mut self, runner: &Runner, place: Place<'_>) {
         let before = self.frame(runner);

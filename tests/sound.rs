@@ -1,0 +1,268 @@
+//! What is heard: every event has a sound that there is, feet are heard on what they are on,
+//! friends from where they are and never from another place, the sounds that last, and that the
+//! songs of the radio go round.
+
+use std::collections::BTreeSet;
+
+use engine::assets::Assets;
+use engine::prelude::*;
+use engine::sound::{Sounding, sounding};
+use parkour::areas::Area;
+use parkour::radio::{Radio, STATIONS};
+use parkour::runner::Runner;
+use parkour::sound::{Ground, HEARING, sea};
+use parkour::town::town;
+use parkour::{Event, SEATS, Start, Tuning, World};
+
+fn played(start: Start, script: &str) -> Vec<Event> {
+    let script = Script::parse_for::<World>(script).expect("a valid script");
+    let run = Run::<World>::new(1, Tuning { start, ..Tuning::default() }, script);
+    let mut runner = run.runner();
+    runner.run_to(run.end());
+    runner.events().iter().map(|event| event.event.clone()).collect()
+}
+
+fn voices(world: &World, seat: u32) -> Vec<Sounding> {
+    sounding(world, seat)
+}
+
+fn voice(world: &World, seat: u32, name: &str) -> Option<Sounding> {
+    voices(world, seat).into_iter().find(|voice| voice.name == name)
+}
+
+/// One of each event at a place, of the second seat.
+fn each_event(at: Vec3) -> Vec<Event> {
+    let seat = 1;
+    let mut all = vec![
+        Event::Jumped { seat, at },
+        Event::Caught { seat, at, ledge: 0 },
+        Event::Climbed { seat, at, ledge: 0 },
+        Event::Hopped { seat, at },
+        Event::Leapt { seat, at },
+        Event::Dropped { seat, at },
+        Event::Vaulted { seat, at },
+        Event::WallRan { seat, at, up: true },
+        Event::Kicked { seat, at },
+        Event::Swung { seat, at, bar: 0 },
+        Event::Flew { seat, at },
+        Event::Slid { seat, at },
+        Event::Rolled { seat, at },
+        Event::Fell { seat, at },
+        Event::GotUp { seat, at },
+        Event::Dived { seat, at },
+        Event::WentUnder { seat, at },
+        Event::Returned { seat },
+        Event::Joined { seat },
+        Event::Opened { seat },
+        Event::Dressed { seat },
+        Event::WentTo { seat, drill: 0 },
+        Event::WentHome { seat },
+        Event::Passed { seat, drill: 0 },
+        Event::Learned { seat, drill: 0 },
+        Event::PhoneOut { seat },
+        Event::PhoneAway { seat },
+        Event::Dialed { seat, station: 0 },
+    ];
+    for on in [Ground::Hard, Ground::Wood, Ground::Soft, Ground::Metal, Ground::Water] {
+        all.push(Event::Stepped { seat, at, on });
+        all.push(Event::Landed { seat, at, speed: 40.0, on });
+        all.push(Event::Landed { seat, at, speed: 160.0, on });
+    }
+    all
+}
+
+#[test]
+fn every_event_has_a_sound_and_every_sound_is_heard() {
+    let assets = Assets::of::<World>().unwrap();
+    let mut heard: BTreeSet<&str> = BTreeSet::new();
+    for event in (0..12).flat_map(|k| each_event(vec3(k as f32 * 3.0, 0.0, 0.0))) {
+        let sound = World::sound_seat(&event, 1).unwrap_or_else(|| panic!("{event:?} is not heard"));
+        assert!(assets.sound(sound).is_some(), "there is no `{sound}`, of {event:?}");
+        heard.insert(sound);
+        // What a body does has a place and a friend hears it; what is said to one has neither.
+        let placed = World::sound_place(&event).is_some();
+        let told = matches!(event, Event::Joined { .. });
+        assert_eq!(World::sound_seat(&event, 0).is_some(), placed || told, "{event:?}");
+    }
+    heard.extend(["wind", "sea", "slide", "gull", "bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"]);
+    heard.extend(STATIONS.map(|station| station.sound));
+    let made: BTreeSet<&str> = assets.sounds().map(|sound| sound.name.as_str()).collect();
+    assert_eq!(made, heard);
+}
+
+#[test]
+fn a_run_is_heard_step_by_step_and_one_who_stands_is_not() {
+    let steps = |events: &[Event]| events.iter().filter(|event| matches!(event, Event::Stepped { .. })).count();
+    // Two seconds at a run is some six or seven steps, and more at a sprint than not many times.
+    let run = steps(&played(Start::Street, "up:120"));
+    let sprint = steps(&played(Start::Street, "up+sprint:120"));
+    assert!((5..=12).contains(&run) && (5..=14).contains(&sprint), "{run} and {sprint} steps");
+    assert_eq!(steps(&played(Start::Street, "wait:120")), 0);
+    assert_eq!(steps(&played(Start::Street, "~900,0 wait:60 ~-900,0 wait:60")), 0);
+}
+
+#[test]
+fn feet_are_heard_on_what_they_are_on() {
+    let on = |start: Start| {
+        let events = played(start, "up:60");
+        let on = events.iter().find_map(|event| match event {
+            Event::Stepped { on, .. } => Some(*on),
+            _ => None,
+        });
+        on.unwrap_or_else(|| panic!("no step at {start:?}"))
+    };
+    assert_eq!(on(Start::Street), Ground::Hard);
+    assert_eq!(on(Start::Wood), Ground::Soft);
+    assert_eq!(on(Start::Park), Ground::Soft);
+    let has = |ground: Ground| town().under.contains(&ground);
+    assert!(has(Ground::Hard) && has(Ground::Wood) && has(Ground::Soft) && has(Ground::Metal));
+    assert_eq!(town().under.len(), town().parts.iter().filter(|part| part.hard).count());
+}
+
+/// Out over the sea and in.
+#[test]
+fn water_splashes() {
+    let mut world = World::new(1, Tuning { start: Start::Harbor, ..Tuning::default() });
+    let mut events = Vec::new();
+    world.seats[0].as_mut().unwrap().here = true;
+    world.seats[0].as_mut().unwrap().runner = Runner::new(vec3(-860.0, 0.0, 30.0), 0.0);
+    for _ in 0..200 {
+        world.step_players(&[Input::NONE; SEATS], &mut events);
+    }
+    assert!(events.iter().any(|event| matches!(event, Event::Landed { on: Ground::Water, .. })), "{events:?}");
+}
+
+#[test]
+fn a_friend_is_heard_from_their_side_and_not_from_another_place() {
+    let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
+    world.step_players(&[Input { up: true, ..Input::NONE }; SEATS], &mut Vec::new());
+    let listener = world.listener(0).unwrap();
+    let ear = vec3(listener.at[0], listener.at[1], listener.at[2]);
+    let heard_at = |at: [f32; 3]| engine::sound::heard_from(Some(listener), Some(at), HEARING);
+    let heard = |at: Vec3| heard_at(at.into());
+    // The first looks along x, so y is to the right.
+    let (left, right) = (heard(ear + vec3(0.0, -60.0, 0.0)), heard(ear + vec3(0.0, 60.0, 0.0)));
+    assert!(left.pan < -0.5 && right.pan > 0.5, "{left:?} {right:?}");
+    assert!(heard(ear + vec3(200.0, 0.0, 0.0)).level < 0.3 && left.level > 0.8);
+
+    // One at a training place, whose floor is where the street is, is not heard in the street.
+    let mut there = world.clone();
+    let events = |world: &mut World| {
+        let mut events = Vec::new();
+        for _ in 0..60 {
+            world.step_players(&[Input::NONE, Input { up: true, ..Input::NONE }, Input::NONE, Input::NONE], &mut events);
+        }
+        events.into_iter().filter_map(|event| World::sound_place(&event)).collect::<Vec<_>>()
+    };
+    let near = events(&mut world);
+    assert!(!near.is_empty() && near.iter().all(|at| heard_at(*at).level > 0.2));
+    there.seats[1].as_mut().unwrap().run = Some(parkour::drill::Run { drill: 0, ..Default::default() });
+    let far = events(&mut there);
+    assert!(far.iter().all(|at| heard_at(*at).level == 0.0), "{far:?}");
+}
+
+#[test]
+fn the_sea_is_at_the_shore_and_not_in_the_middle_of_the_town() {
+    let harbor = Area::Harbor.at().at_height(20.0);
+    assert!(sea(harbor).is_some());
+    assert_eq!(sea(vec3(0.0, 0.0, 10.0)), None);
+    // It is to the side the water is on.
+    let at = sea(vec3(-780.0, 0.0, 10.0)).unwrap();
+    assert!(at.x < -780.0);
+}
+
+#[test]
+fn the_wind_is_heard_in_a_long_fall_alone_and_the_birds_sing_by_turns() {
+    let mut world = World::new(1, Tuning { start: Start::Wood, ..Tuning::default() });
+    let mut at = |vel: Vec3| {
+        world.seats[0].as_mut().unwrap().runner.vel = vel;
+        voice(&world, 0, "wind").map_or(0.0, |voice| voice.heard.level)
+    };
+    // Standing, at a sprint, down from a jump on the level, and off a high roof.
+    assert_eq!([Vec3::ZERO, vec3(90.0, 0.0, 0.0), vec3(60.0, 0.0, -57.0)].map(&mut at), [0.0; 3]);
+    assert!(at(vec3(0.0, 0.0, -200.0)) > 0.8);
+    let mut sung = BTreeSet::new();
+    let mut quiet = 0;
+    for tick in 0..6000 {
+        world.tick = tick;
+        let birds: Vec<&str> = voices(&world, 0).iter().map(|voice| voice.name).filter(|name| name.starts_with("bird")).collect();
+        quiet += u32::from(birds.is_empty());
+        sung.extend(birds);
+    }
+    assert!(sung.len() >= 3 && quiet > 1000, "{sung:?}, {quiet} steps with none");
+}
+
+#[test]
+fn friends_on_one_station_hear_one_bar_of_it() {
+    let mut world = World::new(1, Tuning::default());
+    for _ in 0..500 {
+        world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+    }
+    // One who never touched the dial has the first station on.
+    let on = |world: &World| voices(world, 1).iter().filter(|voice| voice.name.starts_with("radio")).map(|voice| voice.name).collect::<Vec<_>>();
+    assert_eq!(on(&world), ["radio_lofi"]);
+    world.seats[1].as_mut().unwrap().radio.on = 0;
+    for (k, station) in STATIONS.iter().enumerate() {
+        for seat in [0, 2] {
+            world.seats[seat].as_mut().unwrap().radio = Radio { on: k as u8 + 1, loud: 10 };
+        }
+        let (one, other) = (voice(&world, 0, station.sound).unwrap(), voice(&world, 2, station.sound).unwrap());
+        assert_eq!((one.since, one.heard.pan), (500, 0.0));
+        assert_eq!((one.since, one.heard.level), (other.since, other.heard.level));
+        assert!(on(&world).is_empty());
+    }
+}
+
+/// The owner had the first of these all hiss and far too loud.
+#[test]
+fn what_goes_round_under_the_game_is_quieter_than_a_step_and_does_not_hiss() {
+    let assets = Assets::of::<World>().unwrap();
+    let sound = |name: &str| assets.sound(name).unwrap().sound();
+    let step = sound("step").loud_db().unwrap();
+    for name in ["wind", "sea", "slide"] {
+        let own = sound(name);
+        assert!(own.loud_db().unwrap() < step + 9.0, "{name}: {:?} and a step {step}", own.loud_db());
+        assert!(own.makeup().half_hz.unwrap() < 1200.0, "{name}: {:?}", own.makeup().half_hz);
+        // It comes round without a click: the step from its end to its start is one like others.
+        let samples = &own.samples;
+        let usual = samples.windows(2).map(|two| (two[1] - two[0]).abs()).fold(0.0f32, f32::max);
+        assert!((samples[0] - samples[samples.len() - 1]).abs() <= usual, "{name}");
+    }
+}
+
+/// A song that is cut in a wave clicks each time round.
+#[test]
+fn the_songs_go_round_and_are_as_loud_as_one_another() {
+    let assets = Assets::of::<World>().unwrap();
+    let mut loud = Vec::new();
+    for station in STATIONS {
+        let sound = assets.sound(station.sound).unwrap().sound();
+        let samples = &sound.samples;
+        let seconds = samples.len() as f32 / sound.rate as f32;
+        assert!((60.0..90.0).contains(&seconds), "{}: {seconds} s", station.name);
+        let peak = samples.iter().fold(0.0f32, |peak, x| peak.max(x.abs()));
+        assert!((0.2..0.95).contains(&peak), "{}: a peak of {peak}", station.name);
+        // From its last sample to its first is a step like any other round there.
+        let step = (samples[0] - samples[samples.len() - 1]).abs();
+        let usual = samples.windows(2).map(|two| (two[1] - two[0]).abs()).fold(0.0f32, f32::max);
+        assert!(step <= usual * 0.6, "{}: a step of {step}, and none over {usual}", station.name);
+        // And nowhere is it silent, its end and its start among them.
+        let part = sound.rate as usize / 2;
+        for (k, half) in samples.chunks_exact(part).enumerate() {
+            let power = half.iter().map(|x| x * x).sum::<f32>() / part as f32;
+            assert!(power > 1e-5, "{}: silent at {} s", station.name, k as f32 / 2.0);
+        }
+        // Over the whole song, with less of what is under 250 Hz, as an ear has it.
+        let keep = 1.0 / (1.0 + std::f32::consts::TAU * 250.0 / sound.rate as f32);
+        let (mut high, mut last, mut sum) = (0.0, 0.0, 0.0f64);
+        for &x in samples.iter() {
+            high = keep * (high + x - last);
+            last = x;
+            sum += f64::from(high * high);
+        }
+        loud.push((sum / samples.len() as f64) as f32);
+    }
+    let (least, most) = loud.iter().fold((f32::MAX, 0.0f32), |(least, most), x| (least.min(*x), most.max(*x)));
+    // Six decibels.
+    assert!(most / least < 4.0, "{loud:?}");
+}
