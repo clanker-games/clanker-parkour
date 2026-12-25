@@ -19,7 +19,7 @@ fn holds(world: &mut World, inputs: [Input; SEATS], steps: usize) {
 }
 
 fn press(world: &mut World, input: Input) {
-    holds(world, [input, Input::NONE, Input::NONE, Input::NONE], 1);
+    holds(world, std::array::from_fn(|seat| if seat == 0 { input } else { Input::NONE }), 1);
     holds(world, [Input::NONE; SEATS], 1);
 }
 

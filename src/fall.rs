@@ -149,6 +149,15 @@ impl Limp {
         Limp { at, was, stood: feet }
     }
 
+    /// One who is thrown down at `feet`, and a step of it, for a run that is shown again.
+    pub(crate) fn thrown(feet: Vec3, heading: f32, came: Vec3) -> Limp {
+        Limp::new(feet, heading, came)
+    }
+
+    pub(crate) fn goes_on(&mut self, place: Place<'_>, gravity: f32) {
+        self.step(place, gravity);
+    }
+
     /// Between the hips.
     fn middle(&self) -> Vec3 {
         (self.at[HIPS[0]] + self.at[HIPS[1]]) * 0.5

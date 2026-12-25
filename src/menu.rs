@@ -23,12 +23,12 @@ const AGAIN: u32 = 5;
 /// For how long the question whether to go home stands.
 const ASKS: u32 = 150;
 
-const GOLD: Color = Color::hex(0xe5_aa_22);
-const DARK: Color = Color::rgba(24, 28, 40, 226);
+pub(crate) const GOLD: Color = Color::hex(0xe5_aa_22);
+pub(crate) const DARK: Color = Color::rgba(24, 28, 40, 226);
 const LINE: Color = Color::rgba(255, 244, 216, 60);
-const DIM: Color = Color::hex(0xa8_a6_b4);
+pub(crate) const DIM: Color = Color::hex(0xa8_a6_b4);
 const LIT: Color = Color::rgba(229, 170, 34, 60);
-const GREEN: Color = Color::hex(0x8f_d0_74);
+pub(crate) const GREEN: Color = Color::hex(0x8f_d0_74);
 const SCREEN: Color = Color::rgba(18, 44, 54, 240);
 
 /// The panel of the mirror, its first row and how far one is from the next.
@@ -268,6 +268,7 @@ impl Seat {
             home::slot(index)
         };
         self.put(at, heading);
+        self.no_race();
         (self.flash, self.asks) = (FLASH, 0);
         events.push(Event::WentHome { seat: index as u32 });
     }

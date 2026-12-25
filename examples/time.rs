@@ -56,5 +56,5 @@ fn main() {
         steps.push(ms(start));
     }
     steps.sort_by(f64::total_cmp);
-    println!("a step of four: median {:.4} ms, one in a hundred over {:.4}, most {:.4}", steps[3000], steps[5940], steps[5999]);
+    println!("a step of eight: median {:.4} ms, one in a hundred over {:.4}, most {:.4}", steps[3000], steps[5940], steps[5999]);
 }

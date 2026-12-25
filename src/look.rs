@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-/// The colors of all that is cloth, by name and as the menu shows them. The first four are
-/// what the four began in, and `src/people.rs` has each as a color of the palette.
+/// The colors of all that is cloth, by name and as the menu shows them. The first eight are
+/// the tops the eight begin in, and `src/people.rs` has each as a color of the palette.
 pub const COLORS: [(&str, Color); 12] = [
     ("Orange", Color::hex(0xe2_72_39)),
     ("Blue", Color::hex(0x55_84_cb)),
@@ -139,11 +139,15 @@ pub struct Look {
 }
 
 /// What each seat has on to begin with.
-pub const FIRST: [Look; 4] = [
+pub const FIRST: [Look; 8] = [
     Look { skin: 2, hair: 0, dye: 1, hat: 1, hat_color: 7, top: 0, top_color: 0, legs: 0, legs_color: 8, shoes: 7 },
     Look { skin: 4, hair: 1, dye: 0, hat: 2, hat_color: 4, top: 1, top_color: 1, legs: 0, legs_color: 10, shoes: 0 },
     Look { skin: 1, hair: 2, dye: 2, hat: 0, hat_color: 7, top: 2, top_color: 2, legs: 2, legs_color: 9, shoes: 4 },
     Look { skin: 3, hair: 1, dye: 0, hat: 3, hat_color: 5, top: 3, top_color: 3, legs: 3, legs_color: 11, shoes: 7 },
+    Look { skin: 0, hair: 3, dye: 3, hat: 0, hat_color: 2, top: 4, top_color: 4, legs: 4, legs_color: 9, shoes: 7 },
+    Look { skin: 5, hair: 3, dye: 0, hat: 4, hat_color: 4, top: 5, top_color: 5, legs: 1, legs_color: 10, shoes: 0 },
+    Look { skin: 1, hair: 4, dye: 0, hat: 1, hat_color: 7, top: 1, top_color: 6, legs: 3, legs_color: 8, shoes: 4 },
+    Look { skin: 4, hair: 5, dye: 0, hat: 2, hat_color: 6, top: 0, top_color: 7, legs: 0, legs_color: 11, shoes: 6 },
 ];
 
 impl Look {

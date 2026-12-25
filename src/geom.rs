@@ -350,6 +350,12 @@ impl Solids {
         self.closed[piece as usize]
     }
 
+    /// Calls `each` with the corners of every triangle whose box, seen from above, meets the
+    /// box `low` to `high`, each once.
+    pub fn over(&self, low: Vec2, high: Vec2, mut each: impl FnMut([Vec3; 3])) {
+        self.near(low.at_height(f32::NEG_INFINITY), high.at_height(f32::INFINITY), |tri| each(tri.at));
+    }
+
     /// Calls `each` with every triangle whose box meets the box `low` to `high`,
     /// each once, in the order of the cells.
     fn near(&self, low: Vec3, high: Vec3, mut each: impl FnMut(&Tri)) {

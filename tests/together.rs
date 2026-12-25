@@ -23,7 +23,7 @@ use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
+use parkour::{DROP, Event, FLAG, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -201,7 +201,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
         world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
         let way = (trick.to - trick.from).ground();
         for (index, seat) in world.seats.iter_mut().enumerate() {
-            let seat = seat.as_mut().expect("four are in");
+            let seat = seat.as_mut().expect("all are in");
             let back = way.normalized() * (index as f32 * -2.0);
             seat.runner = Runner::new(trick.from + back.at_height(0.5), way.angle());
             seat.heading = way.angle();
@@ -210,7 +210,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
             let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
             // What one who joins is sent.
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 10_000, "the state is {sent} bytes");
+            assert!(sent < 12_000, "the state is {sent} bytes");
             all.vaults += seen.vaults;
             all.along += seen.along;
             all.up += seen.up;
@@ -237,7 +237,7 @@ fn four_friends_slide_roll_and_tumble_on_one_world() {
         let mut world = World::new(1, Tuning { start, ..Tuning::default() });
         world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
         for (index, seat) in world.seats.iter_mut().enumerate() {
-            let seat = seat.as_mut().expect("four are in");
+            let seat = seat.as_mut().expect("all are in");
             seat.runner.pos.z += [70.0, 95.0, 120.0, 160.0][(index + k) % 4];
             seat.heading += 1.1 * k as f32;
         }
@@ -275,7 +275,7 @@ fn four_friends_dive_and_go_under_bars_on_one_world() {
     let mut go = |mut world: World, places: &dyn Fn(usize) -> Option<(Vec3, f32)>| {
         world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
         for (index, seat) in world.seats.iter_mut().enumerate() {
-            let seat = seat.as_mut().expect("four are in");
+            let seat = seat.as_mut().expect("all are in");
             if let Some((at, heading)) = places(index) {
                 seat.runner = Runner::new(at, heading);
                 seat.heading = heading;
@@ -333,8 +333,8 @@ fn four_friends_dress_and_train_on_one_world() {
         let mut world = World::new(1, Tuning::default());
         world.step_players(&[Input { up: true, ..Input::NONE }; SEATS], &mut Vec::new());
         for (index, seat) in world.seats.iter_mut().enumerate() {
-            let seat = seat.as_mut().expect("four are in");
-            let (at, heading) = Thing::ALL[index / 2].stand();
+            let seat = seat.as_mut().expect("all are in");
+            let (at, heading) = Thing::ALL[index / 2 % 2].stand();
             seat.runner = Runner::new(at, heading);
             seat.heading = heading;
         }
@@ -350,6 +350,51 @@ fn four_friends_dress_and_train_on_one_world() {
     }
     println!("dressed {dressed} times, went to a training place {went} times");
     assert!(dressed >= 2 && went >= 8);
+}
+
+/// What a seat holds who marks out a race straight on, or waits at a friend's, and then runs
+/// it again and again, `by` steps after the others.
+fn racing(seat: u32, frame: u64, by: u64) -> Input {
+    let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+    let at = frame + u64::from(seat) * by;
+    match at {
+        ..200 if matches!(seat % 4, 0 | 3) => return Input::NONE,
+        20..24 => return act(FLAG),
+        30..150 => return Input { up: true, ..Input::NONE },
+        150..154 => return act(FLAG),
+        ..200 => return Input::NONE,
+        _ => {}
+    }
+    match (at - 200) % 230 {
+        0..4 => act(USE),
+        on @ 12..200 => {
+            let input = Input { up: true, a: on % (50 + 9 * u64::from(seat)) < 4, ..Input::NONE };
+            if on > 30 * u64::from(seat) { with_sprint(input) } else { input }
+        }
+        _ => Input::NONE,
+    }
+}
+
+#[test]
+fn four_and_eight_friends_plant_flags_and_race_on_one_world() {
+    let (mut planted, mut raced, mut best) = (0, 0, 0);
+    for (players, by) in [(4, 0), (4, 5), (4, 23), (8, 3)] {
+        let mut world = World::new(1, Tuning { start: Start::Park, ..Tuning::default() });
+        let (friends, state, _) = one_world(world.clone(), (racing, by), players, 1100, 60);
+        let mut events = Vec::new();
+        for inputs in &friends[0].settled {
+            world.step_players(inputs, &mut events);
+        }
+        planted += events.iter().filter(|event| matches!(event, Event::RacePlanted { .. })).count();
+        raced += events.iter().filter(|event| matches!(event, Event::Raced { .. })).count();
+        best += events.iter().filter(|event| matches!(event, Event::Raced { best: true, .. })).count();
+        let sent = serde_json::to_string(&state).unwrap().len();
+        println!("{players} friends, {} races, {sent} bytes", state.races.planted.len());
+        assert!(sent < 120_000, "the state is {sent} bytes");
+        assert!(state.races.planted.iter().any(|race| race.runs.len() > 1));
+    }
+    println!("{planted} planted, {raced} run, {best} of them the best");
+    assert!(planted >= 5 && raced > 20 && best > 3);
 }
 
 /// What a seat has at home: an outfit like no other's but for the top, which has the color of
@@ -421,9 +466,9 @@ fn an_outfit_and_what_was_learnt_come_along_with_one_who_comes_in_late_too() {
     let hub = PacketHub::new(SEATS as u32, 23, (2, 6), 100);
     let start = |seat: u32| {
         let mut relay = DirectRelay::new(SEATS as u32, seat, 7, hub.packets(seat));
-        relay.absent(3);
+        (3..SEATS as u32).for_each(|seat| relay.absent(seat));
         let mut rollback = Rollback::new(SEATS as u32, seat, World::ROLLBACK_DELAY, WINDOW);
-        rollback.unseated(3);
+        (3..SEATS as u32).for_each(|seat| rollback.unseated(seat));
         // Each before the mirror, where they stay.
         let mut world = World::new(1, Tuning::default());
         let (at, heading) = Thing::Mirror.stand();
@@ -437,7 +482,7 @@ fn an_outfit_and_what_was_learnt_come_along_with_one_who_comes_in_late_too() {
     let mut late: Option<(DirectRelay<net::MemoryPackets>, Vec<Message>)> = None;
     let mut came = None;
     for tick in 0..END * 6 {
-        if friends.len() == SEATS && friends.iter().all(|friend| friend.link.rollback().settled() >= END) {
+        if friends.len() == 4 && friends.iter().all(|friend| friend.link.rollback().settled() >= END) {
             break;
         }
         hub.tick();
@@ -516,6 +561,35 @@ fn four_friends_who_guess_wrong_end_on_one_world() {
 }
 
 #[test]
+fn eight_friends_who_guess_wrong_end_on_one_world() {
+    played(8, 700);
+}
+
+#[test]
+fn eight_friends_slide_dive_and_tumble_on_one_world() {
+    let mut all = Seen::default();
+    for (k, start) in [Start::Park, Start::Site, Start::Harbor].into_iter().enumerate() {
+        let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+        world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+        for (index, seat) in world.seats.iter_mut().flatten().enumerate() {
+            seat.runner.pos.z += [70.0, 95.0, 120.0, 160.0][(index + k) % 4];
+            seat.heading += 0.8 * index as f32;
+        }
+        let holds: [Holds; 2] = [(tumbles, 52), (dives, 10)];
+        for holds in holds {
+            let (_, state, seen) = one_world(world.clone(), holds, 8, 400, 20);
+            // What one who joins is sent.
+            let sent = serde_json::to_string(&state).unwrap().len();
+            assert!(sent < 24_000, "the state is {sent} bytes");
+            all.falls += seen.falls;
+            all.dives += seen.dives;
+            all.slides += seen.slides;
+        }
+    }
+    assert!(all.falls > 30 && all.dives > 20 && all.slides > 20, "{} falls, {} dives, {} slides", all.falls, all.dives, all.slides);
+}
+
+#[test]
 fn four_friends_end_on_one_world_in_every_area() {
     for (_, start) in Start::ALL.into_iter().filter(|(_, start)| start.area().is_some()) {
         played_at(start, 4, 400);
@@ -546,7 +620,7 @@ fn one_who_joins_a_climb_that_is_on_steps_as_the_others_do() {
 #[test]
 #[ignore = "a measure, run in release: cargo test --release --test together -- --nocapture --ignored"]
 fn what_a_match_costs() {
-    for players in [2, 4] {
+    for players in [2, 4, 8] {
         for friend in played(players, 1200) {
             let ms = |time: Duration| time.as_secs_f64() * 1000.0;
             let frames = friend.took.len() as f64;

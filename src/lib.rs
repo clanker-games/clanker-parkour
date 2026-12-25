@@ -1,5 +1,5 @@
 //! The game. So far it is its moves and places to do them in: an island made by code
-//! whose ledges and bars are found from its shape, and up to four runners who climb,
+//! whose ledges and bars are found from its shape, and up to eight runners who climb,
 //! vault, run on walls and swing over it together. `docs/ledges.md` and
 //! `docs/moves.md` are the design.
 //!
@@ -15,6 +15,7 @@ use gait::Gait;
 use look::Look;
 use menu::Menu;
 use phone::Phone;
+use race::{Hand, KeptRaces, Races, Racing};
 use radio::{KeptRadio, Radio};
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use sound::Ground;
@@ -30,6 +31,7 @@ pub mod drill;
 pub mod drills;
 pub mod fall;
 pub mod figure;
+pub mod flags;
 pub mod gait;
 pub mod geom;
 pub mod home;
@@ -37,17 +39,21 @@ pub mod ledge;
 pub mod look;
 pub mod marks;
 pub mod menu;
+pub mod older;
+pub mod pale;
 pub mod people;
 pub mod phone;
 pub mod pose;
 pub mod pose_dive;
 pub mod pose_low;
+pub mod race;
 pub mod radio;
 pub mod runner;
 pub mod shapes;
 pub mod slide;
 pub mod sound;
 pub mod town;
+pub mod track;
 pub mod under;
 pub mod vault;
 pub mod wall;
@@ -56,7 +62,9 @@ pub mod wall;
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
 
 /// The most players of a match.
-pub const SEATS: usize = 4;
+pub const SEATS: usize = 8;
+/// How many of them start side by side: the others stand in a second row.
+pub const ABREAST: usize = 4;
 
 /// The way toward the sun, its length the steps it lifts what faces it.
 pub const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
@@ -84,6 +92,7 @@ pub const SPRINT: Act = Act::of(World::ACTIONS, "sprint");
 pub const USE: Act = Act::of(World::ACTIONS, "use");
 pub const HOME: Act = Act::of(World::ACTIONS, "home");
 pub const PHONE: Act = Act::of(World::ACTIONS, "phone");
+pub const FLAG: Act = Act::of(World::ACTIONS, "flag");
 
 /// The keys that drop begins on, the first the one a hint names. In a browser Ctrl with
 /// W, which is the way ahead, shuts the page, and a page is not asked: there it is C
@@ -163,10 +172,29 @@ impl Start {
 
     /// A seat's place: on the ground or a roof, and the way it faces.
     pub fn slot(self, seat: usize) -> (Vec3, f32) {
-        let town = town();
         if self == Start::Home {
             return home::slot(seat);
         }
+        let (front, heading) = self.front(seat % ABREAST);
+        if seat < ABREAST {
+            return (front, heading);
+        }
+        // The second row is behind the first or before it, wherever there is room.
+        let solids = &town().solids;
+        let way = Vec2::from_angle(heading);
+        let under = |at: Vec3| solids.floor(at + vec3(0.0, 0.0, 3.0), 6.0).map(|hit| hit.at);
+        let stands = |at: &Vec3| {
+            let wide = [way, way * -1.0, way.perpendicular(), way.perpendicular() * -1.0].into_iter().all(|to| under(*at + (to * 3.0).at_height(0.0)).is_some());
+            wide && solids.fits(&runner::RUNNER.body, *at) && Area::of(at.ground()) == Area::of(front.ground())
+        };
+        let row = |by: f32| under(front + (way * by).at_height(0.0)).filter(stands);
+        let at = [-10.0, 10.0, -16.0, 16.0, -24.0, 24.0].into_iter().find_map(row);
+        (at.unwrap_or(front), heading)
+    }
+
+    /// A place in the first row, by its place from the left.
+    fn front(self, seat: usize) -> (Vec3, f32) {
+        let town = town();
         let aside = (seat as f32 - 1.5) * 9.0;
         if let Some(area) = self.area() {
             // Side by side, and all looking the same way.
@@ -278,6 +306,16 @@ pub enum Event {
     Dialed { seat: u32, station: u32 },
     /// The phone is put away with the radio other than it was.
     Tuned { seat: u32, station: u32 },
+    /// A first flag is in the ground, and a second, so there is a race.
+    FlagPlanted { seat: u32, at: Vec3 },
+    RacePlanted { seat: u32 },
+    FlagsUp { seat: u32 },
+    OnTheMark { seat: u32 },
+    /// The clock goes.
+    SetOff { seat: u32 },
+    RaceLeft { seat: u32 },
+    /// They are at the second flag, `steps` after the first, and it is the best there is or not.
+    Raced { seat: u32, steps: u32, best: bool },
 }
 
 /// A player in the match.
@@ -311,6 +349,15 @@ pub struct Seat {
     /// What they kept from before, as it comes into the match.
     #[serde(default)]
     pub own: OwnIn,
+    /// Who they are as far as flags and times go, 0 until their first step.
+    #[serde(default)]
+    pub who: u32,
+    /// The race they are in, or the way they mark out for one, and what else they are at
+    /// with flags.
+    #[serde(default)]
+    pub racing: Option<Racing>,
+    #[serde(default)]
+    pub hand: Hand,
     /// Steps the picture is still white for, and steps a second press still goes home for.
     pub flash: u32,
     pub asks: u32,
@@ -336,6 +383,9 @@ pub struct World {
     pub seats: Vec<Option<Seat>>,
     /// Each seat's input of the last step.
     pub prev_inputs: Vec<Input>,
+    /// The flags that are planted, and the times of every race.
+    #[serde(default)]
+    pub races: Races,
     /// The steps so far, by which clouds, boats and the sea go.
     pub tick: u32,
 }
@@ -361,6 +411,9 @@ impl Seat {
             run: None,
             learnt: 0,
             own: OwnIn::default(),
+            who: 0,
+            racing: None,
+            hand: Hand::default(),
             flash: 0,
             asks: 0,
         }
@@ -382,7 +435,7 @@ impl Seat {
     }
 
     /// Is somewhere else at once, facing and looking a way.
-    pub(crate) fn put(&mut self, at: Vec3, heading: f32) {
+    pub fn put(&mut self, at: Vec3, heading: f32) {
         self.runner = Runner::new(at, heading);
         self.gait = Gait::new(&self.runner, self.place());
         (self.heading, self.tilt) = (heading, 0.15);
@@ -472,6 +525,7 @@ impl World {
             None => {
                 dress::draw_far(d, self.tick);
                 home::draw(d, camera.from, self.tick);
+                flags::draw(d, self, index, camera.from);
             }
         }
         for (other, player) in self.seats.iter().enumerate() {
@@ -503,7 +557,7 @@ impl World {
             return BAR.fit(menu::hints(menu));
         }
         if seat.phone.is_some() {
-            return BAR.fit(phone::hints());
+            return BAR.fit(phone::hints(seat));
         }
         let town = seat.town();
         let mut hints = Vec::new();
@@ -551,9 +605,11 @@ impl World {
             hints.push(Hint::key("{use}", "again"));
             hints.push(Hint::key("{home}", "home"));
         } else {
-            hints.push(Hint::key("{ledges}", "show ledges"));
+            hints.push(Hint::key("{phone}", "phone"));
             hints.push(Hint::key("{view}", "view"));
-            hints.push(Hint::key("{phone}", "radio"));
+            hints.push(Hint::key("{ledges}", "show ledges"));
+            // The last is the one that stays where there is little room.
+            hints.extend(flags::hints(self, seat));
         }
         BAR.fit(hints)
     }
@@ -580,6 +636,9 @@ impl Game for World {
     /// What one has on and has learnt is each player's own, and goes with them into every match
     /// (the engine's A204).
     const OWN_SAVES: bool = true;
+    /// And a group of friends may have worlds that keep the flags they plant, their times and
+    /// their best runs (the engine's A191 and A209). A match without one is as it was.
+    const SHARED_WORLDS: u32 = 3;
 
     /// New ones go at the end: a replay has them by their place.
     const ACTIONS: &'static [Action] = &[
@@ -587,9 +646,10 @@ impl Game for World {
         Action::new("ledges", "Show ledges").key(Bind::Tab).pad(Bind::PadNorth),
         Action::new("view", "Change the view").key(Bind::V).pad(Bind::PadRB),
         Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
-        Action::new("use", "Use the mirror or the computer").key(Bind::E).pad(Bind::PadWest),
+        Action::new("use", "Use what is here, or race").key(Bind::E).pad(Bind::PadWest),
         Action::new("home", "Go home").key(Bind::H).pad(Bind::PadLB),
-        Action::new("phone", "Phone and radio").key(Bind::I).pad(Bind::PadLT),
+        Action::new("phone", "Phone: radio and races").key(Bind::I).pad(Bind::PadLT),
+        Action::new("flag", "Plant a flag").key(Bind::F).pad(Bind::PadRightStick),
     ];
 
     /// Every file in `assets/`, by its path from that folder. A test fails on a
@@ -643,10 +703,12 @@ impl Game for World {
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
+        older::usual();
         World {
             rng: Rng::new(seed),
             seats: (0..SEATS).map(|seat| Some(Seat::new(seat, &tuning))).collect(),
             prev_inputs: vec![Input::NONE; SEATS],
+            races: Races::default(),
             tick: 0,
             tuning,
         }
@@ -665,6 +727,8 @@ impl Game for World {
             std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
         self.tick = self.tick.wrapping_add(1);
         self.comings_and_goings(&inputs, events);
+        self.who_is_who(&inputs);
+        self.races.step(self.tick);
         let mut did = Vec::new();
         for (index, input) in inputs.iter().enumerate() {
             let pressed = input.newly_pressed(&self.prev_inputs[index]);
@@ -678,7 +742,7 @@ impl Game for World {
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
                 seat.has(&kept, &others);
             }
-            let phone = seat.phones(index, input, &pressed, events);
+            let phone = seat.phones(index, input, &pressed, &self.races, events);
             if seat.menu.is_none() && !phone {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
@@ -689,6 +753,9 @@ impl Game for World {
                 }
             }
             if !phone {
+                if seat.menu.is_none() {
+                    seat.flags(index, &pressed, &self.tuning.moves, &mut self.races, self.tick, events);
+                }
                 seat.chooses(index, input, &pressed, &others, events);
             }
             // One in a menu, or with the phone out, stands, and what is held as it closes is no press for a move.
@@ -729,8 +796,10 @@ impl Game for World {
             if seat.run.is_none() && seat.runner.pos.z < FALLEN {
                 let (pos, heading) = self.tuning.start.slot(index);
                 seat.put(pos, heading);
+                seat.no_race();
                 events.push(Event::Returned { seat: id });
             }
+            seat.races(index, want, &self.tuning.moves, &mut self.races, self.tick, events);
             seat.drills(index, &went, events);
             let foot = seat.gait.foot();
             seat.gait.step(&seat.runner, seat.place());
@@ -786,7 +855,12 @@ impl Game for World {
             }
             match own.menu {
                 Some(_) => menu::draw(self, index, d),
-                None => menu::told(own, &camera, d),
+                None => {
+                    menu::told(own, &camera, d);
+                    if own.phone.is_none() {
+                        flags::told(self, index, &camera, d);
+                    }
+                }
             }
             phone::draw(self, index, d);
             BAR.draw(&self.hints(own), d);
@@ -800,7 +874,8 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. })
+        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. });
+        own || matches!(event, Event::RacePlanted { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
     }
 
     /// The first player's, who is the one who plays alone.
@@ -812,6 +887,15 @@ impl Game for World {
         self.seat(seat as usize).map(|seat| Save::of(&seat.kept()))
     }
 
+    /// The races, which are the world's: what its players have on goes with them.
+    fn world_save(&self) -> Option<Save> {
+        Some(Save::of(&self.races.kept()))
+    }
+
+    fn summary(&self) -> Option<String> {
+        Some(self.races.summary())
+    }
+
     /// Of two devices' the newer look and radio, and what was learnt on either.
     fn own_of_two(newer: &Save, older: &Save) -> Save {
         let (Ok(newer_kept), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
@@ -821,7 +905,15 @@ impl Game for World {
         Save::of(&Kept { learnt: drill::names(learnt), ..newer_kept })
     }
 
+    /// From a shared world's save or a player's own. A world was made with the tuning of its
+    /// day, and is played by the moves and the view of the game as it is now.
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        if let Ok(kept) = save.read::<KeptRaces>() {
+            let mut world = World::new(seed, Tuning::default());
+            world.races = Races::from_kept(kept, &world.tuning.moves);
+            world.races.check()?;
+            return Ok(world);
+        }
         let kept: Kept = save.read()?;
         let mut world = World::new(seed, tuning);
         if let Some(seat) = &mut world.seats[0] {
@@ -837,6 +929,7 @@ impl Game for World {
     /// Every runner is somewhere, holds a ledge the town has and hangs right under
     /// it, and has their body in nothing.
     fn check_invariants(&self) -> Result<(), String> {
+        self.races.check()?;
         for (index, seat) in self.seats.iter().enumerate() {
             let Some(seat) = seat else {
                 continue;
@@ -918,6 +1011,9 @@ impl Game for World {
         goals.reach("at_the_mirror", at(home::Thing::Mirror));
         goals.reach("at_the_computer", at(home::Thing::Computer));
         goals.reach("with_the_phone_out", seat.phone.is_some());
+        goals.reach("in_a_race", seat.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.since.is_some()));
+        goals.reach("with_a_race_planted", !self.races.planted.is_empty());
+        goals.reach("with_a_time", !self.races.boards.is_empty() || self.races.planted.iter().any(|race| !race.runs.is_empty()));
         goals.reach("with_the_radio_on", seat.radio.station().is_some());
         goals.reach("in_a_training_place", seat.run.is_some());
         goals.reach("further_in_a_training_place", seat.run.as_ref().is_some_and(|run| run.at() > 0));
@@ -936,13 +1032,19 @@ impl Game for World {
             return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
         }
         if seat.phone.is_some() {
-            let press = ["up", "down", "down", "left", "right", "phone", "a"];
+            let press = ["up", "down", "down", "left", "right", "phone", "a", "ledges"];
             return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
         }
         if rng.chance(0.02) {
             return is_script("phone:2 wait:2");
         }
         if seat.near().is_some() && rng.chance(0.5) {
+            return is_script("use:2 wait:2");
+        }
+        if rng.chance(0.06) || seat.racing.is_some() && rng.chance(0.06) {
+            return is_script("flag:2 wait:2");
+        }
+        if seat.race_here(&self.races).is_some() && rng.chance(0.04) {
             return is_script("use:2 wait:2");
         }
         if rng.chance(0.02) {

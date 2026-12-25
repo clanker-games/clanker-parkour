@@ -19,10 +19,15 @@ fn step(world: &mut World, inputs: &[Input; SEATS]) -> Vec<Event> {
     events
 }
 
+/// What seat `index` holds, and what all others do.
+fn one(index: usize, input: Input, others: Input) -> [Input; SEATS] {
+    std::array::from_fn(|seat| if seat == index { input } else { others })
+}
+
 /// Pressed by the first, and let go of, while the others hold what they hold.
 fn press(world: &mut World, input: Input, others: Input) -> Vec<Event> {
-    let mut events = step(world, &[input, others, others, others]);
-    events.extend(step(world, &[Input::NONE, others, others, others]));
+    let mut events = step(world, &one(0, input, others));
+    events.extend(step(world, &one(0, Input::NONE, others)));
     events
 }
 
@@ -62,7 +67,7 @@ fn points(world: &mut World, to: Vec2) {
             return;
         }
         let count = |by: f32| if by.abs() < 0.5 { 0 } else { (by * 2.0).clamp(-90.0, 90.0) as i16 };
-        step(world, &[Input { look: (count(off.x), count(off.y)), ..Input::NONE }, Input::NONE, Input::NONE, Input::NONE]);
+        step(world, &one(0, Input { look: (count(off.x), count(off.y)), ..Input::NONE }, Input::NONE));
     }
     panic!("the pointer does not get to {to:?}");
 }
@@ -173,11 +178,11 @@ fn what_closes_a_menu_is_no_move() {
     press(&mut world, acts(USE), Input::NONE);
     let mut jumped = false;
     for _ in 0..40 {
-        jumped |= step(&mut world, &[A, Input::NONE, Input::NONE, Input::NONE]).iter().any(|event| matches!(event, Event::Jumped { .. }));
+        jumped |= step(&mut world, &one(0, A, Input::NONE)).iter().any(|event| matches!(event, Event::Jumped { .. }));
     }
     assert_eq!((seat(&world, 0).drill(), jumped), (Some(0), false));
     step(&mut world, &[Input::NONE; SEATS]);
-    let events = step(&mut world, &[A, Input::NONE, Input::NONE, Input::NONE]);
+    let events = step(&mut world, &one(0, A, Input::NONE));
     assert!(matches!(events[..], [Event::Jumped { seat: 0, .. }]), "{events:?}");
 }
 
@@ -193,7 +198,7 @@ fn a_training_place_is_picked_with_the_mouse_and_a_friend_may_come_too() {
     let events = press(&mut world, Input { mouse_left: true, ..Input::NONE }, Input::NONE);
     assert_eq!(events, [Event::WentTo { seat: 0, drill: 4 }]);
     // The second goes there as well, and both are drawn in it.
-    let held = |input: Input| [Input::NONE, input, Input::NONE, Input::NONE];
+    let held = |input: Input| one(1, input, Input::NONE);
     stands(&mut world, 1, Thing::Computer);
     step(&mut world, &held(Input::NONE));
     for input in [acts(USE), DOWN, DOWN, DOWN, DOWN, A] {
@@ -258,7 +263,7 @@ fn what_a_friend_brings_is_held_to_what_there_is() {
     let mut brings = |text: &str| {
         for own in own_parts(&serde_json::from_str::<Save>(text).unwrap()) {
             let input = Input { own: Some(own), ..Input::NONE };
-            step(&mut world, &[Input::NONE, input, Input::NONE, Input::NONE]);
+            step(&mut world, &one(1, input, Input::NONE));
         }
         (seat(&world, 1).look, seat(&world, 1).learnt)
     };

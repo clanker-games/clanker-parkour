@@ -85,7 +85,7 @@ fn step(world: &mut World, inputs: &[Input; SEATS]) -> Vec<Event> {
 }
 
 fn alone(world: &mut World, input: Input) -> Vec<Event> {
-    step(world, &[input, Input::AWAY, Input::AWAY, Input::AWAY])
+    step(world, &std::array::from_fn(|index| if index == 0 { input } else { Input::AWAY }))
 }
 
 fn seat(world: &World) -> &Seat {
@@ -195,12 +195,13 @@ fn drawn(d: &DrawList) -> String {
 }
 
 #[test]
-fn four_have_room_at_every_pad() {
+fn all_have_room_at_every_pad() {
     for (k, n) in stages() {
         let level = level(k as u8);
         let stage = &level.stages[n];
         for index in 0..SEATS {
-            let at = stage.pad + vec3(0.0, (index as f32 - 1.5) * 4.0, 0.0);
+            // Four side by side, and four at their backs or before them.
+            let at = stage.pad + vec3((index / 4) as f32 * 5.0, ((index % 4) as f32 - 1.5) * 4.0, 0.0);
             let floor = level.town.solids.floor(at + vec3(0.0, 0.0, 1.0), 3.0).unwrap_or_else(|| panic!("{}: no floor", named(k, n)));
             assert!((floor.at.z - at.z).abs() < 0.1, "{}: friend {index} stands at {at:?} over {:?}", named(k, n), floor.at);
             assert!(level.town.solids.fits(&parkour::runner::RUNNER.body, at + vec3(0.0, 0.0, 0.1)), "{}", named(k, n));

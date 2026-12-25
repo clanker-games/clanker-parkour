@@ -42,7 +42,7 @@ Each can be changed, most by a number.
 - `tests/ledges.rs`: which edges are ledges, on boxes turned every way, wings, a pitched roof wound at random, a tower, buried and flush things.
 - `tests/moves.rs`: every move on a ledge, 125 jumps from as many places, all caught, and what is left alone.
 - `tests/town.rs`: every building made to be climbed is climbed from the street to its roof by presses alone, on the street and twelve more by a seed.
-- `tests/together.rs`: two and four friends over a late link that loses packets end on one world, hands on the same ledges.
+- `tests/together.rs`: two, four and eight friends over a late link that loses packets end on one world, hands on the same ledges.
 - `tests/areas.rs`: runners sent over the whole island by presses alone (2026-12-24, `docs/places.md`). It found cracks between rocks that held a body with nothing underfoot, so a runner now hops out of one, `hop_out`.
 - `sim fuzz`: some 1,000 runs of random input found one fault, a step off a gable that put the body in the roof, fixed and kept in `scripts/regressions/`.
 - On the machine it was built on, a town of ten buildings has its 787 ledges found in about 0.13 s, and a step of four runners takes 0.003 ms.

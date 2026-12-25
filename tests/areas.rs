@@ -310,6 +310,8 @@ fn everyone_starts_on_the_ground_of_the_area_they_ask_for() {
             let (at, _) = start_of(area).slot(seat);
             assert!(town().solids.fits(&parkour::runner::RUNNER.body, at), "{area:?}, seat {seat}: no room at {at:?}");
             assert_eq!(Area::of(at.ground()), Some(area));
+            let apart = (0..seat).map(|other| (start_of(area).slot(other).0 - at).length()).fold(f32::INFINITY, f32::min);
+            assert!(apart > 6.0, "{area:?}, seat {seat}: {apart} from another");
         }
     }
 }
