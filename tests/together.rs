@@ -4,6 +4,9 @@
 //! are wrong and frames are stepped again. All must settle on the world a
 //! straight run of the settled inputs gives.
 //!
+//! What each has at home, their outfit and what they learnt, is in the match on every one of
+//! them, one who comes in late too, and is theirs alone to keep.
+//!
 //! `cargo test --release --test together -- --nocapture --ignored` prints what a
 //! match costs.
 
@@ -13,12 +16,13 @@
 use std::time::{Duration, Instant};
 
 use engine::prelude::*;
-use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
+use net::{DirectRelay, Message, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::areas::By;
 use parkour::home::Thing;
+use parkour::look::{FIRST, Look};
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, HOME, SEATS, SPRINT, Start, Tuning, USE, World};
+use parkour::{DROP, Event, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -205,7 +209,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
             let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
             // What one who joins is sent.
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 9000, "the state is {sent} bytes");
+            assert!(sent < 10_000, "the state is {sent} bytes");
             all.vaults += seen.vaults;
             all.along += seen.along;
             all.up += seen.up;
@@ -345,6 +349,159 @@ fn four_friends_dress_and_train_on_one_world() {
     }
     println!("dressed {dressed} times, went to a training place {went} times");
     assert!(dressed >= 2 && went >= 8);
+}
+
+/// What a seat has at home: an outfit like no other's but for the top, which has the color of
+/// the last one's, and two places learnt.
+fn at_their_home(seat: u32) -> Kept {
+    let look = Look { shoes: 1 + seat as u8, hat: 1 + seat as u8, top: 4, top_color: [6, 6, 9, 9][seat as usize], ..FIRST[0] };
+    Kept { look, learnt: drill::names(0b11 << (2 * seat)) }
+}
+
+/// What one holds who turns to the mirror and walks there.
+fn over_to_the_mirror(seat: Option<&parkour::Seat>) -> Input {
+    let Some(seat) = seat else { return Input::NONE };
+    let way = (Thing::Mirror.stand().0 - seat.runner.pos).ground();
+    if way.length() < 4.0 {
+        return Input::NONE;
+    }
+    let half = std::f32::consts::PI;
+    let off = (way.angle() - seat.heading + half).rem_euclid(2.0 * half) - half;
+    let look = (off / Tuning::default().look_speed).clamp(-90.0, 90.0) as i16;
+    Input { look: (look, 0), up: off.abs() < 0.3, ..Input::NONE }
+}
+
+/// A friend who keeps what is theirs: what their client wrote, in order.
+struct Keeper {
+    link: RollbackLink<World, DirectRelay<net::MemoryPackets>>,
+    seat: u32,
+    wrote: Vec<Kept>,
+}
+
+impl Keeper {
+    fn new(mut link: RollbackLink<World, DirectRelay<net::MemoryPackets>>, seat: u32) -> Keeper {
+        link.bring(&Save::of(&at_their_home(seat)));
+        Keeper { link, seat, wrote: Vec::new() }
+    }
+
+    /// Steps on to frame `end`, running about from the first of it on, and at the mirror from
+    /// frame `dress` on: open it, down four rows to what is under the hat, one on, and leave.
+    fn tick(&mut self, end: u64, dress: u64) {
+        let mut events = Vec::new();
+        self.link.poll(&mut events, &mut Vec::new()).unwrap();
+        let frame = self.link.frame();
+        if frame < end {
+            let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+            let input = match frame.checked_sub(dress) {
+                // The fourth comes in where one starts, and walks over to it.
+                None if self.seat == 3 => over_to_the_mirror(self.link.state().seat(3)),
+                None => Input { left: frame % 40 < 4, right: (20..24).contains(&(frame % 40)), ..Input::NONE },
+                Some(0..4) => act(USE),
+                Some(on @ 10..50) => Input { down: on % 8 < 4, ..Input::NONE },
+                Some(54..58) => Input { right: true, ..Input::NONE },
+                Some(64..68) => act(USE),
+                Some(_) => Input::NONE,
+            };
+            self.link.step(input, &mut events, &mut Vec::new());
+        }
+        if let Some(own) = self.link.take_own() {
+            // As the shipped player does: not what is there as it is.
+            let own: Kept = own.read().unwrap();
+            if own != *self.wrote.last().unwrap_or(&at_their_home(self.seat)) {
+                self.wrote.push(own);
+            }
+        }
+    }
+}
+
+#[test]
+fn an_outfit_and_what_was_learnt_come_along_with_one_who_comes_in_late_too() {
+    const END: u64 = 1500;
+    let hub = PacketHub::new(SEATS as u32, 23, (2, 6), 100);
+    let start = |seat: u32| {
+        let mut relay = DirectRelay::new(SEATS as u32, seat, 7, hub.packets(seat));
+        relay.absent(3);
+        let mut rollback = Rollback::new(SEATS as u32, seat, World::ROLLBACK_DELAY, WINDOW);
+        rollback.unseated(3);
+        // Each before the mirror, where they stay.
+        let mut world = World::new(1, Tuning::default());
+        let (at, heading) = Thing::Mirror.stand();
+        for own in world.seats.iter_mut().flatten() {
+            own.runner = Runner::new(at, heading);
+            own.heading = heading;
+        }
+        Keeper::new(RollbackLink::new(rollback, relay, world), seat)
+    };
+    let mut friends: Vec<Keeper> = (0..3).map(start).collect();
+    let mut late: Option<(DirectRelay<net::MemoryPackets>, Vec<Message>)> = None;
+    let mut came = None;
+    for tick in 0..END * 6 {
+        if friends.len() == SEATS && friends.iter().all(|friend| friend.link.rollback().settled() >= END) {
+            break;
+        }
+        hub.tick();
+        if tick == 280 {
+            for friend in &friends {
+                for seat in 0..3 {
+                    let own = friend.link.settled_state().seat(seat).unwrap();
+                    assert_eq!(own.chosen, at_their_home(seat as u32).look);
+                    assert_eq!(own.learnt, 0b11 << (2 * seat));
+                }
+            }
+        }
+        if tick == 500 {
+            late = Some((DirectRelay::new(SEATS as u32, 3, 7, hub.reopen(3)), Vec::new()));
+        }
+        for friend in &mut friends {
+            if !friend.link.rollback().coming().is_empty() {
+                friend.link.pause_for_coming();
+            }
+        }
+        // The first gives the fourth the match as it stands, once all stand at one frame.
+        let first = &mut friends[0].link;
+        if first.rollback().coming() == [3] && first.rollback().still() {
+            came = Some(first.frame());
+            first.give_back(3, 0).unwrap();
+        }
+        for friend in &mut friends {
+            // The second dresses with three in, the fourth with four.
+            let dress = [END, 300, END, 1100][friend.seat as usize];
+            friend.tick(END, dress);
+        }
+        if let Some((relay, held)) = &mut late {
+            relay.poll(held);
+            assert_eq!(relay.take_error(), None);
+            if let Some(bytes) = relay.take_state() {
+                let (relay, held) = late.take().unwrap();
+                let link = RollbackLink::came_back(&bytes, 3, (World::ROLLBACK_DELAY, WINDOW), relay, held).unwrap();
+                friends.push(Keeper::new(link, 3));
+            }
+        }
+    }
+    let came = came.expect("the fourth came in");
+    assert!(came > 300, "came in at {came}");
+    let settled: Vec<&World> = friends.iter().map(|friend| friend.link.settled_state()).collect();
+    for (friend, world) in friends.iter().zip(&settled) {
+        assert_eq!(friend.link.rollback().desync(), None);
+        assert!(*world == settled[0], "player {} ended elsewhere", friend.seat + 1);
+        world.check_invariants().unwrap();
+    }
+    for (friend, own) in friends.iter().zip(settled[0].seats.iter().flatten()) {
+        let had = at_their_home(friend.seat);
+        // All have what they learnt before, and no top of a friend's color on.
+        assert_eq!(own.learnt, 0b11 << (2 * friend.seat));
+        if friend.seat % 2 == 0 {
+            // These changed nothing, so nothing is written.
+            assert_eq!((own.chosen, friend.wrote.len()), (had.look, 0));
+            continue;
+        }
+        // What these wrote is what they had with the one thing changed: their top's own color,
+        // though a friend has it on, and never what a new player has.
+        assert_eq!(friend.wrote, [Kept { look: own.chosen, learnt: had.learnt.clone() }]);
+        let same = Look { hat: own.chosen.hat, hat_color: own.chosen.hat_color, ..had.look };
+        assert!(own.chosen != had.look && own.chosen == same, "{:?} of {:?}", own.chosen, had.look);
+        assert_ne!(own.look.top_color, own.chosen.top_color);
+    }
 }
 
 #[test]

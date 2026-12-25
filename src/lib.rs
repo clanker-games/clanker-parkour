@@ -269,6 +269,9 @@ pub struct Seat {
     /// How its body is held, which is only seen.
     pub gait: Gait,
     pub look: Look,
+    /// What they put on themself, which is kept for them: `look` but for a top of a friend's
+    /// color, in whose place they have the next one on.
+    pub chosen: Look,
     /// The way the view faces, and how far it tilts down.
     pub heading: f32,
     pub tilt: f32,
@@ -284,12 +287,15 @@ pub struct Seat {
     pub run: Option<Drill>,
     /// The training places they have been through, a bit for each.
     pub learnt: u16,
+    /// What they kept from before, as it comes into the match.
+    #[serde(default)]
+    pub own: OwnIn,
     /// Steps the picture is still white for, and steps a second press still goes home for.
     pub flash: u32,
     pub asks: u32,
 }
 
-/// What stays from one evening to the next for one who plays alone.
+/// What stays from one evening to the next, each player's own, alone or with friends.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Kept {
     pub look: Look,
@@ -319,6 +325,7 @@ impl Seat {
             gait: Gait::new(&runner, town().place()),
             runner,
             look: look::FIRST[seat % SEATS],
+            chosen: look::FIRST[seat % SEATS],
             heading,
             tilt: 0.15,
             view: tuning.view,
@@ -328,9 +335,24 @@ impl Seat {
             hush: false,
             run: None,
             learnt: 0,
+            own: OwnIn::default(),
             flash: 0,
             asks: 0,
         }
+    }
+
+    /// What is kept for them.
+    fn kept(&self) -> Kept {
+        Kept { look: self.chosen, learnt: drill::names(self.learnt) }
+    }
+
+    /// Has on and knows what was kept for them, with nothing a friend's client made up and no
+    /// top of one of `others`' colors.
+    fn has(&mut self, kept: &Kept, others: &[Look]) {
+        self.chosen = kept.look.mended();
+        self.look = self.chosen.apart(others);
+        // What they learnt in the moment before it came stays.
+        self.learnt |= drill::learnt(&kept.learnt);
     }
 
     /// Is somewhere else at once, facing and looking a way.
@@ -397,7 +419,7 @@ impl World {
             } else if !input.away && self.seats[seat].is_none() {
                 self.seats[seat] = Some(Seat::new(seat, &self.tuning));
                 // What they hold as they come is not pressed anew.
-                self.prev_inputs[seat] = *input;
+                self.prev_inputs[seat] = Input { own: None, ..*input };
                 events.push(Event::Joined { seat: id });
             }
         }
@@ -509,7 +531,7 @@ impl World {
 
 impl Game for World {
     const NAME: &'static str = "parkour";
-    const TITLE: &'static str = "Clanker Parkour";
+    const TITLE: &'static str = "Parkour";
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
 
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
@@ -523,6 +545,9 @@ impl Game for World {
     const NETCODE: Netcode = Netcode::Rollback;
     /// A friend may come into a match that is on.
     const JOIN_RUNNING: Joining = Joining::Friends;
+    /// What one has on and has learnt is each player's own, and goes with them into every match
+    /// (the engine's A204).
+    const OWN_SAVES: bool = true;
 
     /// New ones go at the end: a replay has them by their place.
     const ACTIONS: &'static [Action] = &[
@@ -574,13 +599,16 @@ impl Game for World {
         let mut did = Vec::new();
         for (index, input) in inputs.iter().enumerate() {
             let pressed = input.newly_pressed(&self.prev_inputs[index]);
-            self.prev_inputs[index] = *input;
+            self.prev_inputs[index] = Input { own: None, ..*input };
             let others = self.others(index);
             let Some(seat) = &mut self.seats[index] else {
                 continue;
             };
             let id = index as u32;
             seat.flash = seat.flash.saturating_sub(1);
+            if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
+                seat.has(&kept, &others);
+            }
             if seat.menu.is_none() {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
@@ -674,18 +702,29 @@ impl Game for World {
         matches!(event, Event::Dressed { .. } | Event::Learned { .. })
     }
 
-    /// What the first player has on and has learnt, who is the one who plays alone: a match
-    /// writes no save and begins from none.
+    /// The first player's, who is the one who plays alone.
     fn save(&self) -> Option<Save> {
-        let seat = self.seat(0)?;
-        Some(Save::of(&Kept { look: seat.look, learnt: drill::names(seat.learnt) }))
+        self.own_save(0)
+    }
+
+    fn own_save(&self, seat: u32) -> Option<Save> {
+        self.seat(seat as usize).map(|seat| Save::of(&seat.kept()))
+    }
+
+    /// Of two devices' the newer look, and what was learnt on either.
+    fn own_of_two(newer: &Save, older: &Save) -> Save {
+        let (Ok(newer_kept), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
+            return newer.clone();
+        };
+        let learnt = drill::learnt(&newer_kept.learnt) | drill::learnt(&older.learnt);
+        Save::of(&Kept { learnt: drill::names(learnt), ..newer_kept })
     }
 
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
         let kept: Kept = save.read()?;
         let mut world = World::new(seed, tuning);
         if let Some(seat) = &mut world.seats[0] {
-            (seat.look, seat.learnt) = (kept.look.mended(), drill::learnt(&kept.learnt));
+            seat.has(&kept, &[]);
         }
         Ok(world)
     }
@@ -702,7 +741,7 @@ impl Game for World {
                 continue;
             };
             let town = seat.town();
-            if !seat.look.is_whole() {
+            if !(seat.look.is_whole() && seat.chosen.is_whole()) {
                 return Err(format!("player {index} has something on that there is not: {:?}", seat.look));
             }
             if seat.here && seat.look.is_as(&self.others(index)) {

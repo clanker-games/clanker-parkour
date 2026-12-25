@@ -33,7 +33,12 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
 - Everything goes with everything. The four friends as they were are `FIRST`, what each seat begins in.
 - **No two friends who are in have a top of one color**, so that they can be told apart from across the island. A color a friend has on is crossed out, and one who comes in with it is given the next free one.
 - A solid cannot be painted anew as it is drawn, so each shape is baked in each color, 468 of them, 2.5 MB of text that is read in 0.05 s.
-- **They are kept for one who plays alone.** So are the ticks on the computer. A match with friends reads and writes no save, by the engine's rule for rollback, so there everyone begins as their seat's own and changes at the mirror. The engine's shared worlds would keep them with friends too: that is the owner's to decide, and is not built.
+- **What one has on and has learnt is each player's own** (the engine's `OWN_SAVES`, its A204). It goes with them into every match, one that is on already too, and what they change or learn there stays theirs. The owner's word, 2026-12-24, who turned down a saved world a group for it.
+  - Signed in, it is in their cloud save, so it is there on another computer or in the browser. Signed out it is kept on the device, and goes up at the next sign-in. There is no title screen and nothing is asked.
+  - Of two devices that changed it apart, the newer outfit stays and the places learnt on either.
+  - `Seat::chosen` is what they put on themself, which is what is kept. `Seat::look` is what they have on, which differs only where a friend has their top's color: a color given by the game is never kept in place of theirs.
+  - What comes in with a friend is held to what there is to wear, `Look::mended`, and what is no outfit is dropped.
+  - A place's half-done steps are not kept, nor is anything else: a match begins at home as before.
 
 ## The menus
 
@@ -67,7 +72,7 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
 
 - `tests/drills.rs`: each step is done as it is shown, by a press up to 0.25 m early and 0.4 m late, at a sprint, and all twelve one after another by a player's own buttons from the computer on. Running on alone does only the five steps that want no press. From each place one falls, is back, and goes home.
 - `tests/home.rs`: the mirror and the computer by keys and by the mouse, friends who run on meanwhile and see the change, tops apart, what is kept, and everything there is to wear.
-- `tests/together.rs`: four who dress, train and go home over a late link that loses packets end on one world.
+- `tests/together.rs`: four who dress, train and go home over a late link that loses packets end on one world. Three with things of their own at home, and a fourth who comes in with the match on, all have them on every one of the four, and each keeps theirs alone.
 - Random play, 14 million steps from home and 7 million in the training places: no body is ever in a wall there. The few squeezes left are at spots of the island where they were before.
 - `cargo run -q --release --example seen` draws what a player sees of all of it to `out/seen/`, `--example looks` the outfits, and `--example drills -- 3` what the one who shows the fourth place does.
 - **No person has played it**, nor was it opened in a window, on a graphics card, in a browser, with a gamepad or on two computers here. Whether the steps are clear, whether the pointer feels right and whether being put back is fair are for hands to say.

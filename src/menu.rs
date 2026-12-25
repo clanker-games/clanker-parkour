@@ -200,7 +200,12 @@ impl Seat {
         let id = index as u32;
         self.asks = self.asks.saturating_sub(1);
         if let Some(menu) = &mut self.menu {
-            match menu.step(&mut self.look, others, input, pressed) {
+            let was = self.look;
+            let chose = menu.step(&mut self.look, others, input, pressed);
+            for row in Row::ALL.into_iter().filter(|row| self.look.get(*row) != was.get(*row)) {
+                self.chosen.set(row, self.look.get(row));
+            }
+            match chose {
                 Chose::Nothing => return,
                 Chose::Leave => {}
                 Chose::Drill(drill) => {
