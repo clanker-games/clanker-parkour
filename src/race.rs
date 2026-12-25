@@ -14,8 +14,10 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::areas::{Area, Level};
+use crate::geom::Body;
 use crate::home::{self, Thing};
 use crate::look::Row;
+use crate::older::Ground;
 use crate::pale::Pale;
 use crate::runner::{Mode, Moves, RUNNER, Runner, Want};
 use crate::town::town;
@@ -39,6 +41,8 @@ pub const TIMES: usize = 8;
 pub const WHOLE: usize = 3;
 /// The bytes of runs that are kept in all: a match copies them at each step.
 pub const KEPT: usize = 200_000;
+/// Whoever is no member of a shared world has a number past this, and no member has.
+const GUESTS: u32 = 100;
 /// How many pale runners go along: the best, and the next one ahead.
 const PALES: usize = 2;
 /// Slower than this one sets off from rest, in units a second.
@@ -78,6 +82,18 @@ pub struct Run {
     /// How it was run, or nothing for one that is not among the best.
     #[serde(default, skip_serializing_if = "Track::is_empty")]
     pub track: Track,
+    /// What it was run on, and whether that, or how a body moves, is another by now: it is
+    /// then of an older game, and comes after every time that is of this one.
+    #[serde(default)]
+    pub ground: Ground,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub old: bool,
+}
+
+// By reference, as serde calls it.
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// A race that was planted.
@@ -118,12 +134,33 @@ pub struct Races {
     pub planted: Vec<Race>,
     /// Those of the island's own that anyone has a time in.
     pub boards: Vec<Board>,
-    /// The number of the next race, and of the next player.
+    /// The number of the next race, and how many players came in who are no members.
     pub next: u32,
     pub came: u32,
     pub news: Vec<News>,
-    /// Who is in now.
+    /// Who is in now, and the color of the top each of them was last seen in, which their
+    /// flags and times go by.
     pub here: Vec<u32>,
+    #[serde(default)]
+    pub tops: Vec<(u32, u8)>,
+}
+
+/// What a shared world keeps of its races (the engine's A191 and A209). Whose each thing is it
+/// says by a member's number in the world, and the island's own races by their names.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeptRaces {
+    /// No player's own save has this, by which the two are told apart.
+    pub flags: Vec<Race>,
+    pub trials: Vec<KeptBoard>,
+    #[serde(default)]
+    pub next: u32,
+}
+
+/// The times of one of the island's own races, by its line's name.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct KeptBoard {
+    pub line: String,
+    pub runs: Vec<Run>,
 }
 
 /// A race of the island's own: a long line, from where it begins to where it ends.
@@ -213,12 +250,15 @@ pub fn is_there(at: Vec3, finish: Vec3) -> bool {
     off.ground().length() < ROUND && (HIGH.0..HIGH.1).contains(&off.z)
 }
 
+/// A body a little thinner than one is, which fits wherever one is.
+fn slim() -> Body {
+    Body { radius: RUNNER.body.radius * 0.6, ..RUNNER.body }
+}
+
 /// Whether one can stand on a mark.
 fn stands(at: Vec3) -> bool {
-    let mut slim = RUNNER.body;
-    slim.radius *= 0.6;
     let solids = &town().solids;
-    solids.fits(&slim, at) && solids.floor(at + vec3(0.0, 0.0, 1.0), 3.0).is_some()
+    solids.fits(&slim(), at) && solids.floor(at + vec3(0.0, 0.0, 1.0), 3.0).is_some()
 }
 
 impl Races {
@@ -302,7 +342,7 @@ impl Races {
     }
 
     /// Takes in a run, and says its place and whether it is kept: not if they have a better.
-    fn take(&mut self, course: Course, run: Run) -> (usize, bool) {
+    pub fn take(&mut self, course: Course, run: Run) -> (usize, bool) {
         let runs = match course {
             Course::Trial(k) => {
                 let at = self.boards.iter().position(|board| board.trial >= k).unwrap_or(self.boards.len());
@@ -316,9 +356,10 @@ impl Races {
                 None => return (0, false),
             },
         };
-        // Who came first with a time keeps the place.
-        let place = runs.iter().filter(|other| other.who != run.who && other.steps <= run.steps).count();
-        if runs.iter().any(|own| own.who == run.who && own.steps <= run.steps) {
+        // Who came first with a time keeps the place. One of an older game is behind any new
+        // one, and goes for a new one of the same player's, whatever it was.
+        let place = runs.iter().filter(|other| other.who != run.who && !other.old && other.steps <= run.steps).count();
+        if runs.iter().any(|own| own.who == run.who && !own.old && own.steps <= run.steps) {
             return (place, false);
         }
         runs.retain(|own| own.who != run.who);
@@ -348,6 +389,74 @@ impl Races {
         }
     }
 
+    /// What a shared world keeps.
+    pub fn kept(&self) -> KeptRaces {
+        let trials = self.boards.iter().filter_map(|board| {
+            let line = trials().get(usize::from(board.trial))?.name.to_string();
+            Some(KeptBoard { line, runs: board.runs.clone() })
+        });
+        KeptRaces { flags: self.planted.clone(), trials: trials.collect(), next: self.next }
+    }
+
+    /// The races as they were kept, on the island as it is now: a time that is of an older one
+    /// is marked and goes behind those that are not, and a line that is no more takes its
+    /// times with it.
+    pub fn from_kept(kept: KeptRaces, moves: &Moves) -> Races {
+        let solids = &town().solids;
+        let of_now = |runs: &mut Vec<Run>| {
+            for run in runs.iter_mut() {
+                run.old = !run.ground.is_as_it_was(solids, moves);
+            }
+            runs.sort_by_key(|run| (run.old, run.steps));
+            // An old one that was among the best may be behind them now.
+            runs.iter_mut().skip(WHOLE).for_each(|run| run.track = Track::default());
+        };
+        let mut races = Races { planted: kept.flags, next: kept.next, ..Races::default() };
+        races.planted.iter_mut().for_each(|race| of_now(&mut race.runs));
+        for (k, trial) in trials().iter().enumerate() {
+            if let Some(board) = kept.trials.iter().find(|board| board.line == trial.name) {
+                let mut runs = board.runs.clone();
+                of_now(&mut runs);
+                races.boards.push(Board { trial: k as u8, runs });
+            }
+        }
+        races
+    }
+
+    /// Whether the ground under a race's flags is not what it was, so that no one can run it.
+    pub fn is_lost(&self, course: Course) -> bool {
+        let Course::Planted(id) = course else { return false };
+        self.race(id).is_some_and(|race| {
+            let solids = &town().solids;
+            // One stood there, on an edge or a beam maybe: a body a little lower meets what it was.
+            let on = !solids.fits(&RUNNER.body, race.finish - vec3(0.0, 0.0, 6.0));
+            !(stands(race.start.at) && solids.fits(&slim(), race.finish) && on)
+        })
+    }
+
+    /// One line on what there is, for the list of a player's worlds.
+    pub fn summary(&self) -> String {
+        let times: usize = self.planted.iter().map(|race| race.runs.len()).chain(self.boards.iter().map(|board| board.runs.len())).sum();
+        let of = |count: usize, one: &str| format!("{count} {one}{}", if count == 1 { "" } else { "s" });
+        format!("{}, {}", of(self.planted.len(), "race"), of(times, "time"))
+    }
+
+    /// `who` is seen in a top of the color `top` from here on: all that is theirs has it.
+    fn paint(&mut self, who: u32, top: u8) {
+        if self.tops.contains(&(who, top)) {
+            return;
+        }
+        self.tops.retain(|(other, _)| *other != who);
+        self.tops.push((who, top));
+        for race in self.planted.iter_mut().filter(|race| race.who == who) {
+            race.top = top;
+        }
+        let runs = self.planted.iter_mut().map(|race| &mut race.runs).chain(self.boards.iter_mut().map(|board| &mut board.runs));
+        for run in runs.flatten().filter(|run| run.who == who) {
+            run.top = top;
+        }
+    }
+
     fn tells(&mut self, news: News) {
         self.news.push(news);
         if self.news.len() > NEWS {
@@ -364,7 +473,7 @@ impl Races {
     pub fn check(&self) -> Result<(), String> {
         let lists = self.planted.iter().map(|race| &race.runs).chain(self.boards.iter().map(|board| &board.runs));
         for runs in lists {
-            let sorted = runs.windows(2).all(|two| two[0].steps <= two[1].steps);
+            let sorted = runs.windows(2).all(|two| (two[0].old, two[0].steps) <= (two[1].old, two[1].steps));
             let once = runs.iter().enumerate().all(|(k, run)| runs[..k].iter().all(|other| other.who != run.who));
             if !sorted || !once || runs.len() > TIMES || runs.iter().skip(WHOLE).any(|run| !run.track.is_empty()) {
                 return Err(format!("the times of a race are not in order: {:?}", runs.iter().map(|run| (run.who, run.steps)).collect::<Vec<_>>()));
@@ -434,7 +543,7 @@ impl Seat {
 
     /// Puts them on the mark of a race, with whoever goes along.
     pub(crate) fn on_the_mark(&mut self, course: Course, races: &Races, events: &mut Vec<Event>, index: usize) {
-        let Some((start, _)) = races.ends(course).filter(|(start, _)| stands(start.at)) else {
+        let Some((start, _)) = races.ends(course).filter(|(start, _)| stands(start.at) && !races.is_lost(course)) else {
             return;
         };
         self.put(start.at, start.heading);
@@ -453,7 +562,8 @@ impl Seat {
             return None;
         }
         let own = self.racing.as_ref().and_then(|racing| racing.course);
-        own.or_else(|| if self.racing.is_none() { races.near(self.runner.pos) } else { None })
+        let near = || if self.racing.is_none() { races.near(self.runner.pos) } else { None };
+        own.or_else(near).filter(|course| !races.is_lost(*course))
     }
 
     /// The race of their own whose flag they stand by, which they may take up.
@@ -465,7 +575,7 @@ impl Seat {
     }
 
     /// The buttons of flags, for one who is in no menu.
-    pub(crate) fn flags(&mut self, index: usize, pressed: &Input, races: &mut Races, tick: u32, events: &mut Vec<Event>) {
+    pub(crate) fn flags(&mut self, index: usize, pressed: &Input, moves: &Moves, races: &mut Races, tick: u32, events: &mut Vec<Event>) {
         let id = index as u32;
         self.hand.waits = self.hand.waits.saturating_sub(1);
         self.hand.asks = self.hand.asks.and_then(|(race, left)| (left > 1).then(|| (race, left - 1)));
@@ -504,7 +614,7 @@ impl Seat {
             self.hand.waits = 0;
             match &self.racing {
                 None => self.plants_first(index, races, events),
-                Some(_) => self.plants_second(index, races, tick, events),
+                Some(_) => self.plants_second(index, moves, races, tick, events),
             }
         }
     }
@@ -533,7 +643,7 @@ impl Seat {
         events.push(Event::FlagPlanted { seat: index as u32, at });
     }
 
-    fn plants_second(&mut self, index: usize, races: &mut Races, tick: u32, events: &mut Vec<Event>) {
+    fn plants_second(&mut self, index: usize, moves: &Moves, races: &mut Races, tick: u32, events: &mut Vec<Event>) {
         let (at, id) = (self.runner.pos, index as u32);
         let Some(racing) = self.racing.take_if(|racing| racing.course.is_none()) else {
             return;
@@ -563,7 +673,8 @@ impl Seat {
         let done = steps.map(|steps| {
             let mut track = racing.track;
             track.add(steps, &self.runner, true);
-            races.take(course, Run { who, top, steps, track });
+            let ground = Ground::of(&track, &town().solids, moves);
+            races.take(course, Run { who, top, steps, track, ground, old: false });
             Done { steps, place: 0, own: None, best: None, since: 0 }
         });
         news.steps = steps;
@@ -640,9 +751,11 @@ impl Seat {
         let track = std::mem::take(&mut racing.track);
         let (who, top) = (self.who, self.look.get(Row::TopColor) as u8);
         let runs = races.runs(course);
-        let own = runs.iter().find(|run| run.who == who).map(|run| run.steps);
-        let best = runs.first().map(|run| (run.steps, run.top));
-        let (at, kept) = races.take(course, Run { who, top, steps: since, track });
+        // A time of an older game is none to beat.
+        let own = runs.iter().find(|run| run.who == who && !run.old).map(|run| run.steps);
+        let best = runs.first().filter(|run| !run.old).map(|run| (run.steps, run.top));
+        let ground = Ground::of(&track, &town().solids, moves);
+        let (at, kept) = races.take(course, Run { who, top, steps: since, track, ground, old: false });
         let first = kept && at == 0;
         racing.done = Some(Done { steps: since, place: at as u32, own, best, since: 0 });
         racing.pales.clear();
@@ -659,16 +772,23 @@ fn racing_of(start: Flag) -> Racing {
 }
 
 impl World {
-    /// Who plays each seat, which times and flags go by: a number of their own for as long as
-    /// they are in.
-    pub(crate) fn who_is_who(&mut self) {
+    /// Who plays each seat, which times and flags go by: a member of a shared world by their
+    /// number in it, which stays theirs from evening to evening, and else a number of their own
+    /// for as long as they are in.
+    pub(crate) fn who_is_who(&mut self, inputs: &[Input]) {
         self.races.here.clear();
-        for seat in self.seats.iter_mut().flatten() {
-            if seat.who == 0 {
-                self.races.came = self.races.came.wrapping_add(1).max(1);
-                seat.who = self.races.came;
+        for (seat, input) in self.seats.iter_mut().zip(inputs) {
+            let Some(seat) = seat else { continue };
+            if input.member != 0 {
+                seat.who = u32::from(input.member);
+            } else if seat.who == 0 {
+                self.races.came = self.races.came.wrapping_add(1);
+                seat.who = GUESTS.wrapping_add(self.races.came);
             }
             self.races.here.push(seat.who);
+            if seat.here {
+                self.races.paint(seat.who, seat.top());
+            }
         }
     }
 }

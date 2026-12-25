@@ -147,6 +147,38 @@ fn main() {
     press(&mut world, 0, LEDGES);
     holds(&mut world, 0, Input::NONE, 20);
     save("phone", &world, 0);
+
+    // The same races in a shared world that is opened again: one time is of an older island,
+    // one of someone who is as blue as the best, and one race has lost its ground.
+    let mut kept = end.races.kept();
+    let mut other = kept.trials[0].runs[0].clone();
+    (other.who, other.steps) = (other.who + 50, other.steps + 31);
+    kept.trials[0].runs.push(other);
+    let faster = parkour::runner::Moves { sprint_speed: 80.0, ..Tuning::default().moves };
+    kept.trials[0].runs[1].ground = parkour::older::Ground::of(&kept.trials[0].runs[1].track, &town().solids, &faster);
+    let mut lost = street.races.planted[0].clone();
+    lost.finish.z += 300.0;
+    kept.flags = vec![street.races.planted[0].clone(), lost];
+    (kept.flags[0].id, kept.flags[1].id) = (1, 2);
+    let mut world_again = World::load(1, Tuning::default(), &Save::of(&kept)).unwrap();
+    for index in 0..SEATS {
+        holds(&mut world_again, index, Input { up: true, ..Input::NONE }, 2);
+    }
+    let at = |world: &mut World, course: Course| {
+        let (start, _) = world.races.ends(course).unwrap();
+        world.seats[0].as_mut().unwrap().put(start.at, start.heading);
+        holds(world, 0, Input::NONE, 10);
+    };
+    at(&mut world_again, course);
+    save("a-world-again", &world_again, 0);
+    press(&mut world_again, 0, PHONE);
+    press(&mut world_again, 0, LEDGES);
+    holds(&mut world_again, 0, Input::NONE, 5);
+    save("a-world-on-the-phone", &world_again, 0);
+    press(&mut world_again, 0, PHONE);
+    world_again.races.planted.remove(0);
+    at(&mut world_again, Course::Planted(2));
+    save("lost-ground", &world_again, 0);
     let mut d = DrawList::new();
     let (from, at) = (vec3(-330.0, -140.0, 190.0), vec3(-120.0, -420.0, 40.0));
     world.seats[0] = None;

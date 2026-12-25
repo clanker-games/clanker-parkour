@@ -28,6 +28,17 @@ fn called(who: u32, top: u8, own: u32) -> &'static str {
     if who == own { "You" } else { COLORS[usize::from(top) % COLORS.len()].0 }
 }
 
+/// Whose a time is, among a race's: two who are not in at once may both be blue, and the
+/// second of them is Blue 2.
+fn whose(run: &Run, runs: &[Run], own: u32) -> String {
+    let name = called(run.who, run.top, own);
+    let before = runs.iter().filter(|other| other.top == run.top && other.who < run.who && other.who != own).count();
+    if run.who == own || before == 0 { name.to_string() } else { format!("{name} {}", before + 1) }
+}
+
+/// What is said of a time that is of an older game.
+const OLD: &str = "old version";
+
 /// Where the pole of a first flag stands: beside the mark, where there is ground, and out of
 /// the way of who sets off.
 fn beside(at: Vec3, heading: f32) -> Vec3 {
@@ -200,19 +211,25 @@ fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, to: Vec3, paint: Col
 /// The times of a race as lines, `most` of them, the best first.
 fn times(runs: &[Run], own: u32, most: usize) -> Vec<(String, Color)> {
     let mut lines: Vec<(String, Color)> = Vec::new();
+    // Each line is set in the middle, so all are as long as one that is marked.
+    let marked = runs.iter().enumerate().any(|(k, run)| run.old && (k < most || run.who == own));
     for (k, run) in runs.iter().enumerate() {
         let mine = run.who == own;
         if k < most || mine {
-            let line = format!("{}  {:<8} {:>8}", k + 1, called(run.who, run.top, own), clock(run.steps));
-            lines.push((line, if mine { GOLD } else { HUD_INK }));
+            let line = format!("{}  {:<8} {:>8}", k + 1, whose(run, runs, own), clock(run.steps));
+            lines.push(match run.old {
+                true => (format!("{line}  {OLD}"), DIM),
+                false => (if marked { format!("{line}  {:1$}", "", OLD.len()) } else { line }, if mine { GOLD } else { HUD_INK }),
+            });
         }
     }
     lines
 }
 
-fn done_lines(done: &Done, seat: &Seat) -> Vec<(String, Color)> {
+fn done_lines(done: &Done, runs: &[Run], seat: &Seat) -> Vec<(String, Color)> {
     let mut lines = Vec::new();
     match (done.own, done.best) {
+        (_, None) if runs.iter().any(|run| run.old) => lines.push(("The first time in this version!".to_string(), GREEN)),
         (_, None) => lines.push(("The first time! Now it is there to beat.".to_string(), GREEN)),
         (_, Some((best, _))) if done.steps < best => lines.push((format!("New best! {}", apart(done.steps, best)), GREEN)),
         (own, Some((best, top))) => {
@@ -262,14 +279,15 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
     };
     if let Some(done) = &racing.done {
         let time = clock(done.steps);
-        card(d, Some((&time, if done.place == 0 { GREEN } else { HUD_INK })), &done_lines(done, seat));
+        card(d, Some((&time, if done.place == 0 { GREEN } else { HUD_INK })), &done_lines(done, races.runs(course), seat));
         return;
     }
     let runs = races.runs(course);
     let time = clock(racing.since.unwrap_or(0));
     let mut lines = Vec::new();
     match runs.first() {
-        Some(best) => lines.push((format!("{} to beat, {}", clock(best.steps), called(best.who, best.top, seat.who).to_lowercase()), DIM)),
+        Some(best) if best.old => lines.push((format!("{} by {} in an old version. Set a new one.", clock(best.steps), whose(best, runs, seat.who).to_lowercase()), DIM)),
+        Some(best) => lines.push((format!("{} to beat, {}", clock(best.steps), whose(best, runs, seat.who).to_lowercase()), DIM)),
         None => lines.push(("No time yet. Set the first.".to_string(), DIM)),
     }
     if racing.since.is_none() {
@@ -294,17 +312,26 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         if !(20.0..620.0).contains(&at.x) || !(60.0..330.0).contains(&at.y) {
             continue;
         }
-        let said = called(run.who, run.top, seat.who);
+        let said = whose(run, runs, seat.who);
         let x = at.x - said.len() as f32 * 4.0;
         d.rect(Rect::new(x - 5.0, at.y - 6.0, said.len() as f32 * 8.0 + 8.0, 11.0), DARK).tag("pale", 0);
         d.rect(Rect::new(x - 5.0, at.y - 6.0, 2.0, 11.0), color(Some(run.top))).tag("pale", 0);
-        d.text(vec2(x, at.y - 4.0), said, HUD_INK).tag("pale", 0);
+        d.text(vec2(x, at.y - 4.0), &said, HUD_INK).tag("pale", 0);
     }
 }
 
 /// The race of a flag one stands by: what it is called, its times, and how to begin.
 fn near(world: &World, seat: &Seat, d: &mut DrawList) {
     let Some(course) = seat.race_here(&world.races) else {
+        // One whose ground is another by now has its flags still, for its owner to take up.
+        let lost = world.races.near(seat.runner.pos).filter(|course| seat.near().is_none() && world.races.is_lost(*course));
+        if let Some(course) = lost {
+            let mut lines = vec![(world.races.title(course), GOLD), ("The ground here has changed. It cannot be run.".to_string(), HUD_INK)];
+            if seat.own_here(&world.races).is_some() {
+                lines.push(("{flag} to take up your flags".to_string(), DIM));
+            }
+            card(d, None, &lines);
+        }
         return;
     };
     let runs = world.races.runs(course);
@@ -345,7 +372,9 @@ fn news(world: &World, seat: &Seat, d: &mut DrawList) {
 pub(crate) fn row(world: &World, seat: &Seat, course: Course) -> (Color, String, String) {
     let runs = world.races.runs(course);
     let said = match runs.first() {
-        Some(best) => format!("{} {}", clock(best.steps), called(best.who, best.top, seat.who)),
+        _ if world.races.is_lost(course) => "ground changed".to_string(),
+        Some(best) if best.old => format!("{} {}, old", clock(best.steps), whose(best, runs, seat.who)),
+        Some(best) => format!("{} {}", clock(best.steps), whose(best, runs, seat.who)),
         None => "no time yet".to_string(),
     };
     (color(world.races.top(course)), world.races.title(course), said)

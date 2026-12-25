@@ -15,7 +15,7 @@ use gait::Gait;
 use look::Look;
 use menu::Menu;
 use phone::Phone;
-use race::{Hand, Races, Racing};
+use race::{Hand, KeptRaces, Races, Racing};
 use radio::{KeptRadio, Radio};
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use sound::Ground;
@@ -39,6 +39,7 @@ pub mod ledge;
 pub mod look;
 pub mod marks;
 pub mod menu;
+pub mod older;
 pub mod pale;
 pub mod people;
 pub mod phone;
@@ -413,7 +414,7 @@ impl Seat {
     }
 
     /// Is somewhere else at once, facing and looking a way.
-    pub(crate) fn put(&mut self, at: Vec3, heading: f32) {
+    pub fn put(&mut self, at: Vec3, heading: f32) {
         self.runner = Runner::new(at, heading);
         self.gait = Gait::new(&self.runner, self.place());
         (self.heading, self.tilt) = (heading, 0.15);
@@ -614,6 +615,9 @@ impl Game for World {
     /// What one has on and has learnt is each player's own, and goes with them into every match
     /// (the engine's A204).
     const OWN_SAVES: bool = true;
+    /// And a group of friends may have worlds that keep the flags they plant, their times and
+    /// their best runs (the engine's A191 and A209). A match without one is as it was.
+    const SHARED_WORLDS: u32 = 3;
 
     /// New ones go at the end: a replay has them by their place.
     const ACTIONS: &'static [Action] = &[
@@ -677,6 +681,7 @@ impl Game for World {
     type Frame = DrawList;
 
     fn new(seed: u64, tuning: Tuning) -> Self {
+        older::usual();
         World {
             rng: Rng::new(seed),
             seats: (0..SEATS).map(|seat| Some(Seat::new(seat, &tuning))).collect(),
@@ -700,7 +705,7 @@ impl Game for World {
             std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
         self.tick = self.tick.wrapping_add(1);
         self.comings_and_goings(&inputs, events);
-        self.who_is_who();
+        self.who_is_who(&inputs);
         self.races.step(self.tick);
         let mut did = Vec::new();
         for (index, input) in inputs.iter().enumerate() {
@@ -727,7 +732,7 @@ impl Game for World {
             }
             if !phone {
                 if seat.menu.is_none() {
-                    seat.flags(index, &pressed, &mut self.races, self.tick, events);
+                    seat.flags(index, &pressed, &self.tuning.moves, &mut self.races, self.tick, events);
                 }
                 seat.chooses(index, input, &pressed, &others, events);
             }
@@ -847,7 +852,8 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. })
+        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. });
+        own || matches!(event, Event::RacePlanted { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
     }
 
     /// The first player's, who is the one who plays alone.
@@ -859,6 +865,15 @@ impl Game for World {
         self.seat(seat as usize).map(|seat| Save::of(&seat.kept()))
     }
 
+    /// The races, which are the world's: what its players have on goes with them.
+    fn world_save(&self) -> Option<Save> {
+        Some(Save::of(&self.races.kept()))
+    }
+
+    fn summary(&self) -> Option<String> {
+        Some(self.races.summary())
+    }
+
     /// Of two devices' the newer look and radio, and what was learnt on either.
     fn own_of_two(newer: &Save, older: &Save) -> Save {
         let (Ok(newer_kept), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
@@ -868,7 +883,15 @@ impl Game for World {
         Save::of(&Kept { learnt: drill::names(learnt), ..newer_kept })
     }
 
+    /// From a shared world's save or a player's own. A world was made with the tuning of its
+    /// day, and is played by the moves and the view of the game as it is now.
     fn load(seed: u64, tuning: Tuning, save: &Save) -> Result<Self, String> {
+        if let Ok(kept) = save.read::<KeptRaces>() {
+            let mut world = World::new(seed, Tuning::default());
+            world.races = Races::from_kept(kept, &world.tuning.moves);
+            world.races.check()?;
+            return Ok(world);
+        }
         let kept: Kept = save.read()?;
         let mut world = World::new(seed, tuning);
         if let Some(seat) = &mut world.seats[0] {
