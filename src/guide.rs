@@ -19,7 +19,7 @@ use crate::race::{Course, NEAR, Races};
 use crate::runner::{Mode, RUNNER};
 use crate::town::{paint, town};
 use crate::way::{By, Turn, net};
-use crate::{Event, Seat, World};
+use crate::{Event, Seat, World, phone};
 
 /// Nearer to a race than this one sees its flag, and is offered no directions: 20 meters.
 pub const CLOSE: f32 = 160.0;
@@ -332,7 +332,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         return;
     }
     if seat.racing.is_none() && races.near(seat.runner.pos).is_none() && guide.asked < TOLD {
-        flags::card(d, None, &[(format!("Follow the dots to {}", races.title(guide.to)), GOLD), ("{phone} to turn them off".to_string(), DIM)]);
+        flags::card(d, None, &[(format!("Follow the dots to {}", races.title(guide.to)), GOLD), (format!("{} to turn them off", phone::called(seat)), DIM)]);
     }
     flags::pointer(d, seat, camera, (start.at, flags::OVER_FLAG), flags::color(races.top(guide.to)), Cloth::Plain, UNDER_TOLD);
     if seat.hand.no.is_some() || seat.hand.asks.is_some() || seat.hand.waits > 0 || seat.runner.mode != Mode::Ground {

@@ -1,7 +1,8 @@
 //! The phone: out with a press anywhere, on it the radio's stations and how loud they are, on
 //! a second page every race there is, to go to its first flag, and on a third tag, to start a
 //! round of it or join one. It is its player's own, in their [`Seat`], and the others run on.
-//! One who has it out stands, as the keys that move them go up and down the rows.
+//! One who has it out stands, as the keys that move them go up and down the rows. What it looks
+//! like and what a finger does on a touch screen is `src/thumb.rs`.
 
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -10,6 +11,7 @@ use crate::menu::{self, ASKS, pointed, turned_to};
 use crate::race::{Course, Races};
 use crate::radio::{LOUDEST, STATIONS};
 use crate::tag::{self, Ask, MINUTES, Round, USUAL};
+use crate::thumb::{self, Finger};
 use crate::{DROP, Event, HOME, HUD_INK, LEDGES, PHONE, Seat, USE, World, flags, tag_seen};
 
 /// Steps it takes to come up into the picture.
@@ -23,8 +25,8 @@ const ROWS: (f32, f32) = (SCREEN.y + 74.0, 25.0);
 /// How loud it is, a step for each.
 const LOUD: Rect = Rect::new(SCREEN.x + 12.0, SCREEN.y + 292.0, SCREEN.w - 24.0, 9.0);
 
-const CASE: Color = Color::hex(0x141620);
-const NIGHT: Color = Color::hex(0x1e_24_36);
+pub(crate) const CASE: Color = Color::hex(0x141620);
+pub(crate) const NIGHT: Color = Color::hex(0x1e_24_36);
 pub(crate) const PANEL: Color = Color::hex(0x2a_32_48);
 pub(crate) const LIT: Color = Color::hex(0x3a4664);
 pub(crate) const DIM: Color = Color::hex(0xa8_a6_b4);
@@ -84,6 +86,33 @@ pub struct Phone {
     /// Steps in which one more press of it is out of the round, or ends it.
     #[serde(default)]
     pub sure: u32,
+    /// Whether a way that was held as it came out is still to be let go of: one who ran, or whose
+    /// thumb is on the stick, chooses nothing by it.
+    #[serde(default, skip_serializing_if = "crate::is_usual")]
+    pub waits: bool,
+    /// The finger on it on a touch screen, how far down the list of races is there and how fast it
+    /// still goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finger: Option<Finger>,
+    #[serde(default, skip_serializing_if = "crate::is_usual")]
+    pub slid: f32,
+    #[serde(default, skip_serializing_if = "crate::is_usual")]
+    pub glide: f32,
+}
+
+/// What a click or a tap is on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Hit {
+    Page(Page),
+    /// The cross, or beside it.
+    Away,
+    Station(usize),
+    Race(usize),
+    /// What one may do about the chosen race, and whether it is to have the way shown.
+    Go(bool),
+    /// What one may do about tag, and how long a round is.
+    Ask(usize),
+    Long(usize),
 }
 
 /// What of the world the phone has on it: the races, the round of tag, and how many friends
@@ -133,35 +162,76 @@ fn row_of(k: usize) -> Rect {
     Rect::new(SCREEN.x + 6.0, ROWS.0 + ROWS.1 * k as f32, SCREEN.w - 12.0, ROWS.1 - 3.0)
 }
 
+impl Phone {
+    /// What a click is on, of `count` races, the chosen of which has a way to be shown if `may`, and
+    /// with a round of tag that goes on if `on`, where there are no minutes to choose.
+    fn clicked(&self, at: Vec2, count: usize, (may, on): (bool, bool)) -> Option<Hit> {
+        if let Some(k) = (0..Page::ALL.len()).find(|k| page_at(*k).contains(at)) {
+            return Some(Hit::Page(Page::ALL[k].0));
+        }
+        match self.page {
+            Page::Radio => (0..=STATIONS.len()).find(|k| row_of(*k).contains(at)).map(Hit::Station),
+            Page::Races => {
+                let first = first_shown(self.row as usize, count);
+                let race = (0..SHOWN).find(|k| race_row(*k).contains(at)).map(|k| Hit::Race((first + k).min(count - 1)));
+                race.or_else(|| [false, true].into_iter().find(|walks| (may || !walks) && go_at(*walks, !may).contains(at)).map(Hit::Go))
+            }
+            Page::Tag if press_at(0).contains(at) => Some(Hit::Ask(0)),
+            Page::Tag if on => press_at(1).contains(at).then_some(Hit::Ask(1)),
+            Page::Tag => (0..MINUTES.len()).find(|k| long_at(*k).contains(at)).map(Hit::Long),
+        }
+    }
+}
+
 impl Seat {
     /// A step of the phone: out, on another station or louder, or away again. Whether it is out
     /// or was a moment ago, when no button is for anything else.
     pub(crate) fn phones(&mut self, index: usize, input: &Input, pressed: &Input, sees: &Sees, asked: &mut Vec<(usize, Ask)>, events: &mut Vec<Event>) -> bool {
         let id = index as u32;
+        if self.phone.is_none() && !pressed.held(PHONE) {
+            return false;
+        }
+        let (all, by_touch) = (sees.races.all(), self.touches);
+        let chosen = self.phone.as_ref().and_then(|phone| all.get(phone.row as usize));
+        let may = (thumb::may_ask(self, sees.races, chosen.copied()), sees.tag.is_some_and(Round::on));
         let Some(phone) = &mut self.phone else {
             if pressed.held(PHONE) && self.menu.is_none() {
                 // While friends play tag, and for another round, that is what one takes it out for.
                 // One who follows dots has that race on it, to take them up.
-                let led = self.guide.as_ref().and_then(|guide| sees.races.all().iter().position(|course| *course == guide.to));
+                let led = self.guide.as_ref().and_then(|guide| all.iter().position(|course| *course == guide.to));
                 let page = if sees.tag.is_some() { Page::Tag } else if led.is_some() { Page::Races } else { Page::Radio };
                 let long = sees.tag.map_or(USUAL, Round::long);
-                self.phone = Some(Phone { since: 0, pointer: None, held: 0, changed: false, page, row: led.unwrap_or(0) as u32, walks: led.is_some(), long, ask: 0, sure: 0 });
+                let waits = input.up || input.down || input.left || input.right;
+                let row = led.unwrap_or(0) as u32;
+                let mut phone = Phone { since: 0, pointer: None, held: 0, changed: false, page, row, walks: led.is_some(), long, ask: 0, sure: 0, waits, finger: None, slid: 0.0, glide: 0.0 };
+                if by_touch {
+                    phone.shows_chosen(all.len(), true);
+                }
+                self.phone = Some(phone);
                 events.push(Event::PhoneOut { seat: id });
                 return true;
             }
             return false;
         };
         phone.since = phone.since.saturating_add(1);
-        let moved = pointed(&mut phone.pointer, input);
-        let (x, y) = turned_to(&mut phone.held, input, pressed);
-        if (x, y) != (0, 0) {
+        phone.waits &= input.up || input.down || input.left || input.right;
+        let (x, y) = if phone.waits { (0, 0) } else { turned_to(&mut phone.held, input, pressed) };
+        let (moved, hit) = if by_touch {
             phone.pointer = None;
-        }
-        let clicked = phone.pointer.filter(|_| pressed.mouse_left);
-        let page = clicked.and_then(|at| (0..Page::ALL.len()).find(|k| page_at(*k).contains(at))).map(|k| Page::ALL[k].0);
-        let page = if pressed.held(LEDGES) { Some(phone.page.next()) } else { page.filter(|page| *page != phone.page) };
+            let tapped = phone.thumbed(input, pressed, all.len());
+            (false, tapped.and_then(|at| phone.tapped(at, all.len(), may)))
+        } else {
+            let moved = pointed(&mut phone.pointer, input, false);
+            if (x, y) != (0, 0) {
+                phone.pointer = None;
+            }
+            let clicked = phone.pointer.filter(|_| pressed.mouse_left);
+            (moved, clicked.and_then(|at| phone.clicked(at, all.len(), may)))
+        };
+        let page = if let Some(Hit::Page(page)) = hit { Some(page).filter(|page| *page != phone.page) } else { None };
+        let page = if pressed.held(LEDGES) { Some(phone.page.next()) } else { page };
         if let Some(page) = page {
-            (phone.page, phone.sure) = (page, 0);
+            (phone.page, phone.sure, phone.glide) = (page, 0, 0.0);
             events.push(Event::Dialed { seat: id, station: u32::from(self.radio.on) });
             return true;
         }
@@ -171,16 +241,16 @@ impl Seat {
         let mut goes_by_a = pressed.a;
         if phone.page == Page::Tag {
             let trains = self.run.is_some();
-            let ask = phone.tags(index, (x, y), clicked, pressed.a, sees, trains, events);
+            let ask = phone.tags(index, (x, y), hit, pressed.a, sees, trains, events);
             goes_by_a = ask.is_some();
             asked.extend(ask.map(|ask| (index, ask)));
         } else if phone.page == Page::Races {
-            goes = self.picks(index, (x, y), clicked, pressed.a, races, events);
+            goes = self.picks(index, (x, y), hit, pressed.a, races, events);
         } else {
-            self.dials(index, (x, y), moved, input, pressed, events);
+            self.dials(index, (x, y), hit, (moved, input, pressed), events);
         }
         let away = [PHONE, USE, HOME, DROP].into_iter().any(|act| pressed.held(act));
-        if goes_by_a || pressed.b || pressed.start || away || goes.is_some() {
+        if goes_by_a || pressed.b || pressed.start || away || goes.is_some() || hit == Some(Hit::Away) {
             self.puts_away(index, events);
             match goes {
                 Some((course, true)) => self.asks_the_way(course, races, index, events),
@@ -195,24 +265,20 @@ impl Seat {
     }
 
     /// A step of the page of races, and the one that was picked, with whether it is to be run to.
-    fn picks(&mut self, index: usize, (x, y): (i32, i32), clicked: Option<Vec2>, a: bool, races: &Races, events: &mut Vec<Event>) -> Option<(Course, bool)> {
+    fn picks(&mut self, index: usize, (x, y): (i32, i32), hit: Option<Hit>, a: bool, races: &Races, events: &mut Vec<Event>) -> Option<(Course, bool)> {
         let all = races.all();
         let (row, walks) = self.phone.as_ref().map(|phone| (phone.row, phone.walks))?;
         let (mut next, mut goes) = ((row as i32 + y).rem_euclid(all.len() as i32) as u32, a);
-        let first = first_shown(next as usize, all.len());
-        if let Some(at) = clicked && let Some(k) = (0..SHOWN).find(|k| race_row(*k).contains(at)) {
-            let on = (first + k).min(all.len() - 1) as u32;
-            goes |= on == next;
-            next = on;
+        if let Some(Hit::Race(on)) = hit {
+            // A second click on it is there at once. A second tap is not: there is a button for each.
+            goes |= on as u32 == next && !self.touches;
+            next = on as u32;
         }
         // It stays on what it was from one race to the next, but where one has no choice.
         let may = |row: u32| self.may_ask(races, all[row as usize]);
         let mut to = if x == 0 { walks } else { x > 0 };
-        if let Some(at) = clicked {
-            let press = |walks: bool| go_at(walks, !may(next)).contains(at) && (!walks || may(next));
-            if let Some(walks) = [false, true].into_iter().find(|walks| press(*walks)) {
-                (to, goes) = (walks, true);
-            }
+        if let Some(Hit::Go(walks)) = hit {
+            (to, goes) = (walks, true);
         }
         if (next, to && may(next)) != (row, walks && may(row)) {
             events.push(Event::Dialed { seat: index as u32, station: u32::from(self.radio.on) });
@@ -220,6 +286,9 @@ impl Seat {
         let walks = to && may(next);
         if let Some(phone) = &mut self.phone {
             (phone.row, phone.walks) = (next, to);
+            if self.touches && y != 0 {
+                phone.shows_chosen(all.len(), false);
+            }
         }
         goes.then(|| (all[next as usize], walks))
     }
@@ -235,7 +304,7 @@ impl Seat {
     }
 
     /// A step of the radio's page.
-    fn dials(&mut self, index: usize, (x, y): (i32, i32), moved: bool, input: &Input, pressed: &Input, events: &mut Vec<Event>) {
+    fn dials(&mut self, index: usize, (x, y): (i32, i32), hit: Option<Hit>, (moved, input, pressed): (bool, &Input, &Input), events: &mut Vec<Event>) {
         let Some(phone) = &mut self.phone else {
             return;
         };
@@ -244,10 +313,13 @@ impl Seat {
         let rows = STATIONS.len() as i32 + 1;
         self.radio.on = (i32::from(self.radio.on) + y).rem_euclid(rows) as u8;
         self.radio.loud = (i32::from(self.radio.loud) + x).clamp(0, i32::from(LOUDEST)) as u8;
+        if let Some(Hit::Station(k)) = hit {
+            self.radio.on = k as u8;
+        }
+        if let Some(loud) = phone.louder() {
+            self.radio.loud = loud;
+        }
         if let Some(at) = phone.pointer.filter(|_| pressed.mouse_left || moved && input.mouse_left) {
-            if pressed.mouse_left && let Some(k) = (0..rows as usize).find(|k| row_of(*k).contains(at)) {
-                self.radio.on = k as u8;
-            }
             // Anywhere along the bar, and as the button is held.
             let bar = Rect::new(LOUD.x - 6.0, LOUD.y - 7.0, LOUD.w + 12.0, LOUD.h + 14.0);
             if bar.contains(at) {
@@ -266,19 +338,19 @@ impl Phone {
     /// A step of the page of tag, and what was asked for on it. To go out of a round or to end it
     /// is asked for twice, as `home` is.
     #[allow(clippy::too_many_arguments)]
-    fn tags(&mut self, index: usize, (x, y): (i32, i32), clicked: Option<Vec2>, a: bool, sees: &Sees, trains: bool, events: &mut Vec<Event>) -> Option<Ask> {
+    fn tags(&mut self, index: usize, (x, y): (i32, i32), hit: Option<Hit>, a: bool, sees: &Sees, trains: bool, events: &mut Vec<Event>) -> Option<Ask> {
         let asks = tag::asks(sees.tag, index, self.long, sees.friends, trains);
         let was = (self.long, self.ask);
         self.ask = (self.ask.min(asks.len() as u32 - 1) as i32 + y).rem_euclid(asks.len() as i32) as u32;
         let mut chosen = if a { Some(self.ask as usize) } else { None };
-        if let Some(at) = clicked && let Some(k) = (0..asks.len()).find(|k| press_at(*k).contains(at)) {
+        if let Some(Hit::Ask(k)) = hit.filter(|hit| matches!(hit, Hit::Ask(k) if *k < asks.len())) {
             self.ask = k as u32;
             chosen = Some(k);
         }
         if matches!(asks[0].0, Ask::Start(_)) {
             let most = MINUTES.len() as i32 - 1;
             self.long = (self.long as i32 + x).clamp(0, most) as u32;
-            if let Some(at) = clicked && let Some(k) = (0..MINUTES.len()).find(|k| long_at(*k).contains(at)) {
+            if let Some(Hit::Long(k)) = hit {
                 self.long = k as u32;
             }
         }
@@ -319,6 +391,10 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     // Up from under the picture, quick at first.
     let left = 1.0 - (phone.since as f32 / COMES as f32).min(1.0);
     let down = vec2(0.0, 350.0 * left * left);
+    if seat.touches {
+        thumb::draw(world, index, seat, phone, down, d);
+        return;
+    }
     let at = |rect: Rect| Rect::new(rect.x, rect.y + down.y, rect.w, rect.h);
     let say = |d: &mut DrawList, x: f32, y: f32, text: &str, color: Color| {
         d.text(vec2(x, y) + down, text, color).tag("phone", 1);
@@ -333,7 +409,7 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
         say(d, place.x + (place.w - name.len() as f32 * 8.0) / 2.0, place.y + 5.0, name, if here { HUD_INK } else { DIM });
     }
     if phone.page == Page::Tag {
-        tag_seen::page(world, index, phone, down, d);
+        tag_seen::page(world, index, phone, &tag_seen::SMALL, down, d);
         if let Some(at) = phone.pointer {
             menu::pointer(d, at);
         }
@@ -415,6 +491,18 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
     if let Some(at) = phone.pointer {
         menu::pointer(d, at);
     }
+}
+
+/// What takes the phone out, in what is said over the picture: the key, or the button on a touch
+/// screen, which has no name.
+pub(crate) fn called(seat: &Seat) -> &'static str {
+    if seat.touches { "The phone button" } else { "{phone}" }
+}
+
+/// What is pressed to begin a race again, and to be on its mark: `use`, or on a touch screen, which
+/// has no button for it, what the phone has.
+pub(crate) fn races(seat: &Seat) -> &'static str {
+    if seat.touches { "Go there on the phone" } else { "{use}" }
 }
 
 /// What the buttons do with the phone out.

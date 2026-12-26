@@ -8,7 +8,7 @@ use crate::look::COLORS;
 use crate::menu::{DARK, DIM, GOLD, GREEN};
 use crate::race::{Course, Done, MIDDLES, No, ROUND, Races, Rules, Run, TOLD, Told, clock};
 use crate::town::{SEEN, paint, town};
-use crate::{CANVAS_SIZE, HUD_INK, Seat, World, tag_seen};
+use crate::{CANVAS_SIZE, HUD_INK, Seat, World, phone, tag_seen};
 
 /// How high a flag's pole is, and its cloth: how far out, and how high.
 const POLE: f32 = 21.0;
@@ -333,7 +333,7 @@ fn done_lines(done: &Done, runs: &[Run], seat: &Seat, forbids: Option<bool>) -> 
         }
     }
     if seat.racing.as_ref().is_some_and(|racing| racing.course.is_some()) {
-        lines.push(("{use} for another go".to_string(), GOLD));
+        lines.push((format!("{} for another go", phone::races(seat)), GOLD));
     }
     // One's own race, just run with no foot on the ground.
     match forbids {
@@ -408,7 +408,9 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         let go = if racing.held { "Back at the start. Let go, then go again!".to_string() } else { format!("{}. Go when you like!", races.title(course)) };
         lines.push((go, GOLD));
         lines.extend(asks(races, course).map(|asks| (asks, HUD_INK)));
-        lines.push(("{use} back to the mark, {flag} out of the race".to_string(), DIM));
+        if !seat.touches {
+            lines.push(("{use} back to the mark, {flag} out of the race".to_string(), DIM));
+        }
     }
     if racing.since.is_some() && racing.lost.is_none() && !rules.by.is_empty() {
         let (count, all) = (racing.been.count_ones(), rules.by.len());
@@ -417,7 +419,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
     }
     card(d, Some((&time, HUD_INK)), &lines);
     if racing.lost.is_none() && racing.told.is_some_and(|(told, _)| told == Told::Missed) {
-        middle(d, 280.0, "You missed a flag. Go back for it, or {use} to start again.", GOLD);
+        middle(d, 280.0, if seat.touches { "You missed a flag. Go back for it." } else { "You missed a flag. Go back for it, or {use} to start again." }, GOLD);
     }
     if let Some((_, finish)) = races.ends(course) {
         // The first one that they have not been by.
@@ -464,7 +466,7 @@ fn near(world: &World, seat: &Seat, d: &mut DrawList) {
     if runs.is_empty() {
         lines.push(("No time yet. Set the first!".to_string(), HUD_INK));
     }
-    lines.push(("{use} to race".to_string(), GOLD));
+    lines.push((format!("{} to race", phone::races(seat)), GOLD));
     if seat.own_here(&world.races).is_some() {
         lines.push(("{flag} to take up your flags".to_string(), DIM));
     }

@@ -116,8 +116,13 @@ fn listed(k: usize) -> Rect {
     Rect::new(DESK.x + 14.0, DESK.y + LIST.0 - 30.0 + LIST.1 * k as f32, LIST_WIDE, LIST.1 - 2.0)
 }
 
-/// Moves a pointer by the mouse, and says whether it did.
-pub(crate) fn pointed(pointer: &mut Option<Vec2>, input: &Input) -> bool {
+/// Moves a pointer by the mouse, or to the finger of one who `touches`, which leaves none as it
+/// lifts, and says whether it did.
+pub(crate) fn pointed(pointer: &mut Option<Vec2>, input: &Input, touches: bool) -> bool {
+    if touches {
+        *pointer = input.pointer.filter(|_| input.mouse_left).map(|(x, y)| vec2(x as f32 + 0.5, y as f32 + 0.5));
+        return pointer.is_some();
+    }
     let moved = input.look != (0, 0);
     if moved {
         // It comes from the middle of the picture.
@@ -179,9 +184,9 @@ impl Menu {
         }
     }
 
-    fn step(&mut self, look: &mut Look, others: &[Look], input: &Input, pressed: &Input) -> Chose {
+    fn step(&mut self, look: &mut Look, others: &[Look], (input, pressed): (&Input, &Input), touches: bool) -> Chose {
         self.since = self.since.saturating_add(1);
-        let moved = pointed(&mut self.pointer, input);
+        let moved = pointed(&mut self.pointer, input, touches);
         if !self.is_read(input) {
             return Chose::Nothing;
         }
@@ -252,7 +257,7 @@ impl Seat {
         self.welcomes(id, events);
         if let Some(menu) = &mut self.menu {
             let was = self.look;
-            let chose = menu.step(&mut self.look, others, input, pressed);
+            let chose = menu.step(&mut self.look, others, (input, pressed), self.touches);
             for row in Row::ALL.into_iter().filter(|row| self.look.get(*row) != was.get(*row)) {
                 self.chosen.set(row, self.look.get(row));
                 self.dressed = true;
@@ -420,7 +425,8 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
         Thing::Mirror => mirror(world, seat, index, menu, d),
         Thing::Computer => computer(world, seat, menu, d),
     }
-    if let Some(at) = menu.pointer {
+    // A finger is seen as it is.
+    if let Some(at) = menu.pointer.filter(|_| !seat.touches) {
         pointer(d, at);
     }
 }
@@ -565,21 +571,22 @@ fn button(d: &mut DrawList, rect: Rect, key: &str, word: &str, picked: bool, lit
 }
 
 /// What the buttons do in a menu.
-pub fn hints(menu: &Menu) -> Vec<Hint> {
+pub fn hints(menu: &Menu, touches: bool) -> Vec<Hint> {
     let mut hints = vec![Hint::key("^v", "choose")];
+    let by_hand = if touches { "or tap" } else { "or point and click" };
     if menu.greets {
         if menu.row != PLAYS {
             hints.push(Hint::key(buttons::A, "start training"));
         }
-        hints.extend([Hint::key(buttons::B, "just play"), Hint::note("or point and click")]);
+        hints.extend([Hint::key(buttons::B, "just play"), Hint::note(by_hand)]);
         return hints;
     }
     match menu.thing {
         Thing::Mirror => hints.push(Hint::key("<>", "change")),
         Thing::Computer => hints.push(Hint::key(buttons::A, "go there")),
     }
-    hints.push(Hint::note("or point and click"));
-    hints.push(Hint::key("{use}", "done"));
+    hints.push(Hint::note(by_hand));
+    hints.push(Hint::key(if touches { buttons::B } else { "{use}" }, "done"));
     hints
 }
 

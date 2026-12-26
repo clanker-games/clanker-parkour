@@ -135,6 +135,51 @@ fn the_mouse_picks_a_station_and_how_loud_and_turns_no_view() {
 }
 
 #[test]
+fn a_way_that_is_held_as_it_comes_out_is_none_of_its_own_until_it_is_let_go_of() {
+    let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
+    for _ in 0..10 {
+        step(&mut world, UP, NONE);
+    }
+    step(&mut world, UP.holding(PHONE), NONE);
+    let on = own(&world).radio;
+    for _ in 0..60 {
+        assert!(step(&mut world, UP, NONE).iter().all(|event| !matches!(event, Event::Dialed { .. })));
+    }
+    assert_eq!(own(&world).radio, on);
+    step(&mut world, NONE, NONE);
+    assert_eq!(press(&mut world, UP), [Event::Dialed { seat: 0, station: 0 }]);
+}
+
+#[test]
+fn the_mouse_picks_how_long_a_round_of_tag_is() {
+    use parkour::phone::Page;
+    let mut world = out();
+    for _ in 0..12 {
+        step(&mut world, NONE, NONE);
+    }
+    let word = |world: &World, word: &str| {
+        let mut d = DrawList::new();
+        world.draw_seat(0, &mut d);
+        let at = d.commands().iter().find_map(|command| match &command.op {
+            Op::Text { pos, text, .. } if text == word => Some(*pos + vec2(4.0, 4.0)),
+            _ => None,
+        });
+        at.unwrap_or_else(|| panic!("no {word}"))
+    };
+    let click = Input { mouse_left: true, ..NONE };
+    let at = word(&world, "TAG");
+    points(&mut world, at);
+    press(&mut world, click);
+    assert_eq!(own(&world).phone.as_ref().map(|phone| phone.page), Some(Page::Tag));
+    for (k, minutes) in ["2", "3", "5"].into_iter().enumerate() {
+        let at = word(&world, minutes);
+        points(&mut world, at);
+        press(&mut world, click);
+        assert_eq!(own(&world).phone.as_ref().map(|phone| phone.long), Some(k as u32));
+    }
+}
+
+#[test]
 fn one_who_has_it_out_stands_and_the_others_run_on() {
     let mut world = out();
     let from: Vec<Vec3> = (0..2).map(|k| world.seat(k).unwrap().runner.pos).collect();

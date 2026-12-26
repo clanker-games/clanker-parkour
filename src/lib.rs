@@ -61,6 +61,7 @@ pub mod slide;
 pub mod sound;
 pub mod tag;
 pub mod tag_seen;
+pub mod thumb;
 pub mod town;
 pub mod track;
 pub mod under;
@@ -103,6 +104,21 @@ pub const USE: Act = Act::of(World::ACTIONS, "use");
 pub const HOME: Act = Act::of(World::ACTIONS, "home");
 pub const PHONE: Act = Act::of(World::ACTIONS, "phone");
 pub const FLAG: Act = Act::of(World::ACTIONS, "flag");
+
+/// What is on the phone's button of a touch screen.
+const HANDSET: &[&str] = &[
+    ".######.", //
+    "##....##",
+    "########",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "#......#",
+    "########",
+    "###..###",
+    ".######.",
+];
 
 /// The keys that drop begins on, the first the one a hint names. In a browser Ctrl with
 /// W, which is the way ahead, shuts the page, and a page is not asked: there it is C
@@ -453,6 +469,9 @@ pub struct Seat {
     /// Steps the picture is still white for, and steps a second press still goes home for.
     pub flash: u32,
     pub asks: u32,
+    /// Whether they play on a touch screen, as far as what they pressed last says.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub touches: bool,
 }
 
 /// What stays from one evening to the next, each player's own, alone or with friends.
@@ -543,6 +562,7 @@ impl Seat {
             guide: None,
             flash: 0,
             asks: 0,
+            touches: false,
         }
     }
 
@@ -715,10 +735,11 @@ impl World {
 
     fn hints(&self, index: usize, seat: &Seat) -> Vec<Hint> {
         if let Some(menu) = &seat.menu {
-            return BAR.fit(menu::hints(menu));
+            return BAR.fit(menu::hints(menu, seat.touches));
         }
         if seat.phone.is_some() {
-            return BAR.fit(phone::hints(self, index));
+            // What a finger does there needs no telling.
+            return if seat.touches { Vec::new() } else { BAR.fit(phone::hints(self, index)) };
         }
         let town = seat.town();
         let mut hints = Vec::new();
@@ -778,6 +799,10 @@ impl World {
                 hints.extend(flags::hints(self, seat));
             }
         }
+        if seat.touches {
+            // Only what the screen has a button for.
+            hints.retain(|hint| hint.key.is_none_or(|key| World::ACTIONS.iter().all(|action| action.mark() != key)));
+        }
         BAR.fit(hints)
     }
 }
@@ -792,6 +817,8 @@ impl Game for World {
     const GPU_SCENE: bool = true;
     /// The mouse turns the view.
     const LOOK: bool = true;
+    /// And a finger has a place, for what is tapped on the phone and in a menu (the engine's A182).
+    const TOUCH_POINT: bool = true;
 
     const PLAYERS: u32 = SEATS as u32;
     /// Each player's own moves answer at once (the engine's A128).
@@ -815,7 +842,7 @@ impl Game for World {
         Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
         Action::new("use", "Use what is here, or race").key(Bind::E).pad(Bind::PadWest),
         Action::new("home", "Go home").key(Bind::H).pad(Bind::PadLB),
-        Action::new("phone", "Phone: radio, races and tag").key(Bind::I).pad(Bind::PadLT),
+        Action::new("phone", "Phone: radio, races and tag").key(Bind::I).pad(Bind::PadLT).touch(HANDSET),
         Action::new("flag", "Plant a flag").key(Bind::F).pad(Bind::PadRightStick),
     ];
 
@@ -923,6 +950,13 @@ impl Game for World {
             seat.flash = seat.flash.saturating_sub(1);
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
                 seat.has(&kept, &others, self.tuning.welcome);
+            }
+            // A touch screen is one whose finger has a place, and what a finger cannot do says that
+            // it is no longer one that is played on.
+            if input.pointer.is_some() {
+                seat.touches = true;
+            } else if input.look != (0, 0) || pressed.actions != 0 {
+                seat.touches = false;
             }
             let phone = seat.phones(index, input, &pressed, &Sees { races: &self.races, tag: self.tag.as_ref(), friends }, &mut asked, events);
             if seat.menu.is_none() && !phone {
@@ -1060,7 +1094,10 @@ impl Game for World {
                 }
             }
             phone::draw(self, index, d);
-            BAR.draw(&self.hints(index, own), d);
+            let hints = self.hints(index, own);
+            if !hints.is_empty() {
+                BAR.draw(&hints, d);
+            }
             if own.shows && own.menu.is_none() {
                 let town = own.town();
                 marks::key(d);

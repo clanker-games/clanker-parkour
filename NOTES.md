@@ -13,9 +13,15 @@ v0.3, dated today, and commits nothing. -->
 
 - Directions: pick a race on your phone, and beside Go there is Directions. Gold dots on the ground lead you to its start from wherever you are, along the streets, down the stairs to the underground or up onto a roof, with arrows where you climb or jump. Go your own way and they find a new one. They end at the flag, or take them up on your phone, and only you see yours.
 
+- On a phone or a tablet, a button with a little phone on it, under the play button, brings out your phone in the game: tap a station, drag along the list of races, tap Go there or Directions, or start a round of tag. Tap the cross, or beside it, to put it away.
+
 ## Interface
 
+- On a touch screen, taps work in the menus at home, and the line at the bottom names only the buttons you have.
+
 ## Fixes
+
+- Holding a way as your phone comes out no longer runs through the stations.
 
 # v0.6 · 2026-12-26
 
