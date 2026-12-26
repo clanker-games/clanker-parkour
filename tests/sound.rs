@@ -69,6 +69,16 @@ fn each_event(at: Vec3) -> Vec<Event> {
         Event::RaceLeft { seat },
         Event::Raced { seat, steps: 600, best: true },
         Event::Raced { seat, steps: 600, best: false },
+        // Of rounds of tag without the first seat, as it, as who was, and as another.
+        Event::TagBegan { seat, it: 2, players: 0b1110 },
+        Event::TagOn { seat: 2, players: 0b1110 },
+        Event::Tagged { seat, by: Some(2), players: 0b1110 },
+        Event::Tagged { seat: 2, by: Some(seat), players: 0b1110 },
+        Event::Tagged { seat: 2, by: Some(3), players: 0b1110 },
+        Event::Tagged { seat: 2, by: None, players: 0b1110 },
+        Event::TagJoined { seat: 2, players: 0b1110 },
+        Event::TagLeft { seat: 2, players: 0b1110 },
+        Event::TagOver { players: 0b1110 },
     ];
     for on in [Ground::Hard, Ground::Wood, Ground::Soft, Ground::Metal, Ground::Water] {
         all.push(Event::Stepped { seat, at, on });

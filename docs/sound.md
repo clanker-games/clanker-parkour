@@ -11,6 +11,7 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 - **What feet are on is told**, `Ground`: stone, wood, grass or sand, metal, water. It is told from a part's paint and shape, so a new part has a sound by itself. A step is heard as `Gait` puts a foot down, so it is in time with the feet that are seen.
 - A landing over 85 units a second is a heavy one. A jump on the level comes down at 57.
 - **What lasts** is worked out from the state each frame: the wind, in a long fall alone, the sea from the side the shore is on, birds in the wood, the park and by the white houses, and a gull that is drawn overhead.
+- **A round of tag** has eight sounds, all bars and bells: `tag_begins`, `tag_on`, `tag_you`, `tag_passed`, `tag`, `tag_joined`, `tag_left` and `tag_over`. Those in the round hear them wherever they are, and no one else does. No one has heard them yet.
 - A training place is far over the town for the ear, `APART`, since all of them are about the same spot: a friend who is at another is not heard.
 
 ## The phone

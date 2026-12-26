@@ -8,7 +8,7 @@ use crate::look::COLORS;
 use crate::menu::{DARK, DIM, GOLD, GREEN};
 use crate::race::{Course, Done, No, ROUND, Run, TOLD, clock, trials};
 use crate::town::{SEEN, paint, town};
-use crate::{CANVAS_SIZE, HUD_INK, Seat, World};
+use crate::{CANVAS_SIZE, HUD_INK, Seat, World, tag_seen};
 
 /// How high a flag's pole is, and its cloth: how far out, and how high.
 const POLE: f32 = 21.0;
@@ -19,12 +19,12 @@ const LARGER: f32 = 170.0;
 /// before one's eyes.
 const APART: f32 = 6.0;
 
-fn color(top: Option<u8>) -> Color {
+pub(crate) fn color(top: Option<u8>) -> Color {
     top.map_or(paint::GOLD, |top| COLORS[usize::from(top) % COLORS.len()].1)
 }
 
 /// What a player is called: by the color they had on, or the one who asks.
-fn called(who: u32, top: u8, own: u32) -> &'static str {
+pub(crate) fn called(who: u32, top: u8, own: u32) -> &'static str {
     if who == own { "You" } else { COLORS[usize::from(top) % COLORS.len()].0 }
 }
 
@@ -149,7 +149,7 @@ fn pales<'a>(world: &'a World, own: &'a Seat) -> impl Iterator<Item = (&'a Run, 
 }
 
 /// A line in the middle, on a dark ground.
-fn middle(d: &mut DrawList, y: f32, text: &str, color: Color) {
+pub(crate) fn middle(d: &mut DrawList, y: f32, text: &str, color: Color) {
     let wide = buttons_named().shown_len(text) as f32 * 8.0;
     d.rect(Rect::new(320.0 - wide / 2.0 - 8.0, y - 5.0, wide + 16.0, 18.0), DARK).tag("race", 0);
     d.text(vec2(320.0 - wide / 2.0, y), text, color).tag("race", 0);
@@ -161,7 +161,7 @@ fn apart(steps: u32, other: u32) -> String {
 }
 
 /// A card at the top with a time in large and lines under it.
-fn card(d: &mut DrawList, time: Option<(&str, Color)>, lines: &[(String, Color)]) {
+pub(crate) fn card(d: &mut DrawList, time: Option<(&str, Color)>, lines: &[(String, Color)]) {
     let named = buttons_named();
     let widest = lines.iter().map(|(line, _)| named.shown_len(line)).max().unwrap_or(0) as f32 * 8.0;
     let large = time.map_or(0.0, |(time, _)| time.len() as f32 * 24.0);
@@ -178,14 +178,20 @@ fn card(d: &mut DrawList, time: Option<(&str, Color)>, lines: &[(String, Color)]
     }
 }
 
-/// Where the second flag is: over it, or at the side of the picture it is off to.
-fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, to: Vec3, paint: Color) {
+/// Where something `high` is, a second flag or, with no checks, a player: a mark over it, or at
+/// the side of the picture it is off to, and how far it is.
+pub(crate) fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, (to, high): (Vec3, f32), paint: Color, checks: bool) {
     let away = (to - seat.runner.pos).length() / 8.0;
     let said = format!("{away:.0}m");
     // Higher the further it is, so that it is not in one's own back.
-    let over = to + vec3(0.0, 0.0, POLE + 6.0 + away * 1.4);
+    let over = to + vec3(0.0, 0.0, high + away * 1.4);
     let seen = camera.project(over, CANVAS_SIZE).filter(|at| (30.0..610.0).contains(&at.x) && (62.0..320.0).contains(&at.y));
-    let at = match seen {
+    // Near by, over it is out at the top while it is in full view: the mark is as high as it can be.
+    let near = || {
+        let at = camera.project(to + vec3(0.0, 0.0, 8.0), CANVAS_SIZE)?;
+        ((30.0..610.0).contains(&at.x) && (62.0..350.0).contains(&at.y)).then_some(vec2(at.x, 66.0))
+    };
+    let at = match seen.or_else(near) {
         Some(at) => at,
         None => {
             // To the side it is on, and lower the further it is behind.
@@ -199,9 +205,13 @@ fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, to: Vec3, paint: Col
             at
         }
     };
+    if !checks {
+        // A color alone is lost before a wall of the same.
+        d.rect(Rect::new(at.x - 8.0, at.y - 6.0, 16.0, 12.0), HUD_INK).tag("pointer", 0);
+    }
     for k in 0..6 {
         let square = Rect::new(at.x - 6.0 + 4.0 * (k % 3) as f32, at.y - 4.0 + 4.0 * (k / 3) as f32, 4.0, 4.0);
-        d.rect(square, if k % 2 == 0 { paint } else { HUD_INK }).tag("pointer", 0);
+        d.rect(square, if k % 2 == 0 || !checks { paint } else { HUD_INK }).tag("pointer", 0);
     }
     let x = at.x - said.len() as f32 * 4.0;
     d.rect(Rect::new(x - 3.0, at.y + 6.0, said.len() as f32 * 8.0 + 6.0, 11.0), DARK).tag("pointer", 0);
@@ -252,7 +262,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         return;
     };
     let races = &world.races;
-    news(world, seat, d);
+    news(world, index, seat, d);
     if let Some((no, _)) = seat.hand.no {
         middle(d, 280.0, match no {
             No::TooNear => "Too near the first flag. Get 5 meters away.",
@@ -266,7 +276,12 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         middle(d, 280.0, "A flag, as soon as you land", GOLD);
     }
     let Some(racing) = &seat.racing else {
-        near(world, seat, d);
+        // What is told of a round of tag is where a race's times would be.
+        if !world.tag.as_ref().is_some_and(|round| round.has(index, seat.who)) {
+            near(world, seat, d);
+        } else if seat.race_here(&world.races).is_some() {
+            middle(d, 280.0, "{use} to race, and out of tag", DIM);
+        }
         return;
     };
     let Some(course) = racing.course else {
@@ -300,7 +315,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
             Course::Trial(k) if !racing.by => trials()[usize::from(k)].by,
             _ => None,
         };
-        pointer(d, seat, camera, by.unwrap_or(finish), color(races.top(course)));
+        pointer(d, seat, camera, (by.unwrap_or(finish), POLE + 6.0), color(races.top(course)), true);
     }
     // Whose run each pale one is.
     for (run, _, at) in pales(world, seat) {
@@ -347,24 +362,34 @@ fn near(world: &World, seat: &Seat, d: &mut DrawList) {
     card(d, None, &lines);
 }
 
-/// What is new, at the right, for a while.
-fn news(world: &World, seat: &Seat, d: &mut DrawList) {
-    for (k, news) in world.races.news.iter().rev().enumerate() {
+/// Something new, at the right: its place from the top, the steps since and for how many it is
+/// told, a color and two lines.
+pub(crate) fn told_new(d: &mut DrawList, k: usize, (since, lasts): (u32, u32), paint: Color, first: &str, second: &str) {
+    let named = buttons_named();
+    let wide = named.shown_len(first).max(named.shown_len(second)) as f32 * 8.0 + 18.0;
+    // In from the side, and out again.
+    let out = (1.0 - since as f32 / 14.0).max(1.0 - (lasts - since.min(lasts)) as f32 / 14.0).clamp(0.0, 1.0);
+    let (x, y) = (634.0 - wide + out * (wide + 8.0), 70.0 + 32.0 * k as f32);
+    d.rect(Rect::new(x, y, wide, 28.0), DARK).tag("news", k as u32);
+    d.rect(Rect::new(x, y, 3.0, 28.0), paint).tag("news", k as u32);
+    d.text(vec2(x + 10.0, y + 5.0), first, HUD_INK).tag("news", k as u32);
+    d.text(vec2(x + 10.0, y + 16.0), second, GOLD).tag("news", k as u32);
+}
+
+/// What is new of races, under what is new of tag. One who plays tag has less of it, as an
+/// arrow at the side is lower down.
+fn news(world: &World, index: usize, seat: &Seat, d: &mut DrawList) {
+    let plays = world.tag.as_ref().is_some_and(|round| round.has(index, seat.who));
+    let (first, room) = (tag_seen::news(world, index, d), if plays { 2 } else { usize::MAX });
+    for (k, news) in world.races.news.iter().rev().enumerate().map(|(k, news)| (k + first, news)).filter(|(k, _)| *k < room) {
         let since = world.tick.wrapping_sub(news.at);
         let who = called(news.who, news.top, seat.who);
-        let first = if news.planted { format!("{who} planted a race") } else { format!("{who} beat the best") };
+        let said = if news.planted { format!("{who} planted a race") } else { format!("{who} beat the best") };
         let second = match news.steps {
             Some(steps) => format!("{}  {}", news.title, clock(steps)),
             None => news.title.clone(),
         };
-        let wide = first.len().max(second.len()) as f32 * 8.0 + 18.0;
-        // In from the side, and out again.
-        let out = (1.0 - since as f32 / 14.0).max(1.0 - (TOLD - since.min(TOLD)) as f32 / 14.0).clamp(0.0, 1.0);
-        let (x, y) = (634.0 - wide + out * (wide + 8.0), 70.0 + 32.0 * k as f32);
-        d.rect(Rect::new(x, y, wide, 28.0), DARK).tag("news", k as u32);
-        d.rect(Rect::new(x, y, 3.0, 28.0), color(Some(news.top))).tag("news", k as u32);
-        d.text(vec2(x + 10.0, y + 5.0), &first, HUD_INK).tag("news", k as u32);
-        d.text(vec2(x + 10.0, y + 16.0), &second, GOLD).tag("news", k as u32);
+        told_new(d, k, (since, TOLD), color(Some(news.top)), &said, &second);
     }
 }
 

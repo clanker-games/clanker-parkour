@@ -23,7 +23,7 @@ use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
-use parkour::{DROP, Event, FLAG, HOME, Kept, SEATS, SPRINT, Start, Tuning, USE, World, drill};
+use parkour::{DROP, Event, FLAG, HOME, Kept, LEDGES, PHONE, SEATS, SPRINT, Start, Tuning, USE, World, drill};
 
 /// The window the shipped player plays a rollback match with.
 const WINDOW: u32 = 12;
@@ -395,6 +395,67 @@ fn four_and_eight_friends_plant_flags_and_race_on_one_world() {
     }
     println!("{planted} planted, {raced} run, {best} of them the best");
     assert!(planted >= 5 && raced > 20 && best > 3);
+}
+
+/// What a seat holds who plays tag: the first starts it, all run out and in
+/// through one place, so that they get to one another, and now and then one goes out of it by a flag or on the phone, and
+/// comes in again. `by` is another way to go about it.
+fn tagging(seat: u32, frame: u64, by: u64) -> Input {
+    let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+    let own = u64::from(seat);
+    // On the phone from `at` on: out, on to a page `pages` further, and the first thing on it,
+    // twice, as going out of a round asks for.
+    let phones = |at: u64, pages: u64| match frame.checked_sub(at) {
+        Some(0..3) => Some(act(PHONE)),
+        Some(on) if (6..6 + pages * 6).contains(&on) => Some(if on % 6 < 3 { act(LEDGES) } else { Input::NONE }),
+        Some(on) if (9 + pages * 6..12 + pages * 6).contains(&on) || (15 + pages * 6..18 + pages * 6).contains(&on) => Some(Input { a: true, ..Input::NONE }),
+        Some(on) if on < 22 + pages * 6 => Some(Input::NONE),
+        _ => None,
+    };
+    let first = phones(20, 2).filter(|_| seat == 0);
+    let leaves = phones(620 + by, 0).filter(|_| seat == 1);
+    let again = phones(760 + by, 0).filter(|_| seat == 1);
+    if let Some(input) = first.or(leaves).or(again) {
+        return input;
+    }
+    match frame {
+        ..20 => Input { up: frame < 4, ..Input::NONE },
+        20..60 => Input::NONE,
+        // One plants a flag, which is the way out of it, and one goes home.
+        900..903 if seat == 2 => act(FLAG),
+        950..953 | 960..963 if seat == 3 => act(HOME),
+        _ => {
+            // Out and back in again, through the middle where they began, each by a way of their own.
+            let at = frame + own * (7 + by);
+            let out = at % 90 < 45;
+            let input = Input { up: out, down: !out, a: at % (70 + own) < 4, left: at % (110 + by) < 9, right: at % 130 < 7, ..Input::NONE };
+            if at % 160 < 90 { with_sprint(input) } else { input }
+        }
+    }
+}
+
+#[test]
+fn four_and_eight_friends_play_tag_on_one_world() {
+    let (mut began, mut touched, mut passed, mut left, mut joined) = (0, 0, 0, 0, 0);
+    for (players, by, start) in [(2, 0, Start::Street), (4, 0, Start::Street), (4, 9, Start::Park), (4, 23, Start::Home), (4, 5, Start::Medina), (8, 3, Start::Street), (8, 31, Start::Medina), (8, 12, Start::Roof)] {
+        let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+        let (friends, state, _) = one_world(world.clone(), (tagging, by), players, 2000, 60);
+        let mut events = Vec::new();
+        for inputs in &friends[0].settled {
+            world.step_players(inputs, &mut events);
+        }
+        let of = |is: fn(&Event) -> bool| events.iter().filter(|event| is(event)).count();
+        began += of(|event| matches!(event, Event::TagBegan { .. }));
+        touched += of(|event| matches!(event, Event::Tagged { by: Some(_), .. }));
+        passed += of(|event| matches!(event, Event::Tagged { by: None, .. }));
+        left += of(|event| matches!(event, Event::TagLeft { .. }));
+        joined += of(|event| matches!(event, Event::TagJoined { .. }));
+        let sent = serde_json::to_string(&state).unwrap().len();
+        println!("{players} friends at {start:?}, {sent} bytes, {:?}", state.tag.as_ref().map(|round| round.table().iter().map(|player| (player.seat, player.steps)).collect::<Vec<_>>()));
+        assert!(sent < 40_000, "the state is {sent} bytes");
+    }
+    println!("{began} rounds, {touched} touches, {passed} passed on by one who left, {left} left, {joined} joined");
+    assert!(began >= 6 && touched > 8 && left >= 8 && joined >= 4);
 }
 
 /// What a seat has at home: an outfit like no other's but for the top, which has the color of

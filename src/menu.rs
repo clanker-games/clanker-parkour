@@ -21,7 +21,7 @@ const POINTER: f32 = 0.42;
 const HOLDS: u32 = 20;
 const AGAIN: u32 = 5;
 /// For how long the question whether to go home stands.
-const ASKS: u32 = 150;
+pub(crate) const ASKS: u32 = 150;
 
 pub(crate) const GOLD: Color = Color::hex(0xe5_aa_22);
 pub(crate) const DARK: Color = Color::rgba(24, 28, 40, 226);

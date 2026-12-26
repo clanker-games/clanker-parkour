@@ -18,6 +18,9 @@ v0.3, dated today, and commits nothing. -->
 - Shared worlds: a group of up to sixteen friends can keep a world, and its flags, times and best runs are there the next evening. Beat a friend's time while they are away, with their run beside you, and they find yours when they are back. Your outfit and your training stay your own, in every world. Matches without a world work as before.
 - A time from an older version of the island or the moves is marked, and a new one goes before it.
 - Fourteen races are there from the start, along the painted lines. Your phone lists every race: press I and then Tab, pick one and go straight to its start.
+- Tag! Start a round on your phone, on its new Tag page beside Radio and Races, and every friend on the island who is free is in it. One of you is it, and a touch passes it on. Whoever has been it for the least time wins. A round is 2, 3 or 5 minutes.
+- Whoever is it has a bright pink arrow over their head, and gets a little faster the longer they stay it.
+- Come in late with Join on the phone, and go out with Leave. If you leave while you are it, you are it again when you come back.
 - A round parking garage north of the old town: a ramp winds four times round the hole in its middle, up to an open roof, with cars to climb and bars to swing on over the hole. A road and a way over the roofs lead there. Look for the car with a tree in it.
 - Places to bounce from wall to wall, all beside the garage: a lane right round it that never ends, a long one to learn it in, one over a canal, one that takes you up four levels to the garage's roof, and panels in the sea for those who want it hard. White arrows show where each begins.
 - Two new races: Up the garage, and Wall to wall.

@@ -17,6 +17,16 @@ mark = { preset = "bar", pitch = 0.7, stretch = 0.4, energy = -38 }             
 set_off = { preset = "bar", pitch = 1.6, stretch = 0.4, energy = -36 }             # the clock goes
 flags_up = { preset = "whoosh", pitch = 1.2, stretch = 0.4, energy = -40 }         # flags taken up, or a race left
 
+# A round of tag, src/tag.rs, for those who are in it.
+tag_begins = { preset = "hand_bell", pitch = 0.75, stretch = 0.8, energy = -32 }   # it begins
+tag_on = { preset = "bar", pitch = 1.4, stretch = 0.5, energy = -36 }              # from here on a touch counts
+tag_you = { preset = "bar", pitch = 0.6, stretch = 1.1, energy = -30 }             # you are it
+tag_passed = { preset = "hand_bell", pitch = 1.35, stretch = 0.6, energy = -32 }   # and now you are not
+tag = { preset = "hand_bell", pitch = 0.9, stretch = 0.35, energy = -36 }          # it went from one friend to another
+tag_joined = { preset = "bar", pitch = 1.2, stretch = 0.4, energy = -38 }          # one more is in it
+tag_left = { preset = "bar", pitch = 0.85, stretch = 0.4, energy = -38 }           # and one less
+tag_over = { preset = "hand_bell", pitch = 0.6, stretch = 1.2, energy = -31 }      # the round is over
+
 # ---- What a body does ----
 
 flag = { preset = "knock", pitch = 1.1, stretch = 0.5, energy = -32 }              # a pole goes into the ground

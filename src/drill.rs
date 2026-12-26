@@ -486,14 +486,18 @@ pub fn draw(d: &mut DrawList, drill: u8, run: Option<&Run>, tick: u32) {
 
 /// An arrow that points down at `at` and nods and turns.
 pub fn arrow(d: &mut DrawList, at: Vec3, tick: u32, tag: &'static str) {
+    arrow_of(d, at, tick, (crate::town::paint::GOLD, 1.0), tag);
+}
+
+/// The same in a color, and larger.
+pub fn arrow_of(d: &mut DrawList, at: Vec3, tick: u32, (color, scale): (Color, f32), tag: &'static str) {
     let (sin, _) = trig::sin_cos(tick as f32 * 0.07);
-    let at = at + vec3(0.0, 0.0, 3.0 + 1.2 * sin);
+    let at = at + vec3(0.0, 0.0, 3.0 + 1.2 * sin) * scale;
     let turn = tick as f32 * 0.03;
-    let gold = crate::town::paint::GOLD;
     for (z, wide) in [(0.0, 1.4), (1.6, 3.2), (3.2, 5.0)] {
-        d.block(at + vec3(0.0, 0.0, z), vec3(wide, wide, 1.6), gold).turn(turn).no_shadow().shine(0.85).tag(tag, 1);
+        d.block(at + vec3(0.0, 0.0, z) * scale, vec3(wide, wide, 1.6) * scale, color).turn(turn).no_shadow().shine(0.85).tag(tag, 1);
     }
-    d.block(at + vec3(0.0, 0.0, 6.4), vec3(2.0, 2.0, 4.8), gold).turn(turn).no_shadow().shine(0.85).tag(tag, 1);
+    d.block(at + vec3(0.0, 0.0, 6.4) * scale, vec3(2.0, 2.0, 4.8) * scale, color).turn(turn).no_shadow().shine(0.85).tag(tag, 1);
 }
 
 /// How long a button's name is, for lines that have one in them.

@@ -98,6 +98,7 @@ const JUMPS: [&str; 3] = ["jump_1", "jump_2", "jump_3"];
 /// does in a menu is theirs alone.
 pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
     let own = |whose: u32, sound: &'static str| (whose == seat).then_some(sound);
+    let plays = |players: u32, sound: &'static str| (players >> seat & 1 == 1).then_some(sound);
     match *event {
         // One step for all that is dry, as the owner has it for now.
         Event::Stepped { on, at, .. } => Some(one_of(if on == Ground::Water { &STEPS_WATER } else { &STEPS_SOFT }, at)),
@@ -143,6 +144,15 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::OnTheMark { seat: whose } => own(whose, "mark"),
         Event::SetOff { seat: whose } => own(whose, "set_off"),
         Event::FlagsUp { seat: whose } | Event::RaceLeft { seat: whose } => own(whose, "flags_up"),
+        // A round of tag is heard by all who are in it, wherever they are.
+        Event::TagBegan { players, .. } => plays(players, "tag_begins"),
+        Event::TagOn { players, .. } => plays(players, "tag_on"),
+        Event::Tagged { seat: whose, .. } if whose == seat => Some("tag_you"),
+        Event::Tagged { by: Some(whose), .. } if whose == seat => Some("tag_passed"),
+        Event::Tagged { players, .. } => plays(players, "tag"),
+        Event::TagJoined { players, .. } => plays(players, "tag_joined"),
+        Event::TagLeft { players, .. } => plays(players, "tag_left"),
+        Event::TagOver { players } => plays(players, "tag_over"),
     }
 }
 

@@ -6,6 +6,7 @@ use engine::prelude::*;
 use parkour::figure::Joints;
 use parkour::home::{self, Thing};
 use parkour::pale::Pale;
+use parkour::phone::Page;
 use parkour::race::{APART, Course, EACH, KEPT, LONGEST, No, Race, TIMES, WHOLE, clock, trials};
 use parkour::runner::{Mode, Runner, Want};
 use parkour::town::town;
@@ -264,7 +265,7 @@ fn the_phone_has_every_race_and_goes_there() {
     let mut world = raced(100);
     press(&mut world, 1, PHONE);
     press(&mut world, 1, LEDGES);
-    assert!(seat(&world, 1).phone.as_ref().unwrap().races);
+    assert_eq!(seat(&world, 1).phone.as_ref().unwrap().page, Page::Races);
     // The planted one is the first of the list, and the island's own come after it.
     for _ in 0..2 {
         holds(&mut world, 1, DOWN, 1);

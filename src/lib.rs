@@ -14,11 +14,12 @@ use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use look::Look;
 use menu::Menu;
-use phone::Phone;
+use phone::{Page, Phone, Sees};
 use race::{Hand, KeptRaces, Races, Racing};
 use radio::{KeptRadio, Radio};
 use runner::{Did, Mode, Moves, Runner, Want, wrapped};
 use sound::Ground;
+use tag::Round;
 use town::{Town, town};
 
 pub mod areas;
@@ -52,6 +53,8 @@ pub mod runner;
 pub mod shapes;
 pub mod slide;
 pub mod sound;
+pub mod tag;
+pub mod tag_seen;
 pub mod town;
 pub mod track;
 pub mod under;
@@ -319,6 +322,16 @@ pub enum Event {
     RaceLeft { seat: u32 },
     /// They are at the second flag, `steps` after the first, and it is the best there is or not.
     Raced { seat: u32, steps: u32, best: bool },
+    /// A round of tag is on, which `seat` started. In `players` each who is in it has the bit
+    /// of their seat.
+    TagBegan { seat: u32, it: u32, players: u32 },
+    /// From here on a touch counts. `seat` is it.
+    TagOn { seat: u32, players: u32 },
+    /// `seat` is it now, touched by who was it, or by no one where that one left.
+    Tagged { seat: u32, by: Option<u32>, players: u32 },
+    TagJoined { seat: u32, players: u32 },
+    TagLeft { seat: u32, players: u32 },
+    TagOver { players: u32 },
 }
 
 /// A player in the match.
@@ -389,6 +402,9 @@ pub struct World {
     /// The flags that are planted, and the times of every race.
     #[serde(default)]
     pub races: Races,
+    /// The round of tag that is on, if one is.
+    #[serde(default)]
+    pub tag: Option<Round>,
     /// The steps so far, by which clouds, boats and the sea go.
     pub tick: u32,
 }
@@ -529,6 +545,7 @@ impl World {
                 dress::draw_far(d, self.tick);
                 home::draw(d, camera.from, self.tick);
                 flags::draw(d, self, index, camera.from);
+                tag_seen::draw(d, self, index, camera.from);
             }
         }
         for (other, player) in self.seats.iter().enumerate() {
@@ -555,12 +572,12 @@ impl World {
         }
     }
 
-    fn hints(&self, seat: &Seat) -> Vec<Hint> {
+    fn hints(&self, index: usize, seat: &Seat) -> Vec<Hint> {
         if let Some(menu) = &seat.menu {
             return BAR.fit(menu::hints(menu));
         }
         if seat.phone.is_some() {
-            return BAR.fit(phone::hints(seat));
+            return BAR.fit(phone::hints(self, index));
         }
         let town = seat.town();
         let mut hints = Vec::new();
@@ -610,11 +627,15 @@ impl World {
             hints.push(Hint::key("{use}", "again"));
             hints.push(Hint::key("{home}", "home"));
         } else {
-            hints.push(Hint::key("{phone}", "phone"));
-            hints.push(Hint::key("{view}", "view"));
-            hints.push(Hint::key("{ledges}", "show ledges"));
+            // In a round of tag a flag is the way out of it, and no one is to press it by a hint.
+            let tag = self.tag.as_ref().is_some_and(|round| round.on() && round.plays(index));
             // The last is the one that stays where there is little room.
-            hints.extend(flags::hints(self, seat));
+            if tag {
+                hints.extend([Hint::key("{view}", "view"), Hint::key("{phone}", "tag")]);
+            } else {
+                hints.extend([Hint::key("{phone}", "phone"), Hint::key("{view}", "view"), Hint::key("{ledges}", "show ledges")]);
+                hints.extend(flags::hints(self, seat));
+            }
         }
         BAR.fit(hints)
     }
@@ -653,7 +674,7 @@ impl Game for World {
         Action::new("sprint", "Sprint").key(Bind::Shift).pad(Bind::PadRT),
         Action::new("use", "Use what is here, or race").key(Bind::E).pad(Bind::PadWest),
         Action::new("home", "Go home").key(Bind::H).pad(Bind::PadLB),
-        Action::new("phone", "Phone: radio and races").key(Bind::I).pad(Bind::PadLT),
+        Action::new("phone", "Phone: radio, races and tag").key(Bind::I).pad(Bind::PadLT),
         Action::new("flag", "Plant a flag").key(Bind::F).pad(Bind::PadRightStick),
     ];
 
@@ -718,6 +739,7 @@ impl Game for World {
             seats: (0..SEATS).map(|seat| Some(Seat::new(seat, &tuning))).collect(),
             prev_inputs: vec![Input::NONE; SEATS],
             races: Races::default(),
+            tag: None,
             tick: 0,
             tuning,
         }
@@ -730,11 +752,12 @@ impl Game for World {
     }
 
     /// Every seat alike. No runner's step reads another's, so their order does not
-    /// matter.
+    /// matter. Who touches whom in a round of tag is asked after all of them.
     fn step_players(&mut self, inputs: &[Input], events: &mut Vec<Event>) {
         let inputs: [Input; SEATS] =
             std::array::from_fn(|seat| inputs.get(seat).copied().unwrap_or(Input::AWAY));
         self.tick = self.tick.wrapping_add(1);
+        let (before, mut asked) = (events.len(), Vec::new());
         self.comings_and_goings(&inputs, events);
         self.who_is_who(&inputs);
         self.races.step(self.tick);
@@ -743,6 +766,8 @@ impl Game for World {
             let pressed = input.newly_pressed(&self.prev_inputs[index]);
             self.prev_inputs[index] = Input { own: None, ..*input };
             let others = self.others(index);
+            let has_phone = self.seat(index).is_some_and(|seat| seat.phone.is_some());
+            let friends = if has_phone { self.would_play(index).len().saturating_sub(1) } else { 0 };
             let Some(seat) = &mut self.seats[index] else {
                 continue;
             };
@@ -751,7 +776,7 @@ impl Game for World {
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
                 seat.has(&kept, &others);
             }
-            let phone = seat.phones(index, input, &pressed, &self.races, events);
+            let phone = seat.phones(index, input, &pressed, &Sees { races: &self.races, tag: self.tag.as_ref(), friends }, &mut asked, events);
             if seat.menu.is_none() && !phone {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
@@ -773,13 +798,20 @@ impl Game for World {
             if seat.hush {
                 want = Want { go: want.go, ..Want::default() };
             }
+            // The one who is it in a round of tag stands at first, and is faster then, but not in a
+            // race they left it for.
+            let round = self.tag.as_ref().filter(|_| seat.racing.is_none() && seat.run.is_none());
+            if round.is_some_and(|round| round.holds(index)) {
+                want = Want::default();
+            }
+            let faster = round.and_then(|round| round.moves(index, &self.tuning.moves));
             if !seat.here && want != Want::default() {
                 // Friends see them from here on, and no two of them in tops of one color.
                 seat.here = true;
                 seat.look = seat.look.apart(&others);
             }
             let place = seat.place();
-            seat.runner.step(place, &self.tuning.moves, want, &mut did);
+            seat.runner.step(place, faster.as_ref().unwrap_or(&self.tuning.moves), want, &mut did);
             let went = did.clone();
             let at = seat.sounds_from();
             events.extend(did.drain(..).map(|did| match did {
@@ -819,6 +851,8 @@ impl Game for World {
                 events.push(Event::Stepped { seat: id, at: seat.sounds_from(), on });
             }
         }
+        let home: Vec<usize> = events[before..].iter().filter_map(|event| if let Event::WentHome { seat } = event { Some(*seat as usize) } else { None }).collect();
+        self.tags(&asked, &home, events);
     }
 
     fn sound(event: &Event) -> Option<&'static str> {
@@ -868,11 +902,12 @@ impl Game for World {
                     menu::told(own, &camera, d);
                     if own.phone.is_none() {
                         flags::told(self, index, &camera, d);
+                        tag_seen::told(self, index, &camera, d);
                     }
                 }
             }
             phone::draw(self, index, d);
-            BAR.draw(&self.hints(own), d);
+            BAR.draw(&self.hints(index, own), d);
             if own.shows && own.menu.is_none() {
                 let town = own.town();
                 marks::key(d);
@@ -939,6 +974,9 @@ impl Game for World {
     /// it, and has their body in nothing.
     fn check_invariants(&self) -> Result<(), String> {
         self.races.check()?;
+        if let Some(round) = &self.tag {
+            round.check(&self.seats)?;
+        }
         for (index, seat) in self.seats.iter().enumerate() {
             let Some(seat) = seat else {
                 continue;
@@ -1023,6 +1061,11 @@ impl Game for World {
         goals.reach("in_a_race", seat.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.since.is_some()));
         goals.reach("with_a_race_planted", !self.races.planted.is_empty());
         goals.reach("with_a_time", !self.races.boards.is_empty() || self.races.planted.iter().any(|race| !race.runs.is_empty()));
+        let tag = self.tag.as_ref();
+        goals.reach("in_a_round_of_tag", tag.is_some_and(|round| round.on() && round.plays(0)));
+        goals.reach("it", tag.is_some_and(|round| round.is_it(0) && round.counts()));
+        goals.reach("a_touch_passed_it_on", tag.is_some_and(|round| round.news.iter().any(|news| news.what == tag::What::Tagged)));
+        goals.reach("a_round_of_tag_over", tag.is_some_and(|round| !round.on()));
         goals.reach("with_the_radio_on", seat.radio.station().is_some());
         goals.reach("in_a_training_place", seat.run.is_some());
         goals.reach("further_in_a_training_place", seat.run.as_ref().is_some_and(|run| run.at() > 0));
@@ -1040,12 +1083,26 @@ impl Game for World {
             let press = ["up", "down", "down", "left", "right", "right", "a", "use"];
             return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
         }
-        if seat.phone.is_some() {
+        if let Some(phone) = &seat.phone {
+            // A round of tag, or into one, or out of it now and then.
+            let plays = self.tag.as_ref().is_some_and(|round| round.on() && round.plays(0));
+            if phone.page == Page::Tag && rng.chance(if plays { 0.1 } else { 0.5 }) {
+                return is_script(if plays { "a:2 wait:2 a:2 wait:2" } else { "a:2 wait:2" });
+            }
             let press = ["up", "down", "down", "left", "right", "phone", "a", "ledges"];
             return is_script(&format!("{}:{} wait:2", press[rng.index(press.len())], rng.range_i32(1, 30)));
         }
         if rng.chance(0.02) {
             return is_script("phone:2 wait:2");
+        }
+        if self.tag.is_none() && rng.chance(0.02) {
+            return is_script("phone:2 wait:2 ledges:2 wait:2 ledges:2 wait:2 a:2 wait:2");
+        }
+        // In a round of tag, at whoever is to be touched or touches, more often than out of it.
+        if let Some(way) = self.tag.as_ref().and_then(|round| round.toward(0, &self.seats)).filter(|_| rng.chance(0.85)) {
+            let turn = (wrapped(way.angle() - seat.heading) / self.tuning.look_speed.max(0.001)) as i32;
+            let press = ["up", "up+sprint"][rng.index(2)];
+            return is_script(&format!("~{turn},0 {press}:{} up+a:3 {press}:{}", rng.range_i32(4, 30), rng.range_i32(2, 30)));
         }
         if seat.near().is_some() && rng.chance(0.5) {
             return is_script("use:2 wait:2");
