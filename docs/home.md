@@ -51,7 +51,7 @@ The mirror's last row, `Row::Run`, for anybody in any outfit. The owner was told
 - **It is only seen.** Steps are as long and as quick in both and are heard at the same moments, and no move reads it, so no speed, distance or time is another and no race's time becomes old: `how_one_runs_is_only_seen` in `tests/figure.rs` plays the same buttons in both.
 - It is `run` in `Look`, so it is kept, goes along into every match and is seen by friends as an outfit is. An outfit kept by v0.5 or before does not say, and gets Athletic: that is a change for whoever liked the old one, who picks Light once.
 - On that row one runs on the spot before the mirror, before one's own eyes alone. Friends see one stand there.
-- A run along a wall is held as one runs on the ground. Jumps, vaults and the rest are the same for both. The pale one who shows a lesson runs Athletic.
+- A run along a wall is held as one runs on the ground. Jumps, vaults and the rest are the same for both. The pale one who shows a lesson runs Athletic, and a pale runner in a race as whoever it was did, `Run::style`: Athletic for a time from before.
 - `cargo run -q --release --example gaits` draws both side by side, from behind, the side and the front, with those numbers, and `-- clip` a film of them.
 
 ## The menus

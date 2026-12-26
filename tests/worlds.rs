@@ -12,6 +12,7 @@ use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::look::{FIRST, Look};
 use parkour::race::{Course, KEPT, KeptRaces, MOST, Race, Races, Run, trials};
+use parkour::pose::Style;
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
 use parkour::town::town;
@@ -293,7 +294,7 @@ fn made_up(who: u32, trial: usize, steps: u32) -> Run {
         track.add(step, &Runner::new(at, 0.0), step == steps);
     }
     let ground = parkour::older::Ground::of(&track, &town().solids, &Tuning::default().moves);
-    Run { who, top: who as u8, steps, track, ground, old: false }
+    Run { who, top: who as u8, steps, track, ground, old: false, style: Style::Athletic }
 }
 
 #[test]

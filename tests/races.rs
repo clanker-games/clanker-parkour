@@ -7,6 +7,7 @@ use parkour::figure::Joints;
 use parkour::home::{self, Thing};
 use parkour::pale::Pale;
 use parkour::phone::Page;
+use parkour::pose::Style;
 use parkour::race::{APART, Course, EACH, KEPT, LONGEST, No, Race, TIMES, WHOLE, clock, trials};
 use parkour::runner::{Mode, Runner, Want};
 use parkour::town::town;
@@ -159,6 +160,33 @@ fn a_friend_beats_a_time_and_all_are_told_and_a_worse_one_takes_nothing_away() {
     let (same, best) = runs(&mut world, 2, sprints());
     assert!(!best && same == steps, "{same}, {steps}");
     assert_eq!(race(&world)[0].0, two);
+}
+
+/// By how each ran then, whatever they or who races them have picked since.
+#[test]
+fn a_pale_runner_runs_as_the_one_it_was_did() {
+    let mut world = street();
+    world.seats[1].as_mut().unwrap().look.run = 1;
+    press(&mut world, 0, FLAG);
+    holds(&mut world, 0, UP, 160);
+    press(&mut world, 0, FLAG);
+    runs(&mut world, 1, sprints());
+    world.seats[1].as_mut().unwrap().look.run = 0;
+    let styles = |world: &World| world.races.planted[0].runs.iter().map(|run| run.style).collect::<Vec<_>>();
+    assert_eq!(styles(&world), [Style::Light, Style::Athletic]);
+    let mark = world.races.planted[0].start;
+    let own = world.seats[2].as_mut().unwrap();
+    (own.racing, own.runner) = (None, Runner::new(mark.at, 0.0));
+    press(&mut world, 2, USE);
+    holds(&mut world, 2, UP, 60);
+    let pales: Vec<Style> = seat(&world, 2).racing.as_ref().unwrap().pales.iter().map(Pale::style).collect();
+    assert!(pales.contains(&Style::Light) && seat(&world, 2).gait.style == Style::Athletic, "{pales:?}");
+    // What is kept of it has it, and what an older game kept says nothing.
+    let mut kept = serde_json::to_value(world.races.kept()).unwrap();
+    let again = |kept: &serde_json::Value| parkour::race::Races::from_kept(serde_json::from_value(kept.clone()).unwrap(), &world.tuning.moves).planted[0].runs[0].style;
+    assert_eq!(again(&kept), Style::Light);
+    kept["flags"][0]["runs"][0].as_object_mut().unwrap().remove("style").unwrap();
+    assert_eq!(again(&kept), Style::Athletic);
 }
 
 #[test]
