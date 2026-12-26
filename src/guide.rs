@@ -200,7 +200,13 @@ impl Seat {
         let (away, at) = near.unwrap_or((f32::MAX, own));
         if away < OFF {
             // On the way up a wall one is not there yet, and it is shown still.
-            let there = guide.dots[at].by == By::Walk || (guide.dots[at].at - pos).length() < UP_THERE;
+            let off = guide.dots[at].at - pos;
+            let there = match guide.dots[at].by {
+                By::Walk => true,
+                // Down, wherever by it one lands.
+                By::Drop | By::Down => stands && off.z.abs() < LEVEL,
+                By::Hop | By::Climb | By::Leap => off.length() < UP_THERE,
+            };
             (guide.at, guide.off) = ((if there { at } else { at.saturating_sub(1) }).max(own) as u32, 0);
             return;
         }

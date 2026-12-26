@@ -3,6 +3,9 @@
 //! to what stands or to how a runner moves. Then it says how large it is, how long a way takes
 //! to find and which of the places to get to no way leads up to.
 
+// A clock, to time what is done. Nothing here is the game's state.
+#![allow(clippy::disallowed_types)]
+
 use std::time::Instant;
 
 use parkour::race::trials;

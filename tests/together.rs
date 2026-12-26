@@ -498,6 +498,59 @@ fn four_and_eight_friends_play_tag_on_one_world() {
     assert!(began >= 6 && touched > 8 && left >= 8 && joined >= 4);
 }
 
+/// What a seat holds who asks for the way to a race of their own on the phone, runs along it for
+/// a while and off it, takes the dots up, and asks for another's.
+fn asking(seat: u32, frame: u64, by: u64) -> Input {
+    let act = |act: Act| Input { actions: act.bit(), ..Input::NONE };
+    let own = u64::from(seat);
+    // The phone, its page of races, down to one of them, over to the way and there it is.
+    let asks = |at: u64, down: u64| match frame.checked_sub(at)? {
+        0..3 => Some(act(PHONE)),
+        6..9 => Some(act(LEDGES)),
+        on @ 12.. if on < 12 + down * 6 => Some(if on % 6 < 3 { Input { down: true, ..Input::NONE } } else { Input::NONE }),
+        on if (15 + down * 6..18 + down * 6).contains(&on) => Some(Input { right: true, ..Input::NONE }),
+        on if (21 + down * 6..24 + down * 6).contains(&on) => Some(Input { a: true, ..Input::NONE }),
+        on => (on < 26 + down * 6).then_some(Input::NONE),
+    };
+    // Out again, it is on the race one is led to, with what takes the dots up chosen.
+    let ends = |at: u64| match frame.checked_sub(at)? {
+        0..3 => Some(act(PHONE)),
+        9..12 => Some(Input { a: true, ..Input::NONE }),
+        on => (on < 14).then_some(Input::NONE),
+    };
+    let phone = asks(20 + own * by, 1 + own * 2).or(ends(520 + own * 9)).or(asks(560 + own * by, own));
+    phone.unwrap_or_else(|| {
+        let at = frame + own * 17;
+        let input = Input { up: frame > 4, left: at % 120 < 9, a: at % (80 + own) < 4, ..Input::NONE };
+        if at % 200 < 120 { with_sprint(input) } else { input }
+    })
+}
+
+#[test]
+fn eight_friends_are_led_each_to_a_race_of_their_own_on_one_world() {
+    for (by, start) in [(0, Start::Street), (3, Start::Medina)] {
+        let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+        let (friends, state, _) = one_world(world.clone(), (asking, by), 8, 1000, 60);
+        let mut events = Vec::new();
+        let (mut most, mut led) = (0, 0);
+        for inputs in &friends[0].settled {
+            world.step_players(inputs, &mut events);
+            let now = world.seats.iter().flatten().filter(|seat| seat.guide.is_some()).count();
+            if now > led {
+                most = most.max(serde_json::to_string(&world).unwrap().len());
+            }
+            led = led.max(now);
+        }
+        assert!(world == state);
+        let asked = events.iter().filter(|event| matches!(event, Event::WayAsked { .. })).count();
+        let took: Vec<_> = friends.iter().map(|friend| friend.took.iter().max().unwrap().as_millis()).collect();
+        println!("{asked} ways asked for, {led} led at once, {most} bytes at the most, the longest ticks {took:?} ms");
+        // One of them may have a race nearer than directions are offered to.
+        assert!(asked >= 10 && led >= 7, "{asked} and {led}");
+        assert!(most < 160_000, "the state is {most} bytes");
+    }
+}
+
 /// What a seat has at home: an outfit like no other's but for the top, which has the color of
 /// the last one's, and two places learnt.
 fn at_their_home(seat: u32) -> Kept {

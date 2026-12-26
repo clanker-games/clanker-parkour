@@ -5,7 +5,7 @@
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at};
 use parkour::race::trials;
-use parkour::{LEDGES, PHONE, SEATS, Start, Tuning, World};
+use parkour::{LEDGES, PHONE, SEATS, Start, Tuning, Welcome, World};
 
 #[path = "../tests/explore/follow.rs"]
 mod follow;
@@ -34,10 +34,10 @@ fn main() {
         world.draw_seat(0, &mut d);
         d.name_marks(&engine::buttons::Names::begin(World::ACTIONS, engine::Device::Keyboard));
         engine::parts::check_gpu::<World>(&d).expect("a frame a graphics card draws");
-        rasterize_at(&d, assets, World::CANVAS_SIZE, Overlay::Off).write_png(&format!("out/guide/{name}.png"), 2).expect("a picture");
+        rasterize_at(&d, assets, World::CANVAS_SIZE, Overlay::Off).write_png(format!("out/guide/{name}.png"), 2).expect("a picture");
     };
 
-    let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+    let mut world = World::new(1, Tuning { start, welcome: Welcome::Never, ..Tuning::default() });
     let key = |act: Act| Input { actions: act.bit(), ..Input::NONE };
     press(&mut world, Input { up: true, ..Input::NONE }, 30);
     press(&mut world, key(PHONE), 14);

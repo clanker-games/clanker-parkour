@@ -71,6 +71,9 @@ fn each_event(at: Vec3) -> Vec<Event> {
         Event::Grounded { seat },
         Event::GroundRuled { seat },
         Event::RaceLeft { seat },
+        Event::WayAsked { seat },
+        Event::WayEnded { seat, there: true },
+        Event::WayEnded { seat, there: false },
         Event::Raced { seat, steps: 600, best: true },
         Event::Raced { seat, steps: 600, best: false },
         // Of rounds of tag without the first seat, as it, as who was, and as another.

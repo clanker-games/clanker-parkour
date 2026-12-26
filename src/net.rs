@@ -171,9 +171,9 @@ impl Maker<'_> {
         }
         // Its edge is before it, and nothing between the two.
         let edges = self.ledges.near(b.ground(), 9.0).into_iter().filter_map(|id| self.ledges.get(id));
-        let edge = edges.filter(|ledge| ledge.stand && ledge.out.dot(ahead) < -0.7).map(|ledge| ledge.at(ledge.nearest(b.ground())));
+        let mut edge = edges.filter(|ledge| ledge.stand && ledge.out.dot(ahead) < -0.7).map(|ledge| ledge.at(ledge.nearest(b.ground())));
         let hands = |edge: Vec3| (edge - b).ground().length() < 9.0 && (edge.z - b.z).abs() < 3.0;
-        edge.filter(|edge| hands(*edge)).last().is_some_and(|edge| {
+        edge.rfind(|edge| hands(*edge)).is_some_and(|edge| {
             let far = (edge - a).ground().dot(ahead) - RUNNER.out - 1.0;
             far < 38.0 && self.passes(a, along(far), a.z + 6.0)
         })
@@ -287,7 +287,7 @@ pub fn toward(town: &Town, runner: &Runner, from: Vec3, to: Turn, on: u32) -> Wa
     let aim = if ground { ahead } else { off - runner.vel.ground() * 0.15 };
     let go = if aim.length() < 1.0 { Vec2::ZERO } else { aim.normalized() };
     let mut want = Want { go, ..Want::default() };
-    let tap = on % 10 == 0;
+    let tap = on.is_multiple_of(10);
     match to.by {
         By::Walk | By::Drop => {}
         By::Hop | By::Climb => {

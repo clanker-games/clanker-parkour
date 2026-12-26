@@ -43,8 +43,9 @@ const DOWN_BY_HANDS: (f32, f32) = (130.0, 3.0);
 const LEAP: (f32, f32) = (110.0, 1.0);
 const HOP: (f32, f32) = (70.0, 2.0);
 const DROP: (f32, f32) = (50.0, 1.0);
-/// How far down feet land safely.
-pub(crate) const FALLS: f32 = 56.0;
+/// How far down one is led to drop: a roll is asked for past 56, and one who runs off an edge
+/// goes up a little.
+pub(crate) const FALLS: f32 = 49.0;
 /// How much further a unit is in water, and along a wall.
 const WADES: f32 = 3.0;
 const TIGHT: f32 = 1.35;
@@ -153,9 +154,9 @@ impl Net {
                     net.links.push(to.len() as u32);
                     net.spots.push(Spot { at, cell, open: is >> 3 & 1 == 1, wet: is >> 4 & 1 == 1, back: is >> 5 & 1 == 1, walks: *walks });
                     let (links, more) = more.split_at_checked(usize::from(*others) * 2)?;
-                    for link in links.chunks_exact(2) {
-                        let next = near_cell(cell, (i32::from(link[0] >> 4) - 8, i32::from(link[0] & 15) - 8))?;
-                        to.push((next, u32::from(link[1] >> 3), *BYS.get(usize::from(link[1] & 7))?));
+                    for [aside, how] in links.as_chunks::<2>().0 {
+                        let next = near_cell(cell, (i32::from(aside >> 4) - 8, i32::from(aside & 15) - 8))?;
+                        to.push((next, u32::from(how >> 3), *BYS.get(usize::from(how & 7))?));
                     }
                     after = more;
                 }
@@ -220,6 +221,8 @@ impl Net {
     /// looked for ring by ring, no more than `most` of them.
     fn nearest(&self, at: Vec3, back: bool, high: f32, most: Option<i32>) -> Option<(f32, u32)> {
         let mut best: Option<(f32, u32)> = None;
+        // From outside of it, from its rim on.
+        let at = vec3(at.x.clamp(OVER.x, OVER.x + OVER.w - 1.0), at.y.clamp(OVER.y, OVER.y + OVER.h - 1.0), at.z);
         let (i, j) = (((at.x - OVER.x) / CELL).floor() as i32, ((at.y - OVER.y) / CELL).floor() as i32);
         for ring in 0..most.unwrap_or(ACROSS.max(DOWN)) {
             // No spot of this ring or of one further out is nearer than the best.
