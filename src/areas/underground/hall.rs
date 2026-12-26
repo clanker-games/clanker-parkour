@@ -17,6 +17,8 @@ const ROUND: f32 = 0.42;
 /// How far from the middle an arch's wall is, and how thick it is.
 const ARCH: f32 = 107.0;
 const THICK: f32 = 8.0;
+/// How wide and how high a door of the twin line is.
+const DOOR: (f32, f32) = (24.0, 27.0);
 /// How far from the middle a line's own tunnel begins.
 pub const OUT: f32 = 121.0;
 
@@ -27,6 +29,9 @@ pub const NIGHT: f32 = PI * 2.0 / 3.0;
 pub const WORKS: f32 = -FRAC_PI_2;
 pub const CIRCLE: f32 = -PI / 4.0;
 pub const GREEN: f32 = -PI * 3.0 / 4.0;
+/// The doors of the twin line, out of the hall and back into it.
+pub const TWIN: f32 = PI / 6.0;
+pub const TWIN_IN: f32 = -PI / 12.0;
 /// The way to the hole high in the wall that the circle line comes back by.
 pub const HOLE: f32 = PI * 5.0 / 6.0;
 
@@ -52,13 +57,24 @@ pub(super) fn build(works: &mut Works) {
         let mut panel = |low: f32, high: f32, paint: Color| {
             b.turned(middle + vec3(0.0, 0.0, low), vec3(THICK, wide, high - low), angle, paint);
         };
-        panel(-6.0, 12.0, paint::BRICK);
+        // The doors of the twin line go down to the floor.
+        panel(-6.0, if [2, 23].contains(&k) { -0.1 } else { 12.0 }, paint::BRICK);
         if [0, 6, 10].contains(&k) {
             // The way in from the stairs, and those the night and the circle line come back by.
             panel(12.0, GALLERY, paint::WHITE);
             panel(GALLERY + 28.0, WALLS + 6.0, paint::WHITE);
+        } else if [2, 23].contains(&k) {
+            panel(DOOR.1, WALLS + 6.0, paint::WHITE);
         } else {
             panel(12.0, WALLS + 6.0, paint::WHITE);
+        }
+        if [2, 23].contains(&k) {
+            let side = Vec2::from_angle(angle).perpendicular();
+            for hand in [-1.0, 1.0] {
+                let beside = (wide - DOOR.0) / 2.0;
+                let at = (middle.ground() + side * (hand * (DOOR.0 + beside) / 2.0)).at_height(-0.1);
+                b.turned(at, vec3(THICK, beside, DOOR.1 + 0.1), angle, paint::WHITE);
+            }
         }
         // A pillar at each seam.
         let seam = angle + PI / SIDES as f32;
@@ -81,11 +97,23 @@ pub(super) fn build(works: &mut Works) {
             }
         }
     }
-    // Where one waited.
-    for k in [1, 2, 23] {
-        let angle = TAU * k as f32 / SIDES as f32;
-        b.turned((Vec2::from_angle(angle) * (FAR - 5.0)).at_height(0.0), vec3(5.0, 19.0, 5.6), angle, paint::WOOD);
+    // The twin line has a door, and what is hung beside an arch is over it.
+    {
+        let mut b = b.from(Vec3::ZERO, TWIN);
+        b.seen(vec3(FAR - 0.4, 0.0, DOOR.1 + 5.0), vec3(0.6, 16.0, 26.0), paint::SAND);
+        b.seen(vec3(FAR - 0.6, 0.0, DOOR.1 + 7.0), vec3(0.6, 12.0, 22.0), paint::SLATE);
+        for z in [40.0, 50.0] {
+            b.plank(vec3(FAR - 1.0, -2.6, z - 2.6), vec3(FAR - 1.0, 2.6, z + 2.6), 0.5, 5.0, paint::WHITE).hard = false;
+        }
+        for side in [-1.0, 1.0] {
+            b.seen(vec3(FAR - 0.3, side * (DOOR.0 / 2.0 + 1.0), 0.0), vec3(0.8, 2.0, DOOR.1 + 2.0), paint::SAND);
+        }
+        b.seen(vec3(FAR - 0.3, 0.0, DOOR.1), vec3(0.8, DOOR.0, 2.0), paint::SAND);
+        b.plank(vec3(34.0, 0.0, 0.25), vec3(FAR, 0.0, 0.25), 5.0, 0.5, paint::SAND).hard = false;
     }
+    // Where one waited.
+    let angle = TAU / SIDES as f32;
+    b.turned((Vec2::from_angle(angle) * (FAR - 5.0)).at_height(0.0), vec3(5.0, 19.0, 5.6), angle, paint::WOOD);
     gallery(&mut b);
     // Over the heads of those who leap out of the walls.
     b.clock(vec3(0.0, 0.0, 80.0), 9.0, 16.0);
@@ -100,7 +128,7 @@ pub(super) fn map(works: &mut Works) {
     const REACH: f32 = 980.0;
     /// How far off the straight way from one place to another those between may be.
     const NEAR: f32 = 26.0;
-    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE, paint::BRICK, paint::LEAF, paint::ROAD]))
+    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE, paint::BRICK, paint::LEAF, paint::ROAD, paint::SAND]))
         .map(|(flow, color)| {
             let all: Vec<Vec2> = std::iter::once(flow.from.ground()).chain(flow.legs.iter().map(|leg| leg.1.ground())).collect();
             (straightened(&all, NEAR), color)

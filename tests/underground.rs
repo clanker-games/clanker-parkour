@@ -38,6 +38,16 @@ fn the_meshes_are_as_the_code_makes_them() {
 fn no_tunnel_runs_into_another_or_comes_near_the_day() {
     let cuts = underground::cuts();
     let all: Vec<(usize, usize, Cut)> = (cuts.iter().enumerate()).flat_map(|(line, cuts)| cuts.iter().enumerate().map(move |(k, cut)| (line, k, *cut))).collect();
+    // How far along its line each is: who goes round a tight bend is next to where they were.
+    let along: Vec<Vec<f32>> = (cuts.iter())
+        .map(|cuts| {
+            let steps = cuts.windows(2).scan(0.0, |far, two| {
+                *far += (two[1].at - two[0].at).length();
+                Some(*far)
+            });
+            std::iter::once(0.0).chain(steps).collect()
+        })
+        .collect();
     // All of them meet at the hall.
     let hall = |cut: &Cut| (cut.at - HALL).ground().length() < 190.0;
     // And one goes on at the wall another ends at.
@@ -48,7 +58,7 @@ fn no_tunnel_runs_into_another_or_comes_near_the_day() {
         // of a tunnel from the inside is lower.
         assert!(a.at.z + a.high < DEEP + 6.0, "line {line} is under nothing at {:?}", a.at);
         for (other, j, b) in &all {
-            if (line, k) >= (other, j) || line == other && k.abs_diff(*j) < 14 || line != other && (hall(a) && hall(b) || wall(a) && wall(b)) {
+            if (line, k) >= (other, j) || line == other && (along[*line][*k] - along[*line][*j]).abs() < 200.0 || line != other && (hall(a) && hall(b) || wall(a) && wall(b)) {
                 continue;
             }
             let apart = (a.at - b.at).ground().length() > a.half + b.half;
@@ -75,7 +85,7 @@ fn off(flow: &Flow, at: Vec3) -> f32 {
 fn all_of(name: &str, moves: &Moves) {
     let flow = line(name);
     let end = flow.legs.last().expect("it has some").1;
-    let within = |at: Vec3| at.z < DEEP && off(flow, at) < 74.0 && ((at - HALL).ground().length() > 124.0 || (at - flow.from).length() < 60.0);
+    let within = |at: Vec3| at.z < DEEP && off(flow, at) < 74.0 && ((at - HALL).ground().length() > 124.0 || (at - flow.from).length() < 44.0);
     // What is gone under, dived through or gone under feet first anyone does who knows how, and
     // the runners here do not: they are put behind it, to go on.
     let past: Vec<Vec3> = flow.legs.iter().filter(|leg| matches!(leg.0, Go::Under | Go::Dive | Go::Bar)).map(|leg| leg.1).collect();
@@ -118,6 +128,7 @@ all! {
     no_one_who_runs_is_held_on_the_circle_line no_one_who_sprints_is_held_on_the_circle_line "the circle line"
     no_one_who_runs_is_held_on_the_green_line no_one_who_sprints_is_held_on_the_green_line "the green line"
     no_one_who_runs_is_held_on_the_freight_line no_one_who_sprints_is_held_on_the_freight_line "the freight line"
+    no_one_who_runs_is_held_on_the_twin_line no_one_who_sprints_is_held_on_the_twin_line "the twin line"
 }
 
 #[test]

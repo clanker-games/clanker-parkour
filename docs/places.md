@@ -40,7 +40,7 @@ To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins 
 | `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. From the flat stone to the column, 7.6 m, and over the gorge, 8 m. Over its wide end, 8 m and up |
 | `garage` | A round parking garage, one ramp that winds four times round a hole up to an open top, 28 m across and 12 up, and a lane round its foot. Beside it the lanes to go from wall to wall in, below | Round car parks with a hole in the middle, as under the towers of Marina City in Chicago: from general knowledge, nothing was read for it | Over a corner of the hole, on the top. Straight over the hole, some 8 m and 1.5 down. The same back, 1.5 up |
 
-Under it all is the underground, `start = "underground"`: a hall and seven lines to race along, `docs/underground.md`.
+Under it all is the underground, `start = "underground"`: a hall and eight lines to race along, `docs/underground.md`.
 
 **Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, a gangway from the flats to the quay, and three houses north of the old town whose roofs lead from it to the long lane. The broken bridge between the hill and the old town is one more, for those who can.
 

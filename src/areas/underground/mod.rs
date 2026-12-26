@@ -26,6 +26,7 @@ mod orange;
 mod red;
 mod station;
 mod teal;
+mod twin;
 
 /// All that is lower than this is the underground, and nothing else is.
 pub const DEEP: f32 = -25.0;
@@ -135,6 +136,7 @@ fn works() -> &'static Works {
         red::build(&mut works);
         let end = green::build(&mut works);
         freight::build(&mut works, end);
+        twin::build(&mut works);
         hall::map(&mut works);
         works
     })
