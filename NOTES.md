@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.5 · 2026-12-26
+
+## Gameplay
+
 - Races: press F, or the right stick on a gamepad, to plant a flag, run anywhere, and press it again to plant the second. That is a race, by any route you like, and your friends see it and can try to beat your time.
 - The best run goes along as a pale runner beside whoever tries it, and so does the next one ahead of you.
 - E, or X on a gamepad, at a flag puts you on the mark, and again for another go, at once. The clock starts when you do.
@@ -31,10 +39,6 @@ v0.3, dated today, and commits nothing. -->
 - Fall further than any roll can save, and your runner goes flat in the air with arms and legs flailing. Only grabbing something helps from there, and the hint no longer tells you to roll.
 - A few very long falls used to end on your feet without a scratch. They don't any more.
 - Landing is a soft, low thud on every kind of ground, and a foot on a wall or a hand on a bar no longer clicks.
-
-## Interface
-
-## Fixes
 
 # v0.4 · 2026-12-25
 
