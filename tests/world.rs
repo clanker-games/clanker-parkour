@@ -85,6 +85,20 @@ fn the_runner_shows_from_behind_and_every_frame_is_drawn_on_the_gpu() {
     }
 }
 
+/// What `cargo sim` and `cargo play` hold each frame to, which `check_gpu` does not: that a block
+/// has a size, for one.
+#[test]
+fn the_first_frames_from_every_start_pass_the_engines_own_check() {
+    for (name, start) in Start::ALL {
+        let run = run(start, "up:20");
+        let mut runner = run.runner();
+        for frame in [0, 1, run.end()] {
+            runner.run_to(frame);
+            check_runner(&runner).unwrap_or_else(|why| panic!("{name}, frame {frame}: {why}"));
+        }
+    }
+}
+
 #[test]
 fn the_view_changes_nothing_but_the_picture() {
     let play = |view: View| {
