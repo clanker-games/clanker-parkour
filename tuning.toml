@@ -80,12 +80,13 @@ wall_kick_height = 8.0   # units that rises
 wall_most = 24.0         # and never higher than this over where feet last stood
 
 # On a bar
-swing_length = 12.0      # units: a longer swing is slower
-swing_gravity = 100.0    # units a second squared, on a bar
-swing_pump = 34.0        # what the stick adds, held the way it swings
-swing_rest = 0.985       # what is left of the speed each step with nothing held
+swing_length = 8.0       # units: a longer swing is slower. 8 is how far under the hands the
+                         # middle of the body is, so it leaves as fast as it is seen to go
+swing_gravity = 150.0    # units a second squared, on a bar
+swing_pump = 51.0        # what the stick adds, held the way it swings
+swing_rest = 0.978       # what is left of the speed each step with nothing held
 swing_most = 1.4         # radians, the furthest out it goes
-swing_kick = 18.0        # units a second that letting go adds
+swing_kick = 24.0        # units a second that letting go adds
 swing_wait = 24          # steps a press waits for the swing to go the stick's way
 
 # Under low things and along the ground, with drop pressed at a run

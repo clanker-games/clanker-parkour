@@ -12,6 +12,8 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - A new run, sprint and walk: feet under your hips, arms that drive straight ahead, and shoulders that stay square. Everyone has it from the start. The run from before is still there, as Light, on the last row of the mirror at home, and you see each as you choose. Friends see yours, it is kept with your outfit, your pale runner has it in races, and neither is any faster.
+- Bars swing half as fast again, and letting go throws you about half a meter further.
+- Let go of a bar late, and you catch the next one and swing on, where you often ended up on top of it.
 
 ## Interface
 
