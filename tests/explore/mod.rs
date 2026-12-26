@@ -8,6 +8,8 @@
 //! is no faster than the run.
 
 pub mod flows;
+#[allow(dead_code)]
+pub mod hands;
 
 use std::collections::BTreeMap;
 

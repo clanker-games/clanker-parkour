@@ -5,13 +5,14 @@
 use engine::prelude::*;
 use engine::parts::check_gpu;
 use parkour::areas::underground::{self, Cut, DEEP, GATES, HALL};
-use parkour::areas::{Area, Flow, Go};
+use parkour::areas::{Area, Flow, Go, Level};
 use parkour::runner::{Mode, Moves, RUNNER, Runner, Want};
 use parkour::town::{Form, Part, paint, town};
 use parkour::{SEATS, Start, Tuning, World};
 
 #[allow(dead_code)]
 mod explore;
+use explore::hands::{by_hand, plans};
 use explore::{Found, explore_in};
 
 fn run() -> Moves {
@@ -97,9 +98,12 @@ fn all_of(name: &str, moves: &Moves) {
         assert!(!from.is_empty(), "{name}: no one gets to {before:?}, before what is gone under, of {} places", found.places.len());
         from.into_iter().for_each(|at| found.ways[at].push(k as u32 + 1));
     }
+    // One who strays into the tunnel of another line that runs beside it is that line's to look
+    // at: of it there is only a part here, and maybe not the way back.
+    let others = |at: Vec3| off(flow, at) > 40.0 && lines().any(|other| other.name != name && off(other, at) < off(flow, at));
     let holds = |found: &Found| -> Vec<Vec3> {
         let back = found.lead_to(&[flow.from, end]);
-        found.places.iter().zip(back).filter(|(at, back)| !back && within(**at)).map(|(at, _)| *at).collect()
+        found.places.iter().zip(back).filter(|(at, back)| !back && within(**at) && !others(**at)).map(|(at, _)| *at).collect()
     };
     assert_eq!(found.stuck, [], "{name}: held by nothing they can let go of");
     assert_eq!(holds(&found), [], "{name}: no way on and none back, of {}", found.places.len());
@@ -292,4 +296,39 @@ fn a_strip_lies_along_the_edge_of_every_trench() {
         }
     }
     assert!(edges > 40, "{edges}");
+}
+
+/// Of hands that are two steps early or late, two times in three, nearly none slip on an easy line,
+/// and on no move of a hard one or a wild one more than they should.
+#[test]
+fn no_one_move_trips_a_good_hand_far_more_than_its_line_does() {
+    const RUNS: usize = 80;
+    let town = town();
+    let moves = &Tuning::default().moves;
+    let told = |flow: &'static Flow| {
+        let (plans, _) = plans(town, moves, flow);
+        let mut fell = vec![0; plans.len()];
+        let mut rng = Rng::new(3);
+        for _ in 0..RUNS {
+            by_hand((town, moves, flow), &plans, 2.0, &mut rng, |k, _, _| {
+                fell[k] += 1;
+                plans.get(k + 1).map_or_else(|| plans[0].from.clone(), |plan| plan.from.clone())
+            });
+        }
+        let most = match flow.level {
+            Level::Easy => 2,
+            Level::Hard => 20,
+            Level::Wild => 50,
+        };
+        for (k, fell) in fell.iter().enumerate() {
+            assert!(fell * 100 <= most * RUNS, "{} leg {k} {:?}: {fell} of {RUNS} fall", flow.name, flow.legs[k].0);
+        }
+        fell.iter().sum::<usize>()
+    };
+    let all: Vec<(Level, usize)> = std::thread::scope(|scope| {
+        let all: Vec<_> = lines().map(|flow| scope.spawn(move || (flow.level, told(flow)))).collect();
+        all.into_iter().map(|one| one.join().expect("a line")).collect()
+    });
+    let of = |level: Level| all.iter().filter(|one| one.0 == level).map(|one| one.1).sum::<usize>();
+    assert!(of(Level::Easy) < 4 && of(Level::Wild) > RUNS, "{all:?}");
 }

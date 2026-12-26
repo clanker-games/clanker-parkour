@@ -100,7 +100,7 @@ pub(super) fn build(works: &mut Works) {
     c.size(hall::SIZE);
     c.go(40.0);
     c.leg(Go::Run, vec3(-10.0, 0.0, 0.0));
-    c.hole(30.0, 10.0, 8.5);
+    c.hole(30.0, 7.0, 11.5);
     c.leg(Go::Dive, vec3(78.0, 0.0, 0.0));
     c.go(110.0);
 
@@ -108,7 +108,7 @@ pub(super) fn build(works: &mut Works) {
     c.size(WIDE);
     c.go(20.0);
     c.leg(Go::Run, vec3(-8.0, 0.0, 0.0));
-    c.pipes(&[38.0, 66.0, 94.0], 126.0);
+    c.pipes(&[38.0, 72.0, 108.0], 126.0);
     c.go(60.0);
     c.size(hall::SIZE);
     c.leg(Go::Run, Vec3::ZERO);

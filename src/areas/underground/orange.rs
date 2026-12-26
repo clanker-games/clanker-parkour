@@ -34,7 +34,7 @@ pub(super) fn build(works: &mut Works) {
     o.leg(Go::Run, vec3(6.0, 0.0, 0.0));
 
     // Through the boards that close it, and under a pipe.
-    o.hole(52.0, 10.0, 8.5);
+    o.hole(52.0, 7.0, 11.5);
     o.leg(Go::Dive, vec3(98.0, 0.0, 0.0));
     o.pipe(156.0, 7.0, 16.0);
     o.leg(Go::Bar, vec3(186.0, 0.0, 0.0));
@@ -94,7 +94,7 @@ pub(super) fn build(works: &mut Works) {
     // Through the last boards, and in.
     o.go(10.0);
     o.leg(Go::Run, Vec3::ZERO);
-    o.hole(52.0, 10.0, 8.5);
+    o.hole(52.0, 7.0, 11.5);
     o.leg(Go::Dive, vec3(98.0, 0.0, 0.0));
     o.go(110.0);
     o.size(STATION);

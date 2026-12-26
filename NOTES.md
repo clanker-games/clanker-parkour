@@ -21,6 +21,7 @@ v0.3, dated today, and commits nothing. -->
 - Eight new races down there. Green line is the short one, out and back past your friends, and Gold line goes over a train and through a closed station: both are easy. Teal line is flooded, Orange line is still being dug, and Circle line goes right round under the city in more than a minute: those want a sprint. Twin line is for racing side by side: two lanes with a low wall between them, one quick and hard and one slow and safe, and you can swap in the bends. Night line, over a black lake and up between two walls, is a wild one. So is Freight line, along the roofs of old trains in their yard, but each of its hard jumps has a slower way beside it, so nobody is left behind: its doors are at the far end of the green tunnel. The marks by each arch say how hard it is, and the map by the gold arch shows where they all go.
 - Down there your steps ring off the walls, old lamps hum, water drips, and now and then a train goes by far away.
 - A yellow strip marks the edge of every gap in the tunnels, so you see it from the bend before.
+- A friend who runs right behind you no longer fills your view.
 
 ## Interface
 

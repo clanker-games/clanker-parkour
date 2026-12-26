@@ -54,4 +54,27 @@ None of it the owner's word.
 
 From the hall a frame has about half the parts of one from the street. Drawn by one thread and no graphics card at 640x360, as a browser without one does it, 32 places along the lines take 23 ms in the middle and 36 at most, where the island takes 23 to 45. Of that the lamps are 6 ms, and nearly all of it is the nearest few: with the nearest 8 alone it is half a millisecond less, so all 26 stay. By a graphics card 32 lamps add 0.2 to 0.3 ms on a strong one, the engine's own numbers.
 
+## How it goes for hands that are early and late
+
+`cargo run --release --example hands -- 60` runs each line sixty times over for three kinds of hands. Each press is meant for the middle of the time it may come in and comes off that by chance, two times in three by no more than 33 ms, 67 ms or 100 ms. After a fall they take the quickest way back up. Of a hundred runs with no fall, and how long a run takes in the middle, in seconds:
+
+| Line | Mark | 33 ms | 67 ms | 100 ms | None off, 33, 67 and 100 ms |
+|---|---|---|---|---|---|
+| Green | easy | 100 | 100 | 96 | 18.3, 18.3, 18.3, 18.7 |
+| Gold | easy | 100 | 90 | 51 | 38.7, 38.2, 38.2, 38.5 |
+| Orange | hard | 96 | 40 | 1 | 28.9, 28.9, 31.2, 38.6 |
+| Teal | hard | 93 | 38 | 1 | 32.0, 32.0, 35.6, 41.2 |
+| Twin, the quick side | hard | 90 | 26 | 1 | 29.9, 30.2, 35.9, 41.0 |
+| Circle | hard | 75 | 3 | 0 | 68.9, 70.2, 84.3, 90.9 |
+| Freight | wild | 36 | 8 | 1 | 36.2, 39.9, 45.0, 49.5 |
+| Night | wild | 36 | 13 | 0 | 29.3, 32.7, 39.7, 46.5 |
+
+- **The marks are right.** Move for move the hard lines are alike, and the circle line is worse only for being twice as long.
+- **A fall costs 1 to 7 seconds**, and 7 to 10 in the lake of the night line, where the way out is back up by the rungs. That is the dearest of them, and what a wild line may cost.
+- **Two things were far worse than the rest of their lines, and were changed on 2026-12-26.** Of the three pipes in a row on the circle and the twin line half of the good hands fell: with the longer throw of the new bars one had to let go within 2 steps of the right one. They are 34 and 36 apart now and not 28, and there are 18 steps for it. The holes that one dives through on the hard lines were 8.5 high, and up to half fell there: their foot is 3 lower now, so they are 11.5 high, and 1 in 100 does. The one on the freight line, a wild one, is as it was.
+- **Eight at once** are not in each other's way. Bodies do not meet, all stand on the one mark, and each has a clock that starts as they set off, so no place is better. One thing was: a friend right behind a runner stood between them and the eye that is 40 behind, and hid the way ahead. Such a one is not drawn now, `blocks` in `src/lib.rs`.
+- `tests/underground.rs` holds the lines to it: no move trips more than 2 in 100 good hands on an easy line, 20 on a hard one and 50 on a wild one.
+
+These are numbers and not a feeling. The simulated hand knows the way, sees each edge in time, and never loses its nerve.
+
 **Not checked:** how it feels, whether a line is as hard as it says to a hand and an eye, whether it is too dark or too bright on a real screen, and how it runs in a real browser or on a weak computer's own graphics: nothing here has a graphics card, and no browser was opened.

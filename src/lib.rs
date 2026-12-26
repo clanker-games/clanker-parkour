@@ -513,6 +513,17 @@ impl Seat {
     }
 }
 
+/// Whether one with their feet at `feet` stands between an eye behind a runner and that one's
+/// `head`, near enough to the eye to hide what is ahead.
+pub fn blocks(camera: &Camera3, head: Vec3, feet: Vec3) -> bool {
+    let way = head - camera.from;
+    let long = way.length();
+    let body = feet + vec3(0.0, 0.0, 9.0) - camera.from;
+    let along = body.dot(way) / long;
+    // As long as they are not beside the runner, who is seen past them then.
+    (-4.0..(long - 5.0).min(24.0)).contains(&along) && (body.ground() - way.ground() * (along / long)).length() < 7.0 && (body - way * (along / long)).length() < 13.0
+}
+
 impl World {
     pub fn seat(&self, seat: usize) -> Option<&Seat> {
         self.seats.get(seat)?.as_ref()
@@ -572,6 +583,10 @@ impl World {
             // Nor does a friend stand between them and the eye that looks out of it.
             let near = (player.runner.pos + vec3(0.0, 0.0, 8.0) - camera.from).length() < 17.0;
             if near && other != index && own.is_some_and(|own| menu::before_the_mirror(own).is_some()) {
+                continue;
+            }
+            // Nor one who runs right behind them, whose back would be all that they see.
+            if other != index && own.is_some_and(|own| own.view == View::Behind && blocks(camera, own.head(), player.runner.pos)) {
                 continue;
             }
             let whole = other != index || player.view == View::Behind;

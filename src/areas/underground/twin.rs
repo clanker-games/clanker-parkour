@@ -83,7 +83,7 @@ pub(super) fn build(works: &mut Works) {
     t.leg(Go::Run, vec3(-30.0, -SIDE, 0.0));
     t.leg(Go::Run, vec3(-8.0, -SIDE, 0.0));
     t.strip(126.0, 1.0, 3);
-    for x in [38.0, 66.0, 94.0] {
+    for x in [38.0, 72.0, 108.0] {
         t.b().plank(vec3(x, -WIDE.half - 1.0, 22.0), vec3(x, -1.0, 22.0), 1.6, 1.6, paint::GOLD);
     }
     t.under(Under::Trench(DEEP, true));
@@ -202,8 +202,8 @@ impl Dig<'_> {
     /// Boards across a side with a hole in them to dive through.
     fn side_hole(&mut self, x: f32, y: f32) {
         const HALF: f32 = 11.0;
-        const FOOT: f32 = 10.0;
-        const HIGH: f32 = 8.5;
+        const FOOT: f32 = 7.0;
+        const HIGH: f32 = 11.5;
         let color = self.look.paint;
         let mut b = self.b();
         let beside = (ROOM + 1.0) / 2.0 - HALF;

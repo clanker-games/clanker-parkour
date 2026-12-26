@@ -108,3 +108,30 @@ fn from_every_start_a_runner_stands_on_something() {
         }
     }
 }
+
+/// The eye is 40 behind a runner, where friends who follow them are: one right in front of it is
+/// not drawn, and all others are.
+#[test]
+fn a_friend_right_behind_one_does_not_hide_what_is_ahead() {
+    let mut world = World::new(1, Tuning { start: Start::Underground, ..Tuning::default() });
+    let own = world.seats[0].as_ref().unwrap();
+    let (feet, way) = (own.runner.pos, Vec2::from_angle(own.heading));
+    let mut drawn = |ahead: f32, aside: f32| {
+        for (seat, other) in world.seats.iter_mut().enumerate().skip(1) {
+            let at = if seat == 1 { way * ahead + way.perpendicular() * aside } else { way * 500.0 };
+            let other = other.as_mut().unwrap();
+            (other.here, other.runner.pos) = (true, feet + at.at_height(0.0));
+        }
+        let camera = world.seats[0].as_ref().unwrap().camera(&world.tuning);
+        let mut d = DrawList::new();
+        world.draw_scene(&camera, 0, &mut d);
+        d.end_scene();
+        d.commands().len()
+    };
+    let (all, hidden) = (drawn(60.0, 0.0), drawn(-28.0, 0.0));
+    assert!(hidden < all, "{hidden} of {all}");
+    assert_eq!(drawn(-26.0, 4.0), hidden);
+    for (ahead, aside) in [(-28.0, 12.0), (-28.0, -12.0), (-9.0, 0.0), (10.0, 0.0), (0.0, 9.0)] {
+        assert_eq!(drawn(ahead, aside), all, "{ahead}, {aside}");
+    }
+}
