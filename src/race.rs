@@ -257,7 +257,7 @@ struct Asks {
 /// The lines as races. The flags stand where who runs along the ground instead of the line loses
 /// more by going up to them than the line takes, which `tests/trials.rs` holds each to, and where
 /// no flags do that the ground is out of bounds.
-const ASKS_OF: [Asks; 20] = [
+const ASKS_OF: [Asks; 21] = [
     Asks { name: "down over the white houses", title: "White houses", by: &[1], no_ground: false },
     Asks { name: "over the market", title: "Over the market", by: &[1, 3], no_ground: false },
     Asks { name: "over the tall houses and down to the street", title: "Tall houses", by: &[2, 5], no_ground: false },
@@ -278,6 +278,7 @@ const ASKS_OF: [Asks; 20] = [
     Asks { name: "the night line", title: "Night line", by: &[6, 21], no_ground: false },
     Asks { name: "the circle line", title: "Circle line", by: &[24, 39], no_ground: false },
     Asks { name: "the green line", title: "Green line", by: &[10, 15], no_ground: false },
+    Asks { name: "the freight line", title: "Freight line", by: &[12, 30], no_ground: false },
 ];
 
 /// The races of the island's own, the easiest first.

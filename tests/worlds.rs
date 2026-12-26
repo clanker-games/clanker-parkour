@@ -448,7 +448,7 @@ fn a_world_as_full_as_can_be_is_small_enough() {
             races.take(Course::Planted(id as u32), made_up(who, id % trials().len(), 400 + who));
         }
     }
-    assert_eq!(races.summary(), "64 races, 1344 times");
+    assert_eq!(races.summary(), "64 races, 1360 times");
     let size: usize = races.boards.iter().flat_map(|board| &board.runs).map(|run| run.track.size()).sum();
     assert!(size <= KEPT, "{size}");
     // The best is kept whole of every one.

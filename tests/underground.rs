@@ -40,12 +40,15 @@ fn no_tunnel_runs_into_another_or_comes_near_the_day() {
     let all: Vec<(usize, usize, Cut)> = (cuts.iter().enumerate()).flat_map(|(line, cuts)| cuts.iter().enumerate().map(move |(k, cut)| (line, k, *cut))).collect();
     // All of them meet at the hall.
     let hall = |cut: &Cut| (cut.at - HALL).ground().length() < 190.0;
+    // And one goes on at the wall another ends at.
+    let on = line(FAR_OFF).from;
+    let wall = |cut: &Cut| (cut.at - on).ground().length() < 130.0;
     for (line, k, a) in &all {
         // The bed of the sea and what the city stands on go down to 24 under it, and what is seen
         // of a tunnel from the inside is lower.
         assert!(a.at.z + a.high < DEEP + 6.0, "line {line} is under nothing at {:?}", a.at);
         for (other, j, b) in &all {
-            if (line, k) >= (other, j) || line == other && k.abs_diff(*j) < 14 || line != other && hall(a) && hall(b) {
+            if (line, k) >= (other, j) || line == other && k.abs_diff(*j) < 14 || line != other && (hall(a) && hall(b) || wall(a) && wall(b)) {
                 continue;
             }
             let apart = (a.at - b.at).ground().length() > a.half + b.half;
@@ -114,6 +117,7 @@ all! {
     no_one_who_runs_is_held_on_the_night_line no_one_who_sprints_is_held_on_the_night_line "the night line"
     no_one_who_runs_is_held_on_the_circle_line no_one_who_sprints_is_held_on_the_circle_line "the circle line"
     no_one_who_runs_is_held_on_the_green_line no_one_who_sprints_is_held_on_the_green_line "the green line"
+    no_one_who_runs_is_held_on_the_freight_line no_one_who_sprints_is_held_on_the_freight_line "the freight line"
 }
 
 #[test]
@@ -127,9 +131,26 @@ fn no_one_is_held_in_the_hall() {
         let held: Vec<Vec3> = found.places.iter().zip(back).filter(|(at, back)| !back && within(**at)).map(|(at, _)| *at).collect();
         assert_eq!((&found.stuck, held), (&Vec::new(), Vec::new()), "of {}", found.places.len());
         assert!(found.reached(gate.foot()), "no way to the stairs");
-        for flow in lines() {
+        for flow in lines().filter(|flow| flow.name != FAR_OFF) {
             assert!(found.reached(flow.from), "no way to where {} begins", flow.name);
         }
+    }
+}
+
+/// The one that begins at the end of another, and ends there.
+const FAR_OFF: &str = "the freight line";
+
+#[test]
+fn from_the_end_of_the_green_line_one_gets_to_the_freight_line_and_back_from_it() {
+    let (green, freight) = (line("the green line"), line(FAR_OFF));
+    let turn = green.legs[11].1;
+    let end = freight.legs.last().expect("it has some").1;
+    let within = |at: Vec3| at.z < DEEP && (at - turn).ground().length() < 100.0;
+    for moves in [run(), Tuning::default().moves] {
+        let found = explore_in(town(), &moves, &[turn], None, within);
+        assert!(found.reached(freight.from), "no way to where it begins, of {}", found.places.len());
+        let back = explore_in(town(), &moves, &[end], None, within);
+        assert!(back.reached(turn), "no way back, of {}", back.places.len());
     }
 }
 

@@ -4,9 +4,9 @@ The owner's idea, 2026-12-25: "lets also build "the underground" with some old t
 
 ## What it is
 
-Under the street is an old round station, the hall, and lines go out from it to stations no train has come to for years. On the island one looks for one's own way. Down here the way is laid, in one tunnel, and what counts is how well it is taken. Each line is a race of the island's own (`docs/races.md`), so it is on the phone's list with its best times and its pale runners, and begins in the hall.
+Under the street is an old round station, the hall, and lines go out from it to stations no train has come to for years. On the island one looks for one's own way. Down here the way is laid, in one tunnel, and what counts is how well it is taken. Each line is a race of the island's own (`docs/races.md`), so it is on the phone's list with its best times and its pale runners, and all but the freight line begin in the hall.
 
-**Down** it is by stairs through a hole in the ground, with a blue sign with an arrow down at each: by the home, at the west end of the street, on the quay of the harbor and beside the road to the garage. The one by the home goes to the hall, and the others to the ends of the gold, the teal and the orange line, so who has finished one of those is up in the day. The other three come back to the hall. `start = "underground"` in `tuning.toml` begins in the hall.
+**Down** it is by stairs through a hole in the ground, with a blue sign with an arrow down at each: by the home, at the west end of the street, on the quay of the harbor and beside the road to the garage. The one by the home goes to the hall, and the others to the ends of the gold, the teal and the orange line, so who has finished one of those is up in the day. Three come back to the hall, and the freight line to its own beginning. `start = "underground"` in `tuning.toml` begins in the hall.
 
 | Line | Kind | A clean run | What is on it | Ends |
 |---|---|---|---|---|
@@ -15,6 +15,7 @@ Under the street is an old round station, the hall, and lines go out from it to 
 | Orange line | hard, a sprint | 29 s | The one still dug at. Head first through a hole in the boards, under a pipe feet first, a leap and at once a slide, boards along a wall, up a scaffold and off it with a roll, wall to wall, a hole again | the road to the garage |
 | Circle line | hard, a sprint | 68 s | The long one, round under the harbor and the sea to the west and back. Over, under and over, blocks over a pit, boards along one wall and then the other, a depot of flooded trains, a hole to dive through, three pipes, a gap and a pipe feet first, wall to wall up a floor, and out of a hole high in the hall's wall | the middle of the hall |
 | Green line | easy, at a run too | 18 s, and 24 with no sprint | The short one, for one go after another. Out on the right of a low wall, round its end and back on the other side, so who is ahead meets who is behind: low walls, two holes to leap both ways, two shutters | the hall, where it begins |
+| Freight line | wild | 35 s | The one behind the others: it begins and ends at doors in the far end of the green line. Under a wagon across the way, over three posts in water with a dry strip beside them, head first through a hole, along the roofs of three rows of old cars, a gap, and up a floor from wall to wall | beside where it begins |
 | Night line | wild | 28 s | The deep one. Off a shaft with a roll, from pillar to pillar over a black lake, a beam 5 wide, boards along a wall, three floors up from wall to wall, and out of a hole high in the hall's own wall | the middle of the hall |
 
 Times are of a sprint. A clean run is what the runner of `tests/areas.rs` takes, which presses at the right step each time. No person has run one.
@@ -27,7 +28,7 @@ None of it the owner's word.
 
 - **The way over is the quick way.** Where one can fall off, what is below is slower: crates to climb beside the train on the gold line, water and a climb out on the teal and night ones, a pit under the scaffold. No fall ends a run and nothing is a dead end.
 - **Hard means a sprint.** The first leap of the teal and the orange line is not made at a run, as with every hard line of the island. The way round it is through the trench.
-- **Options are few:** over a thing or through what is under it. The circle line alone has a second way at two places: a strip along the wall, where no one falls, with crates to get over that cost more than the leaps.
+- **Options are few:** over a thing or through what is under it. The circle line has a second way at two places: a strip along the wall, where no one falls, with crates to get over that cost more than the leaps. The freight line has one at two as well: the same beside its posts, and in the yard the two rows of roofs on the right, with shorter gaps and a low thing to go over on each.
 - **Two middle flags on each**, so that no one cuts a line short over the street or back through the hall. A search for the quickest way by the holes and trenches takes 8 to 11 hundredths longer than the line, `docs/races.md`, and that one is never slow and never wrong.
 - **Light.** The sun does not come down. Lamps hang every 10 m or so, a color for each line, and the nearest 26 are lit.
 - **Sound.** One hears feet and the radio, and nothing of the sea or the birds. No sound of its own was made for it.
@@ -37,7 +38,7 @@ None of it the owner's word.
 `src/areas/underground/`, a part of the one island and under it: all of it is lower than `DEEP`, 25 under the ground, which nothing else is, and that alone says which of the two an eye, a foot or a time is in.
 
 - `dig.rs` is how a line is written: a `Dig` goes on from where it is, `go`, `slope`, `bend`, `step`, says how wide it is, `size`, and what is under the feet, `under`, and sets things in the way as it goes, `gap`, `low`, `car`, `bar`, `panels`, `shutter`, `hole`, `pipe`, `scaffold`, `lane`. `leg` says what the next move is and where it ends, and `race` makes the legs so far a line. Lamps, posters and rails come by themselves.
-- `hall.rs` is the hall, `gate.rs` the stairs, and `gold.rs`, `teal.rs`, `orange.rs`, `night.rs`, `red.rs`, the circle line, and `green.rs` a line each. A line more is a file more, an arch in `hall.rs`, where there is no room left for one more, a color in its map and a title and its middle flags in `ASKS_OF` of `src/race.rs`.
+- `hall.rs` is the hall, `gate.rs` the stairs, and `gold.rs`, `teal.rs`, `orange.rs`, `night.rs`, `red.rs`, the circle line, `green.rs` and `freight.rs` a line each. A line more is a file more, a way in, for which the hall has no room left, a color in the hall's map and a title and its middle flags in `ASKS_OF` of `src/race.rs`.
 - The tunnels are meshes, `assets/tunnels.mesh`, written by `cargo run -q --release --example shapes`. A mesh has 256 corners at the most, so they are in pieces.
 - `cargo run -q --release --example plan -- gold` prints each leg of a line and where on the island it is, and `--example flown -- "the gold line" 8` runs it. `--example ride -- "Gold line"` is what a player sees of it, with eight on it.
 - Water in a trench is a pool of its own. Whether feet are in water is asked with their height, `areas::in_water`, since the harbor is over a part of the teal line.

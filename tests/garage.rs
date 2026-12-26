@@ -291,7 +291,7 @@ fn its_land_joins_the_island_with_no_water_between() {
     }
     assert!(wet(vec2(north.x - 5.0, -700.0)) && wet(vec2(200.0, north.y - 5.0)) && wet(vec2(north.x + north.w + 5.0, -700.0)));
     // No water is drawn over land but in the canal, which is dug, and no foam where the two meet.
-    for part in town().parts.iter().filter(|part| part.tag.0 == "water") {
+    for part in town().parts.iter().filter(|part| part.tag.0 == "water" && part.at.z > underground::DEEP) {
         let parkour::town::Form::Block { size } = part.form else { continue };
         let (low, high) = (part.at - size * 0.5, part.at + size * 0.5);
         let over = |land: Rect| low.x.max(land.x) < high.x.min(land.x + land.w) - 0.1 && low.y.max(land.y) < high.y.min(land.y + land.h) - 0.1;

@@ -98,9 +98,9 @@ pub(super) fn map(works: &mut Works) {
     const REACH: f32 = 980.0;
     /// How far off the straight way from one place to another those between may be.
     const NEAR: f32 = 26.0;
-    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE, paint::BRICK, paint::LEAF]))
+    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE, paint::BRICK, paint::LEAF, paint::ROAD]))
         .map(|(flow, color)| {
-            let all: Vec<Vec2> = std::iter::once(HALL.ground()).chain(flow.legs.iter().map(|leg| leg.1.ground())).collect();
+            let all: Vec<Vec2> = std::iter::once(flow.from.ground()).chain(flow.legs.iter().map(|leg| leg.1.ground())).collect();
             (straightened(&all, NEAR), color)
         })
         .collect();

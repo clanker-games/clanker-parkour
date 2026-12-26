@@ -11,7 +11,7 @@ The owner's idea, 2026-12-25: "allowing someone to put a flag in 1 spot and then
 - **Beside whoever tries** go the best run and the run just ahead of their own, as pale runners. They touch nothing and are in no one's way.
 - `flag` in a race leaves it. `flag` twice at one's own flags takes them up. `home` leaves a race too.
 - **The phone** has a second page, `ledges`, Tab, with every race and its best time. A button on one goes to its mark, from anywhere.
-- **The twenty long lines** of the island, `b.flow` in its areas, fourteen that are painted on it and the six of the underground, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
+- **The twenty-one long lines** of the island, `b.flow` in its areas, fourteen that are painted on it and the seven of the underground, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
 
 ## Middle flags, and no ground
 
@@ -52,6 +52,7 @@ A runner who knows every way ran each along the ground instead of its line: at a
 | Orange line | 0.71, over the street | two flags | 1.10, through its trenches and the pit |
 | Circle line | 0.02, back up into the hole it ends by | two flags | 1.11, through its trenches |
 | Green line | 0.02, across the hall | two flags, where it turns and on the way back, since going back on the side one came by was as quick | 1.09, through its two holes |
+| Freight line | 0.05, from door to door | two flags, before the yard and after it | 1.09, by the dry strip and between the cars |
 | Night line | 0.02, back out of the hall's wall | two flags, one on a pillar that no one gets up on from below | none found |
 
 - **The ground is out of bounds only where no two flags were enough**: low boxes and boulders cost one who runs beside them nothing to get up on.
@@ -102,7 +103,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 
 ## What is checked
 
-- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twenty trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
+- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twenty-one trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
 - There too: a middle flag missed, gone back for and gone by, in any order, the three there may be, a run that never touched the ground and may forbid it, one that did and may not, and a friend who comes down and is back on the mark.
 - `tests/trials.rs`: that each trial's line goes by its flags and keeps off the ground where it has to, the easy ones at a run too, and that nothing along the ground is as fast. Up the wall stair is a test of its own that takes three minutes, `-- --ignored`: run it after a change to the garage, its walls or the moves.
 - `tests/together.rs`, `eight_friends_come_down_where_the_ground_is_forbidden_and_are_back_on_the_mark`: eight simulated players over a late link.

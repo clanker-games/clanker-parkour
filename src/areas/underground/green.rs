@@ -22,8 +22,13 @@ const ROOM: f32 = 48.0;
 const DEEP: f32 = 19.0;
 /// How far to the side of the arch's middle one goes out by it, and comes back.
 const DOOR: f32 = 11.0;
+/// How far to each side of the middle of its end the freight line begins and ends, and how wide
+/// and high its doors are.
+pub(super) const ASIDE: f32 = 34.0;
+const WAY: (f32, f32) = (24.0, 27.0);
 
-pub(super) fn build(works: &mut Works) {
+/// Gives back the far side of the wall it ends at.
+pub(super) fn build(works: &mut Works) -> (Vec3, f32) {
     let way = Vec2::from_angle(hall::GREEN);
     let at = HALL + (way * hall::OUT).at_height(0.0);
     let mut dig = Dig::new(works, LOOK, at, hall::GREEN, hall::SIZE);
@@ -69,7 +74,8 @@ pub(super) fn build(works: &mut Works) {
     g.parted(false);
     let end = g.here();
     g.go(52.0);
-    g.b().block(vec3(3.0, 0.0, -4.0), vec3(6.0, WIDE.half * 2.0 + 4.0, WIDE.high + 8.0), paint::WHITE);
+    g.wall();
+    let beyond_it = (g.place(vec3(6.0, 0.0, 0.0)), g.here().1);
 
     // Round the end of the wall.
     g.there(end);
@@ -101,12 +107,42 @@ pub(super) fn build(works: &mut Works) {
     g.leg(Go::Run, vec3(60.0, DOOR, 0.0));
     g.race("the green line", Level::Easy);
     dig.done();
+    beyond_it
 }
 
 impl Dig<'_> {
     /// Sets what comes next from a place it was at, as one sees it who comes back.
     fn back(&mut self, (at, turn): (Vec3, f32)) {
         self.there((at, turn + PI));
+    }
+
+    /// Its end, with the two doors of the freight line in it and what that is called by over them.
+    fn wall(&mut self) {
+        let (wide, high) = WAY;
+        let mut b = self.b();
+        // As wide as what is behind it.
+        let full = ASIDE + hall::SIZE.half + 3.0;
+        let inner = ASIDE - wide / 2.0;
+        b.block(vec3(3.0, 0.0, -4.0), vec3(6.0, inner * 2.0, WIDE.high + 8.0), paint::WHITE);
+        for side in [-1.0, 1.0] {
+            let y = side * ASIDE;
+            b.block(vec3(3.0, side * (full + ASIDE + wide / 2.0) / 2.0, -4.0), vec3(6.0, full - ASIDE - wide / 2.0, WIDE.high + 8.0), paint::WHITE);
+            b.block(vec3(3.0, y, high), vec3(6.0, wide, WIDE.high - high + 4.0), paint::WHITE);
+            b.block(vec3(3.0, y, -4.0), vec3(6.0, wide, 4.0), paint::CONCRETE);
+            b.seen(vec3(-0.1, y, high), vec3(0.8, wide + 6.0, 3.0), paint::ROAD);
+            for post in [-1.0, 1.0] {
+                b.seen(vec3(-0.1, y + post * (wide / 2.0 + 1.5), 0.0), vec3(0.8, 3.0, high), paint::ROAD);
+            }
+        }
+        // Which of the two is the way in, and how hard it is.
+        b.seen(vec3(-0.2, 0.0, 20.0), vec3(0.6, 14.0, 30.0), paint::ROAD);
+        for k in 0..3 {
+            let z = 43.0 - 8.0 * k as f32;
+            b.plank(vec3(-0.6, -2.6, z - 2.6), vec3(-0.6, 2.6, z + 2.6), 0.5, 5.0, paint::WHITE).hard = false;
+        }
+        for (a, c) in [((2.0, 9.0), (-6.0, 9.0)), ((-6.0, 9.0), (-2.0, 13.0)), ((-6.0, 9.0), (-2.0, 5.0))] {
+            b.plank(vec3(-0.6, a.0, a.1), vec3(-0.6, c.0, c.1), 0.5, 1.8, paint::GOLD).hard = false;
+        }
     }
 
     fn lane_low(&mut self, x: f32) {

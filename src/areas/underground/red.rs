@@ -35,7 +35,7 @@ pub(super) fn build(works: &mut Works) {
     let at = HALL + (way * hall::OUT).at_height(0.0);
     let mut dig = Dig::new(works, LOOK, at, hall::CIRCLE, hall::SIZE);
     let c = &mut dig;
-    c.begins(vec3(-74.0, 0.0, 0.0));
+    c.begins(vec3(-46.0, 0.0, 0.0));
     c.leg(Go::Run, vec3(6.0, 0.0, 0.0));
 
     // Over, under and over.

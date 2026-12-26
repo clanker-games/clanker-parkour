@@ -12,10 +12,11 @@ use std::sync::OnceLock;
 
 use super::*;
 use crate::shapes::{Shape, rings};
-use dig::{Dig, Look, ROOF, Size, Under};
+use dig::{CAR, Dig, Look, ROOF, Size, Under};
 pub use gate::Gate;
 
 mod dig;
+mod freight;
 mod gate;
 mod gold;
 mod green;
@@ -129,7 +130,8 @@ fn works() -> &'static Works {
         orange::build(&mut works);
         night::build(&mut works);
         red::build(&mut works);
-        green::build(&mut works);
+        let end = green::build(&mut works);
+        freight::build(&mut works, end);
         hall::map(&mut works);
         works
     })
