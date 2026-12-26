@@ -13,6 +13,11 @@ use engine::prelude::*;
 /// How wide a cell of the grid is, in units.
 const CELL: f32 = 16.0;
 
+/// How wide the strips are that a cell is cut in, across each way and up, and how many
+/// make its width.
+const STRIP: f32 = 4.0;
+const STRIPS: i32 = 4;
+
 /// The least share of a face's normal that points up for feet to stand on it:
 /// the cosine of 45 degrees.
 pub const WALKABLE: f32 = 0.7;
@@ -66,8 +71,74 @@ pub struct Solids {
     /// The grid's first cell, its size, and each cell's triangles.
     origin: (i32, i32),
     size: (i32, i32),
-    cells: Vec<Vec<u32>>,
+    cells: Vec<Cell>,
     top: f32,
+}
+
+/// A cell of the grid. A question is a small box, and a cell may hold a building of
+/// several floors, so which triangles are in each strip of it is worked out beforehand.
+#[derive(Clone, Debug, Default)]
+struct Cell {
+    /// Its triangles, in the order they were added.
+    boxes: Vec<Boxed>,
+    /// For each strip one bit a triangle, set where its box is in the strip: the strips by
+    /// x, those by y, and then those by height.
+    strips: Vec<u64>,
+    /// The number of the lowest strip by height, and how many there are.
+    lowest: i32,
+    tall: i32,
+}
+
+/// A triangle in a cell: its box, the first cell it is in, and its number.
+#[derive(Clone, Copy, Debug)]
+struct Boxed {
+    low: Vec3,
+    high: Vec3,
+    first: (i32, i32),
+    index: u32,
+}
+
+fn cell(v: f32) -> i32 {
+    (v / CELL).floor() as i32
+}
+
+fn strip(v: f32) -> i32 {
+    (v / STRIP).floor() as i32
+}
+
+impl Cell {
+    /// Works out the strips of the cell at `i`, `j` once its triangles are in.
+    fn finish(&mut self, i: i32, j: i32) {
+        self.lowest = self.boxes.iter().map(|own| strip(own.low.z)).min().unwrap_or(0);
+        self.tall = self.boxes.iter().map(|own| strip(own.high.z)).max().unwrap_or(0) - self.lowest + 1;
+        let words = self.boxes.len().div_ceil(64);
+        self.strips = vec![0; words * (STRIPS * 2 + self.tall) as usize];
+        for at in 0..self.boxes.len() {
+            let Boxed { low, high, .. } = self.boxes[at];
+            for strips in self.met(i, j, low, high) {
+                for strip in strips {
+                    self.strips[strip * words + at / 64] |= 1 << (at % 64);
+                }
+            }
+        }
+    }
+
+    /// The strips the box `low` to `high` meets, by x, by y and by height. What is out of
+    /// the cell counts to the strip at its edge, so two boxes that meet share a strip each
+    /// way. A side that is no number leaves nothing out, as it is neither over nor under.
+    fn met(&self, i: i32, j: i32, low: Vec3, high: Vec3) -> [std::ops::RangeInclusive<usize>; 3] {
+        let of = |low: f32, high: f32, first: i32, count: i32, before: i32| {
+            let place = |v: f32| (strip(v).saturating_sub(first).clamp(0, count - 1) + before) as usize;
+            let from = if low.is_nan() { before as usize } else { place(low) };
+            let to = if high.is_nan() { (before + count - 1) as usize } else { place(high) };
+            from..=to
+        };
+        [
+            of(low.x, high.x, i * STRIPS, STRIPS, 0),
+            of(low.y, high.y, j * STRIPS, STRIPS, STRIPS),
+            of(low.z, high.z, self.lowest, self.tall, STRIPS * 2),
+        ]
+    }
 }
 
 pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
@@ -319,7 +390,6 @@ impl Solids {
 
     /// Sorts the triangles into the grid. Nothing is met before this.
     pub fn finish(&mut self) {
-        let cell = |v: f32| (v / CELL).floor() as i32;
         let Some(first) = self.tris.first() else {
             return;
         };
@@ -331,14 +401,20 @@ impl Solids {
         self.top = high.z + 1.0;
         self.origin = (cell(low.x), cell(low.y));
         self.size = (cell(high.x) - self.origin.0 + 1, cell(high.y) - self.origin.1 + 1);
-        self.cells = vec![Vec::new(); (self.size.0 * self.size.1) as usize];
+        self.cells = vec![Cell::default(); (self.size.0 * self.size.1) as usize];
         for (index, tri) in self.tris.iter().enumerate() {
-            for j in cell(tri.low.y)..=cell(tri.high.y) {
-                for i in cell(tri.low.x)..=cell(tri.high.x) {
+            let first = (cell(tri.low.x), cell(tri.low.y));
+            let own = Boxed { low: tri.low, high: tri.high, first, index: index as u32 };
+            for j in first.1..=cell(tri.high.y) {
+                for i in first.0..=cell(tri.high.x) {
                     let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
-                    self.cells[place as usize].push(index as u32);
+                    self.cells[place as usize].boxes.push(own);
                 }
             }
+        }
+        for (place, own) in self.cells.iter_mut().enumerate() {
+            let place = place as i32;
+            own.finish(self.origin.0 + place % self.size.0, self.origin.1 + place / self.size.0);
         }
     }
 
@@ -359,22 +435,42 @@ impl Solids {
     /// Calls `each` with every triangle whose box meets the box `low` to `high`,
     /// each once, in the order of the cells.
     fn near(&self, low: Vec3, high: Vec3, mut each: impl FnMut(&Tri)) {
-        let cell = |v: f32| (v / CELL).floor() as i32;
+        self.near_while(low, high, |tri| {
+            each(tri);
+            true
+        });
+    }
+
+    /// The same for as long as `each` gives true.
+    fn near_while(&self, low: Vec3, high: Vec3, mut each: impl FnMut(&Tri) -> bool) {
         let (i0, i1) = (cell(low.x).max(self.origin.0), cell(high.x).min(self.origin.0 + self.size.0 - 1));
         let (j0, j1) = (cell(low.y).max(self.origin.1), cell(high.y).min(self.origin.1 + self.size.1 - 1));
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
-                for &index in &self.cells[place as usize] {
-                    let tri = &self.tris[index as usize];
-                    if tri.high.x < low.x || tri.low.x > high.x || tri.high.y < low.y
-                        || tri.low.y > high.y || tri.high.z < low.z || tri.low.z > high.z
-                    {
-                        continue;
-                    }
-                    // A triangle in several of these cells is met in the first.
-                    if cell(tri.low.x).max(i0) == i && cell(tri.low.y).max(j0) == j {
-                        each(tri);
+                let own = &self.cells[place as usize];
+                if own.boxes.is_empty() {
+                    continue;
+                }
+                let words = own.boxes.len().div_ceil(64);
+                let [across, along, up] = own.met(i, j, low, high);
+                for word in 0..words {
+                    let any = |strips: &std::ops::RangeInclusive<usize>| {
+                        strips.clone().fold(0, |bits, strip| bits | own.strips[strip * words + word])
+                    };
+                    let mut left = any(&up) & any(&across) & any(&along);
+                    while left != 0 {
+                        let tri = &own.boxes[word * 64 + left.trailing_zeros() as usize];
+                        left &= left - 1;
+                        if tri.high.x < low.x || tri.low.x > high.x || tri.high.y < low.y
+                            || tri.low.y > high.y || tri.high.z < low.z || tri.low.z > high.z
+                        {
+                            continue;
+                        }
+                        // A triangle in several of these cells is met in the first.
+                        if tri.first.0.max(i0) == i && tri.first.1.max(j0) == j && !each(&self.tris[tri.index as usize]) {
+                            return;
+                        }
                     }
                 }
             }
@@ -446,12 +542,11 @@ impl Solids {
         let (a, b) = body.line(feet);
         let round = vec3(reach, reach, reach);
         let mut free = true;
-        self.near(a - round, b + round, |tri| {
-            if free {
-                let (p, q) = nearest_line_on(&tri.at, a, b);
-                let gap = p - q;
-                free = gap.dot(gap) >= reach * reach;
-            }
+        self.near_while(a - round, b + round, |tri| {
+            let (p, q) = nearest_line_on(&tri.at, a, b);
+            let gap = p - q;
+            free = gap.dot(gap) >= reach * reach;
+            free
         });
         free && !self.inside(lerp(a, b, 0.5))
     }
