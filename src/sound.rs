@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::areas::{ISLE, WATER, dug};
+use crate::areas::{LANDS, WATER, dug, garage, wet};
 use crate::runner::Mode;
 use crate::town::{Form, Part, paint};
 use crate::{Event, Seat, World, dress};
@@ -41,7 +41,7 @@ impl Ground {
             Form::Block { size } => size,
             Form::Solid { name } => {
                 return match name {
-                    "patch_grass" | "patch_sand" => Ground::Soft,
+                    "patch_grass" | "patch_sand" | "garage_garden" => Ground::Soft,
                     "trunk" | "log" | "limb" => Ground::Wood,
                     _ => Ground::Hard,
                 };
@@ -49,7 +49,7 @@ impl Ground {
         };
         let bright = [paint::TEAL, paint::GOLD, paint::ORANGE, paint::BLUE].contains(&part.paint);
         match part.paint {
-            _ if dress::is_box(size) => Ground::Metal,
+            _ if dress::is_box(size) || garage::is_car(size) => Ground::Metal,
             paint::GOLD if part.tag.0 == "prop" => Ground::Wood,
             paint::GRASS | paint::SAND | paint::LEAF => Ground::Soft,
             paint::WOOD | paint::BAMBOO => Ground::Wood,
@@ -91,7 +91,7 @@ fn one_of(sounds: &[&'static str], at: Vec3) -> &'static str {
 
 const STEPS_SOFT: [&str; 4] = ["step_soft_1", "step_soft_2", "step_soft_3", "step_soft_4"];
 const STEPS_WATER: [&str; 4] = ["step_water_1", "step_water_2", "step_water_3", "step_water_4"];
-const LANDS: [&str; 2] = ["land_1", "land_2"];
+const LANDINGS: [&str; 2] = ["land_1", "land_2"];
 const JUMPS: [&str; 3] = ["jump_1", "jump_2", "jump_3"];
 
 /// The sound of an event for seat `seat`. What a body does all hear, from where it is; what one
@@ -104,7 +104,7 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::Landed { on: Ground::Water, .. } => Some("splash"),
         Event::Landed { speed, .. } if speed > HEAVY => Some("land_heavy"),
         // And one landing.
-        Event::Landed { at, .. } => Some(one_of(&LANDS, at)),
+        Event::Landed { at, .. } => Some(one_of(&LANDINGS, at)),
         Event::Jumped { at, .. } => Some(one_of(&JUMPS, at)),
         Event::Caught { .. } => Some("catch"),
         // The feet that come down after it are enough: the owner wants none of its own.
@@ -187,7 +187,10 @@ fn shore() -> &'static [Vec2] {
                 (0..count).map(move |n| from + (to - from) * (n as f32 / count as f32))
             })
         };
-        std::iter::once(ISLE).chain(dug()).flat_map(rim).collect()
+        // Where one land joins another there is no water.
+        let sides = [vec2(2.0, 2.0), vec2(2.0, -2.0), vec2(-2.0, 2.0), vec2(-2.0, -2.0)];
+        let by_water = |at: &Vec2| sides.into_iter().any(|off| wet(*at + off));
+        LANDS.into_iter().chain(dug()).flat_map(rim).filter(by_water).collect()
     })
 }
 

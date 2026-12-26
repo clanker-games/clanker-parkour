@@ -3,7 +3,7 @@
 //! and the wild lines are as hard as they say, and that nothing trips a run.
 
 use engine::prelude::*;
-use parkour::areas::{Area, By, EASY, HARD, Level, WAYS};
+use parkour::areas::{Area, By, EASY, HARD, Level, Trick, WAYS};
 use parkour::runner::{Mode, Moves, Runner, Want};
 use parkour::town::town;
 use parkour::{Start, Tuning};
@@ -89,6 +89,7 @@ areas! {
     all_of_the_cliffs_are_climbed_and_left Cliffs
     all_of_the_wood_is_climbed_and_left Wood
     all_of_the_canyon_is_climbed_and_left Canyon
+    all_of_the_garage_is_climbed_and_left Garage
     all_of_the_street_is_climbed_and_left Street
 }
 
@@ -125,6 +126,7 @@ sprints! {
     a_sprint_leaves_no_one_stuck_on_the_cliffs Cliffs
     a_sprint_leaves_no_one_stuck_in_the_wood Wood
     a_sprint_leaves_no_one_stuck_in_the_canyon Canyon
+    a_sprint_leaves_no_one_stuck_at_the_garage Garage
     a_sprint_leaves_no_one_stuck_on_the_street Street
 }
 
@@ -171,7 +173,7 @@ fn tricks_are_done_by_their_own_move_and_by_no_jump_at_a_sprint_either() {
         assert!(has(By::Dive) && has(By::Bar), "{area:?} has no spot for one of them");
         assert!(town.tricks.iter().filter(|trick| trick.area == area).count() > 2, "{area:?} has too few");
     }
-    for by in [By::Vault, By::Off, By::Along, By::Up, By::Swing, By::Under, By::Dive, By::Bar] {
+    for by in [By::Vault, By::Off, By::Along, By::Between, By::Up, By::Swing, By::Under, By::Dive, By::Bar] {
         assert!(town.tricks.iter().any(|trick| trick.by == by), "there is none by {by:?}");
     }
     for trick in &town.tricks {
@@ -182,6 +184,16 @@ fn tricks_are_done_by_their_own_move_and_by_no_jump_at_a_sprint_either() {
             Level::Easy => assert!(of(&run) > 0.7 && of(&slow) > 0.5, "{said}"),
             Level::Hard => assert!(of(&run) == 0.0, "{said}"),
             Level::Wild => assert!(of(&run) == 0.0 && of(&most) < 0.2, "{said}"),
+        }
+        if trick.by == By::Between {
+            // One wall and a kick off it is not enough.
+            let along = Trick { by: By::Along, ..*trick };
+            assert!(does(town, &fast, &along) == 0.0, "{:?}, {}: one wall makes it", trick.area, trick.name);
+            // In a lane with a floor anyone runs through, and who does it has no foot on that.
+            let half = (trick.from + trick.to) * 0.5;
+            if town.solids.floor(half + vec3(0.0, 0.0, 2.0), 3.0).is_some() {
+                continue;
+            }
         }
         let jumped = window(town, &fast, trick.from, trick.to, false).max(window(town, &run, trick.from, trick.to, false));
         assert!(jumped == 0, "{:?}, {}: a jump alone makes it, {jumped} steps to press in", trick.area, trick.name);
@@ -253,7 +265,7 @@ fn a_run_over_the_open_ground_of_the_island_is_never_tripped() {
     let solids = &town().solids;
     let mut low = Vec::new();
     for i in -130..130 {
-        for j in -90..90 {
+        for j in -153..90 {
             let at = vec2(i as f32 * 6.3, j as f32 * 6.3);
             // The street has its own, and the causeway goes up in steps of a foot.
             let causeway = at.x < -400.0 && at.y > 400.0;

@@ -130,11 +130,12 @@ pub enum Start {
     Cliffs,
     Wood,
     Canyon,
+    Garage,
 }
 
 impl Start {
     /// Every start, by its name in `tuning.toml`.
-    pub const ALL: [(&'static str, Start); 16] = [
+    pub const ALL: [(&'static str, Start); 17] = [
         ("home", Start::Home),
         ("street", Start::Street),
         ("wall", Start::Wall),
@@ -151,6 +152,7 @@ impl Start {
         ("cliffs", Start::Cliffs),
         ("wood", Start::Wood),
         ("canyon", Start::Canyon),
+        ("garage", Start::Garage),
     ];
 
     /// The area it is in, or none for the street's.
@@ -167,6 +169,7 @@ impl Start {
             Start::Cliffs => Area::Cliffs,
             Start::Wood => Area::Wood,
             Start::Canyon => Area::Canyon,
+            Start::Garage => Area::Garage,
         })
     }
 

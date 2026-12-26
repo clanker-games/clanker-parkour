@@ -177,7 +177,7 @@ pub struct Trial {
 }
 
 /// What a line is called on a board, by its name.
-const TITLES: [(&str, &str); 12] = [
+const TITLES: [(&str, &str); 14] = [
     ("down over the white houses", "White houses"),
     ("over the market", "Over the market"),
     ("over the tall houses and down to the street", "Tall houses"),
@@ -190,6 +190,8 @@ const TITLES: [(&str, &str); 12] = [
     ("up the trunk and round the red trail", "Red trail"),
     ("from the ruins to the wood", "Ruins to the wood"),
     ("down the street over the traffic", "Over the traffic"),
+    ("up the garage", "Up the garage"),
+    ("from wall to wall", "Wall to wall"),
 ];
 
 /// The races of the island's own, the easiest first.
@@ -233,6 +235,7 @@ fn called(at: Vec3) -> &'static str {
         Some(Area::Cliffs) => "Cliffs",
         Some(Area::Wood) => "Wood",
         Some(Area::Canyon) => "Canyon",
+        Some(Area::Garage) => "Garage",
         Some(Area::Street) | None => "Street",
     }
 }

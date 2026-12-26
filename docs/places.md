@@ -1,6 +1,6 @@
 # Places
 
-Where people go for parkour, in cities and in the wild, and what of it is on the map. Written 2026-12-24, and the places for vaults, wall runs and swings added the same day. The island is `src/areas/`: ten areas round the street, some 200 by 145 m in all, each some eight seconds' run from the next.
+Where people go for parkour, in cities and in the wild, and what of it is on the map. Written 2026-12-24, and the places for vaults, wall runs and swings added the same day. The island is `src/areas/`: ten areas round the street, some 200 by 145 m in all, each some eight seconds' run from the next, and the round garage, on land of its own that joins it north of the old town, 50 by 47 m. The garage was asked for by the owner, who had bounced from wall to wall in a lane of the old town and wanted more of that.
 
 **How the reading was done.** About 125 pages were opened through a tool that sums a page up, so what is said here is what a page says and not its words. What was read is linked. What is known and not read says so. Few places give a measure: the best are a Madrid thesis, the guidance on the European standard, and a study of jumps.
 
@@ -38,8 +38,9 @@ To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins 
 | `cliffs` | A headland, stacks in the sea, a causeway of columns, rocks to jump in from | Wales, Malta, the Giant's Causeway | Off the headland. To the low stack, 8 m and 1.7 down. To the far stack, 9 m on to a top 3 m wide |
 | `wood` | Boulders with trails in yellow, blue and red, logs, one big old tree | Fontainebleau, climbing figs and oaks | Yellow three to four. Blue two to three, 5.8 m. Red one to two, nearly 9 m, off a trunk that came down on the first |
 | `canyon` | A river with stones, a gorge, a stuck boulder, an arch, a waterfall, ruins | Utah, Wadi Rum, Norway, Yorkshire, Kayaköy | The stones. From the flat stone to the column, 7.6 m, and over the gorge, 8 m. Over its wide end, 8 m and up |
+| `garage` | A round parking garage, one ramp that winds four times round a hole up to an open top, 28 m across and 12 up, and a lane round its foot. Beside it the lanes to go from wall to wall in, below | Round car parks with a hole in the middle, as under the towers of Marina City in Chicago: from general knowledge, nothing was read for it | Over a corner of the hole, on the top. Straight over the hole, some 8 m and 1.5 down. The same back, 1.5 up |
 
-**Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, and a gangway from the flats to the quay. The broken bridge between the hill and the old town is one more, for those who can.
+**Over from one to the next without the ground** (`WAYS`, each gone by a test): the old water channel from the canyon to the hill, a plank from the old town to the orange stairs of the roofs, the arm of the crane from the site to the roofs, a box between the site's huts and the harbor, a gangway from the flats to the quay, and three houses north of the old town whose roofs lead from it to the long lane. The broken bridge between the hill and the old town is one more, for those who can.
 
 **The long lines** (`b.flow`) are move after move at a sprint with no stop, and an arrow is painted where each begins and on what it goes over next. `cargo run -q --release --example flown -- "NAME" 8` runs one and says where each move begins.
 
@@ -57,8 +58,43 @@ To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins 
 | `wood`, the fallen trunk | up the trunk and round the red trail | Up on the first red boulder and all four without the ground. Wild |
 | `canyon`, the ruins | from the ruins to the wood | Off the highest mesa, over the gorge, a roll, and two wedged trunks over the river |
 | `street`, by the trailer | down the street over the traffic | A trailer, a bus, a swing on the light, the lorry under the footbridge, a bus, and on to the site |
+| `garage`, the road to it | up the garage | Over the barrier and round and round to the end of the top deck, at a run too, and easy |
+| `garage`, beside the road to it | from wall to wall | The long lane, the canal, up the wall stair in four lanes, and off the board at its top to the garage's open deck: some 25 kicks and 24 s, at a run too, and easy by what the test asks of a press |
 
-**To find:** a chair on the third red boulder, another on the far stack, one on the highest roof and one at the end of the crane's arm, a gold duck, a bath, a piano, a cat, a horse on a spring, and a shopping trolley.
+**To find:** a chair on the third red boulder, another on the far stack, one on the highest roof and one at the end of the crane's arm, a gold duck, a bath, a piano, a cat, a horse on a spring, a shopping trolley, and a car with a tree in it.
+
+## The round garage
+
+- **The ramp has no step and no seam.** It goes up 24 units a turn, half a unit in each of its 48 sides, and a runner's step is told nothing of them: `tests/garage.rs` sprints up and down all of it on six rounds from 48 to 64 out, and no one is tripped, slowed or in the air.
+- **The low walls hold.** They are 7.5 high, and 444 sprints at them from every side, with nothing pressed, went over none. Where there is a leap to make there is a gap.
+- **Two bars go over the hole.** Off the third turn on to the upper one, a swing and a leap get one to the fourth, which no jump does.
+- **The lane round its foot is for wall to wall.** It is 12 wide between two smooth walls, the inner one 47 high and the outer 49, in 48 flat pieces each. A kick lands on the other wall, and since the walls bend there is no end to it. A runner in the test kicks 64 ways: at a run and at a sprint, both ways round, from four places, 8 to 20 steps on each wall. All 64 go round three times with no foot on the ground, where the test stops. Each kick adds a little speed, and that runner turns in more for the inner wall when it is fast.
+- **By keys it is harder than the straight lanes.** Keys go the way of the view or 45 degrees off it. Off the outer wall the inner one bends away, so a kick can fall short, and off the inner one the outer comes up squarer, so one can end up going up it. Of 200 goes each way by keys, with a view that is late and a little off, 81 to 90 of a hundred are on three walls or more and 52 to 56 on 40, where the test stops. At a run 14 wide was worse than 12: with the view turned in a little, 41 of a hundred at the least got to a third wall, and 70 at 12.
+- **The walls are 47 high for the hands.** Feet get 26 or 27 over the ground, and hands hold what is 44 up. The inner wall was 44, and hands took its top and ended most of the long goes. With 47 they get there in none.
+- Three ways in to the lane, at the road, in the north and in the east, are 16 high, and it is kicked over them.
+
+## From wall to wall
+
+Four places beside the garage where one runs a wall, kicks, runs the wall across and kicks again, `src/areas/narrows.rs`. White arrows on the walls say where one begins and which way, a stripe goes on from there, and each has its color.
+
+| | Color | What it is | Who falls |
+|---|---|---|---|
+| The long lane | Gold | 176 long, on the ground, east from beside the garage's gate. 4 to 6 walls | Lands and runs on |
+| The canal | Blue | 170 of water between two banks, to the north. 5 to 7 walls | Wades, climbs the bank and is back in 3 s |
+| The wall stair | Orange | Four lanes side by side, 130 long and each the other way. A landing is 22 over the last, and the top one is 102 up. 3 to 5 walls each | Is 14 under where they set off, and back in 3 s |
+| The panels in the sea | Red | Four walls, 46 long, each on the other side and none with another across from it. The first is 37 off the jetty | Wades back in some 3 s |
+
+From the top of the stair a board leads out over the garage, and it is a leap down to its open deck.
+
+**How wide, and how long.** Measured by a runner that kicks at every step from 6 to 40 on each wall, at a run and at a sprint, with the stick turned at the next wall by a little or by a lot, over 400 goes:
+
+- **The lanes are 13 wide.** At that width all of 12 walls in a row are got for 6 to 30 steps on each with the stick turned by a third, and for 6 to 40 with it turned more. 12 to 14 is as good. From 16 up the time gets short: at 18 it is 6 to 15 steps.
+- **The stick has to be turned at the wall across.** Straight ahead, a kick falls short at 12 and wider.
+- **One wall takes 21 to 79 of the lane**, by speed and by how long one stays: 36 to 50 for 15 to 20 steps at a sprint. Each kick adds 6 or 7 to the speed.
+- **The walls are 47 high.** Feet get some 26 over where one set off however many kicks there are, so a stage of the stair goes up 22, and hands hold what is 44 up.
+- **What is behind a landing is high too.** Some flew over a low wall there: behind the stair's it is 28, and at the canal's end, where they are fast, 47.
+
+**For hands.** `tests/narrows.rs` sends a hundred goes through each, with another time for every kick and another turn of the stick. With 12 to 24 steps on each wall 99 or all hundred get to the end of every lane, at a run and at a sprint, and with anything from 6 to 36 steps 92 or more. The panels are wild: none get there at a run, 1 of 100 by any kick at a sprint, and 58 with a kick after 9 to 13 steps and a light hand on the stick. By keys a side held is 45 degrees and too much: it is done with forward alone and the view turned at the next panel. A hand that did it so was on three of the four in 38 to 55 of a hundred goes, and one that held or tapped a side in next to none.
 
 ## The places, one by one
 
@@ -97,10 +133,10 @@ To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins 
 
 ## Checked, and not
 
-- `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. The street is gone over too, since it was made anew. All 61 marks are got to, all 35 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
+- `tests/areas.rs` sends runners over every area by presses alone, from each place they reach every way round. The street is gone over too, since it was made anew. All 67 marks are got to, all 40 easy ones at three quarters of the full run (`--ignored`), and from every place there is a way back.
 - The same test found places between rocks where a body hung with nothing underfoot and could not leave. A runner now hops out of them, `hop_out` in `src/runner.rs`, the one change to the moves.
-- Each of the 35 lines is run at with the press at every step there is. The easy ones have a quarter of a second for it at three quarters of a run, the hard and the wild ones none at all at a run, also with jump held, and at a sprint 8 to 19 steps and 2 to 7.
-- Each of the 12 long lines is run from end to end by a runner who tries every press of every leg: at a sprint all are gone with no wait, and at a run only the yellow ring is.
+- Each of the 38 lines is run at with the press at every step there is. The easy ones have a quarter of a second for it at three quarters of a run, the hard and the wild ones none at all at a run, also with jump held, and at a sprint 8 to 19 steps and 2 to 7.
+- Each of the 14 long lines is run from end to end by a runner who tries every press of every leg: at a sprint all are gone with no wait, and at a run only the yellow ring and the two at the garage are.
 - Since the moves were added, `tests/areas.rs` also has a runner hold jump all the way, and none of the gaps gets easier by it.
 - The ledge finder needed no change. Each boulder and bed of rock gives one ring of ledges that goes all the way round, `tests/ledges.rs`. Domes and heaps of sand give none, since they have no edge.
 - On the open ground nothing stands between 3.3 and 5.9 units high, which would trip a run. The causeway, which goes up by feet, is left out of that.
@@ -117,6 +153,8 @@ To begin in one, put its name at `start` in `tuning.toml`. Else everyone begins 
 | A frame of 640×360 by the processor | 4.5 ms | 5 to 8 ms | 8 to 14 ms |
 | What a graphics card is given, triangles | | 35,000 to 46,000 | 96,000 to 146,000 |
 | and runs of one mesh, each one draw | | 190 to 310 | 125 to 150 |
+
+The garage's land came after that table: 3,760 parts and 50,278 triangles in the island where there were 3,168 and 41,150, and more to list from everywhere, also from where it is hardly seen: from home 5,083 commands where it was 4,411, from the old town 5,201 and 4,525, from the harbor 3,724 and 3,676. Listing them takes some 0.2 to 0.5 ms as before. If it grows, leave out what is far off and behind.
 
 The window draws with the graphics card, and the processor only where there is none. Neither has been timed in a window or a browser.
 

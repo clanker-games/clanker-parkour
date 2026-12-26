@@ -42,8 +42,9 @@ fn high(name: &str) -> f32 {
 #[test]
 fn nothing_that_looks_solid_stands_where_feet_go() {
     // What may be as high as a body: leaves, what floats, and what is thinner than an arm. A palm
-    // stands by a wall or in a pot, and a pot in a corner.
-    const MAY: [&str; 17] = ["grass", "dry_grass", "fern", "buoy", "bush", "scrub", "reeds", "cactus", "pot_", "palm", "pine", "cypress", "lamp", "aerial", "parasol", "cairn", "dish"];
+    // stands by a wall or in a pot, and a pot in a corner. The lines of the garage lie on its deck,
+    // which goes up.
+    const MAY: [&str; 18] = ["grass", "dry_grass", "fern", "buoy", "bush", "scrub", "reeds", "cactus", "pot_", "palm", "pine", "cypress", "lamp", "aerial", "parasol", "cairn", "dish", "paint_bays"];
     for part in &town().dress {
         let Form::Solid { name } = part.form else { continue };
         if MAY.iter().any(|may| name.starts_with(may)) || high(name) * part.scale < 6.5 {

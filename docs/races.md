@@ -11,7 +11,7 @@ The owner's idea, 2026-12-25: "allowing someone to put a flag in 1 spot and then
 - **Beside whoever tries** go the best run and the run just ahead of their own, as pale runners. They touch nothing and are in no one's way.
 - `flag` in a race leaves it. `flag` twice at one's own flags takes them up. `home` leaves a race too.
 - **The phone** has a second page, `ledges`, Tab, with every race and its best time. A button on one goes to its mark, from anywhere.
-- **The twelve long lines** that are painted on the island, `b.flow` in its areas, are races from the start, yellow, easiest first. No one has a time in them until someone runs one.
+- **The fourteen long lines** that are painted on the island, `b.flow` in its areas, are races from the start, yellow, easiest first. No one has a time in them until someone runs one.
 
 ## What was chosen
 
@@ -55,7 +55,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 
 ## What is checked
 
-- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twelve trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
+- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the fourteen trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
 - `tests/together.rs`, `four_and_eight_friends_plant_flags_and_race_on_one_world`: four and eight simulated players over a late link plant, race and beat each other's times, and all end on the same world.
 - `tests/worlds.rs`: three evenings of one world over a late link, with friends who are not all in at once and never in the same seats: Cat beats Ann's time while Ann is away. Times of an older version, flags whose ground is gone, a world as full as can be, 420 KB, whose step takes as long as an empty one's and whose copy takes 0.06 ms, eight in at once with two who go and two who come in on their seats, and that every world in `tests/worlds/` still opens.
 - `tests/older.rs`: every number of the moves and a wall half a unit aside are noticed, and a wall far off is not.

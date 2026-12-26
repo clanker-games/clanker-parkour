@@ -42,6 +42,48 @@ pub const HEAP: (f32, f32) = (32.0, 20.0);
 /// A boat's hull along x: its length, width and height.
 pub const HULL: (f32, f32, f32) = (92.0, 28.0, 15.0);
 
+/// The round garage, about the middle of its hole: the deck goes round and up from its first side
+/// on, and everything else of it has the same corners.
+pub struct Garage {
+    /// How many sides a turn has.
+    pub sides: usize,
+    /// How many sides round from the way of x the deck begins.
+    pub first: usize,
+    /// How far it goes up a turn, how many turns there are and how thick it is.
+    pub rise: f32,
+    pub turns: usize,
+    pub thick: f32,
+    /// How far out the edge of the hole is, the face, and the wall across the lane from that.
+    pub hole: f32,
+    pub face: f32,
+    pub wall: f32,
+    /// How high the smooth face is, at the least. The wall across from it is two over that.
+    pub high: f32,
+    /// How high a low wall is over the deck.
+    pub low: f32,
+}
+
+pub const GARAGE: Garage = Garage {
+    sides: 48, first: 15, rise: 24.0, turns: 4, thick: 3.0, hole: 34.5, face: 100.0, wall: 112.0, high: 47.0, low: 7.5,
+};
+
+impl Garage {
+    /// How high the deck of the first turn is at a side, or at a place between two.
+    pub fn deck(&self, side: f32) -> f32 {
+        side * self.rise / self.sides as f32
+    }
+
+    /// The way out from the middle at a side of the deck.
+    pub fn way(&self, side: f32) -> Vec2 {
+        Vec2::from_angle(std::f32::consts::TAU * (side + self.first as f32) / self.sides as f32)
+    }
+
+    /// A place on the deck, or `up` over it: so many turns and sides up it and so far out.
+    pub fn on(&self, turn: usize, side: f32, far: f32, up: f32) -> Vec3 {
+        (self.way(side) * far).at_height(self.rise * turn as f32 + self.deck(side) + up)
+    }
+}
+
 /// A face's key, and how much lighter than it, in points of a hundred.
 pub(crate) type Skin = (char, i32);
 
@@ -250,8 +292,119 @@ fn roof() -> Shape {
     Shape { name: "roof", corners, faces, paints: Vec::new() }
 }
 
+/// What goes round the garage from side `from` of its deck to side `to`: `section` is its corners
+/// at a side, each how far out and how high, from the inner of the top over the outer and the
+/// foot, and `skin` the color of what goes from a corner to the next.
+fn coil(name: &'static str, from: usize, to: usize, section: impl Fn(f32) -> Vec<Vec2>, skin: impl Fn(usize) -> Skin) -> Shape {
+    let ring = |side: usize| -> Vec<Vec3> {
+        let way = GARAGE.way(side as f32);
+        section(side as f32).into_iter().map(|at| (way * at.x).at_height(at.y)).collect()
+    };
+    let middle = |ring: &[Vec3]| ring.iter().fold(Vec3::ZERO, |sum, at| sum + *at) * (1.0 / ring.len() as f32);
+    let all: Vec<Vec<Vec3>> = (from..=to).map(ring).collect();
+    let (foot, top) = (middle(&all[0]), middle(&all[all.len() - 1]));
+    let caps = [0, all.len()];
+    rings(name, foot, &all, top, |ring, k| if caps.contains(&ring) { skin(1) } else { skin(k) })
+}
+
+/// A wall round the garage with a band of a color along its top, `inner` and `outer` out.
+fn banded(name: &'static str, (from, to): (usize, usize), (inner, outer): (f32, f32), color: char, high: impl Fn(f32) -> (f32, f32)) -> Shape {
+    const BAND: f32 = 5.0;
+    coil(name, from, to, |side| {
+        let (foot, top) = high(side);
+        [(inner, top), (outer, top), (outer, top - BAND), (outer, foot), (inner, foot), (inner, top - BAND)].map(|(far, z)| vec2(far, z)).to_vec()
+    }, |k| match k {
+        0 => (color, 6),
+        1 | 5 => (color, 0),
+        _ => ('i', 0),
+    })
+}
+
+/// The parts of the round garage. A turn of the deck is one shape, and stands on the one below.
+fn garage() -> Vec<Shape> {
+    let g = GARAGE;
+    let all = g.sides;
+    // The deck goes a little into the wall that stands on its outer edge.
+    let slab = |side: f32| {
+        let (top, outer) = (g.deck(side), g.face - 1.0);
+        vec![vec2(g.hole, top), vec2(outer, top), vec2(outer, top - g.thick), vec2(g.hole, top - g.thick)]
+    };
+    let deck = |k: usize| if k == 0 { ('h', 0) } else { ('g', 4) };
+    // It is solid down to the ground until there is room to walk under it.
+    let ramp = |side: f32| {
+        let (top, inner) = (g.deck(side), g.hole + 1.0);
+        vec![vec2(inner, top), vec2(g.face - 1.0, top), vec2(g.face - 1.0, -1.0), vec2(inner, -1.0)]
+    };
+    // The low walls by the hole, a hand's width back from its edge, by the turn they are on: its
+    // number, its color and between which sides they stand.
+    let mut shapes = vec![
+        coil("garage_ramp", 0, HALL, ramp, deck),
+        coil("garage_hall", HALL, all, slab, deck),
+        coil("garage_deck", 0, all, slab, deck),
+        banded("garage_low", (4, HALL), (g.hole, g.hole + 4.0), LEVELS[0], |side| (-1.0, g.deck(side) + g.low)),
+    ];
+    for &(name, turn, from, to) in &INNER {
+        shapes.push(banded(name, (from, to), (g.hole + 2.0, g.hole + 4.0), LEVELS[turn], |side| (g.deck(side) - 0.5, g.deck(side) + g.low)));
+    }
+    for &(name, turn, from, to) in &OUTER {
+        let foot = |side: f32| (g.deck(side) - g.thick - 0.6).max(g.high - g.rise * turn as f32);
+        shapes.push(banded(name, (from, to), (g.face - 2.5, g.face), LEVELS[turn], |side| (foot(side), g.deck(side) + g.low)));
+    }
+    // The smooth face, up to where the second turn's low wall ends, and the wall across from it, each
+    // with a stripe that goes all the way round over the ways in.
+    let face = |side: f32| g.high.max(g.rise + g.deck(side) + g.low);
+    for &(name, from, to, foot) in &FACE {
+        shapes.push(banded(name, (from, to), (g.face - 2.5, g.face), LEVELS[1], |side| (foot, face(side))));
+    }
+    for &(name, from, to, foot) in &WALL {
+        shapes.push(banded(name, (from, to), (g.wall, g.wall + 3.5), 'r', |_| (foot, g.high + 2.0)));
+    }
+    for (name, far) in [("paint_face", g.face), ("paint_wall", g.wall)] {
+        shapes.push(coil(name, 0, all, |_| [(-0.2, 23.0), (0.2, 23.0), (0.2, 17.0), (-0.2, 17.0)].map(|(off, z)| vec2(far + off, z)).to_vec(), |_| ('V', 0)));
+    }
+    for &(name, from, to) in &PIPES {
+        let pipe = |side: f32| [(0.0, 6.0), (1.4, 6.0), (1.4, 7.4), (0.0, 7.4)].map(|(off, down)| vec2(g.hole + off, g.deck(side) - down)).to_vec();
+        shapes.push(coil(name, from, to, pipe, |_| ('I', 0)));
+    }
+    // What grows at the bottom of the hole.
+    let round = |far: f32, z: f32| -> Vec<Vec3> { (0..24).map(|k| (spoke(k, 24, 0.5) * far).at_height(z)).collect() };
+    shapes.push(rings("garage_garden", vec3(0.0, 0.0, -1.0), &[round(25.0, -1.0), round(25.0, 1.2)], vec3(0.0, 0.0, 1.4), |ring, k| {
+        if ring == 2 { ('G', (k as i32 % 3 - 1) * 2) } else { ('g', 0) }
+    }));
+    shapes
+}
+
+/// Where the deck has room under it: from here on the first turn is a roof over the hall.
+pub const HALL: usize = 36;
+/// The color of each turn.
+pub const LEVELS: [char; 4] = ['B', 'L', '3', 'O'];
+/// The low walls by the hole and at the outer edge, each with the turn it is on and the sides it
+/// goes from and to. Between them are the places to leap from.
+pub const INNER: [(&str, usize, usize, usize); 12] = [
+    ("garage_in_1", 0, 36, 48),
+    ("garage_in_2a", 1, 0, 11), ("garage_in_2b", 1, 13, 35), ("garage_in_2c", 1, 37, 48),
+    ("garage_in_3a", 2, 0, 5), ("garage_in_3b", 2, 7, 29), ("garage_in_3c", 2, 31, 48),
+    ("garage_in_4a", 3, 0, 5), ("garage_in_4b", 3, 7, 29), ("garage_in_4c", 3, 31, 33), ("garage_in_4d", 3, 38, 41),
+    ("garage_in_4e", 3, 47, 48),
+];
+pub const OUTER: [(&str, usize, usize, usize); 4] = [
+    ("garage_out_3a", 2, 0, 33), ("garage_out_3b", 2, 34, 48), ("garage_out_4a", 3, 0, 33), ("garage_out_4b", 3, 34, 48),
+];
+/// Pipes along the edge of the hole under a deck, in reach from the low wall below, and the sides
+/// they go from and to: with them hands get from deck to deck.
+pub const PIPES: [(&str, usize, usize); 2] = [("garage_pipe_a", 14, 17), ("garage_pipe_b", 44, 47)];
+/// The smooth face and the wall across from it, each piece with the sides it goes from and to and
+/// how high its foot is. A shape has room for no more than half of it.
+pub const FACE: [(&str, usize, usize, f32); 4] = [
+    ("garage_face_a", 0, 22, -1.0), ("garage_face_b", 22, 44, -1.0), ("garage_face_c", 44, 46, 16.0), ("garage_face_d", 46, 48, -1.0),
+];
+pub const WALL: [(&str, usize, usize, f32); 6] = [
+    ("garage_wall_a", 46, 64, -1.0), ("garage_wall_b", 16, 17, 16.0), ("garage_wall_c", 17, 31, -1.0),
+    ("garage_wall_d", 31, 32, 16.0), ("garage_wall_e", 32, 44, -1.0), ("garage_wall_f", 44, 46, 16.0),
+];
+
 fn all() -> Vec<Shape> {
-    vec![
+    let mut all = vec![
         round("tower", TOWER.0, TOWER.1, TOWER.2, 0.0, ['m', 'h']),
         round("ring", TOWER.0, RING.0, RING.1, 0.0, ['h', 'h']),
         roof(),
@@ -283,7 +436,9 @@ fn all() -> Vec<Shape> {
         dome(),
         vault(),
         hull(),
-    ]
+    ];
+    all.extend(garage());
+    all
 }
 
 /// The mesh file.

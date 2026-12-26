@@ -325,6 +325,35 @@ pub fn share(town: &Town, moves: &Moves, from: Vec3, to: Vec3, holds: bool) -> f
 /// jump comes at the edge, and the second press so many steps after it as is over this.
 const GAP: f32 = 100.0;
 
+/// How far off the end of a lane between two walls the last kick leaves for what is there, and
+/// no more for the wall across.
+pub(crate) const LAST: f32 = 26.0;
+
+/// Whether a kick is due for one on the wall whose way out is `out`: after so many steps on it,
+/// or for less than none as it ends that far ahead.
+pub(crate) fn kick_due(town: &Town, at: Vec3, (way, out): (Vec2, Vec2), on: u32, when: f32) -> bool {
+    let chest = at + (way * -when).at_height(8.0);
+    if when > 0.0 { on as f32 >= when } else { on > 2 && town.solids.ray(chest, chest - (out * 6.0).at_height(0.0)).is_none() }
+}
+
+/// Which way one holds in the air on the way to the wall that is `into` from here: at it, or
+/// for as long as it has not begun, to where one will be close by it.
+pub(crate) fn across(town: &Town, runner: &Runner, way: Vec2, into: Vec2) -> Vec2 {
+    let along = runner.vel.ground().dot(way);
+    let off = |ahead: f32| {
+        let chest = runner.pos + (way * ahead).at_height(8.0);
+        town.solids.ray(chest, chest + (into * 20.0).at_height(0.0)).map(|hit| hit.share * 20.0)
+    };
+    let aside = match off(along * 0.2) {
+        Some(_) => 0.8,
+        None => {
+            let far = [0.35, 0.5, 0.7].into_iter().find_map(|soon| off(along * soon)).map_or(0.0, |far| far - 4.0);
+            (far * 2.0 - runner.vel.ground().dot(into)) * 0.03
+        }
+    };
+    (way + into * aside.clamp(-0.8, 0.8)).normalized()
+}
+
 /// One go at a trick by its own move, which `when` times: how far out a swing is let
 /// go of, how many steps on a wall a kick comes, how far off a wall the jump is. Where
 /// their feet or their hands are next, once they have done it.
@@ -341,7 +370,7 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
     };
     let to = trick.to;
     let mut into = Vec2::ZERO;
-    let mut flown = 0;
+    let (mut flown, mut walls) = (0, 0);
     // Those that go on over the ground from one to the next.
     let second = if when > GAP { (when - GAP) as i32 } else { 0 };
     let on_and_on = matches!(trick.by, By::Vault | By::Under | By::Dive | By::Bar);
@@ -393,10 +422,17 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                         town.solids.ray(chest, chest + (way * when).at_height(0.0)).is_some()
                     }
                     By::Along | By::Swing => edge(runner.pos),
+                    // In a lane with a floor, some way into it.
+                    By::Between => edge(runner.pos) || step >= 45,
                 };
-                if want.jump && trick.by == By::Along {
+                if want.jump && matches!(trick.by, By::Along | By::Between) {
                     let chest = runner.pos + (way * 14.0).at_height(8.0);
-                    let near = |aside: Vec2| town.solids.ray(chest, chest + (aside * 40.0).at_height(0.0)).map_or(2.0, |hit| hit.share);
+                    let at = |ahead: f32, aside: Vec2| {
+                        let chest = chest + (way * ahead).at_height(0.0);
+                        town.solids.ray(chest, chest + (aside * 40.0).at_height(0.0)).map_or(2.0, |hit| hit.share)
+                    };
+                    // The first of two lanes' walls may begin only where the jump comes to it.
+                    let near = |aside: Vec2| if trick.by == By::Between { at(0.0, aside).min(at(36.0, aside)) } else { at(0.0, aside) };
                     let right = way.perpendicular();
                     into = if near(right) < near(-right) { right } else { -right };
                 }
@@ -414,15 +450,17 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
                 want.go = match trick.by {
                     By::Dive | By::Bar => way,
                     By::Along if !done => (way + into * 0.8).normalized(),
+                    By::Between if walls == 0 || gap.dot(way) > LAST => across(town, &runner, way, into),
                     By::Up | By::Vault => way,
                     _ => toward(0.2),
                 };
             }
-            Mode::Wall { .. } => {
+            Mode::Wall { out, .. } => {
                 on += 1;
                 want.go = way;
+                into = if trick.by == By::Between { out } else { into };
                 // Let go of the button, and press it anew.
-                want.jump = trick.by == By::Up || on >= when as u32;
+                want.jump = trick.by == By::Up || if trick.by == By::Between { kick_due(town, runner.pos, (way, out), on, when) } else { on >= when as u32 };
             }
             Mode::Swing { angle, .. } if trick.by == By::Swing => {
                 want.go = toward(0.0);
@@ -445,16 +483,23 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
             Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => return None,
         }
         held = match (trick.by, runner.mode) {
-            (By::Along | By::Up, Mode::Ground) => want.jump,
+            (By::Along | By::Up | By::Between, Mode::Ground) => want.jump,
             (By::Along | By::Up, Mode::Air) => held && !done,
+            // Held on after a kick, for the next wall.
+            (By::Between, _) => want.jump,
             _ => false,
         };
         did.clear();
         runner.step(place, moves, want, &mut did);
+        if did.contains(&Did::WallRan { up: false }) {
+            on = if trick.by == By::Between { 0 } else { on };
+            walls += 1;
+        }
         done |= did.iter().any(|did| match trick.by {
             By::Vault => matches!(did, Did::Vaulted),
             By::Off => runner.mode == Mode::Air && *did == Did::Jumped,
             By::Along => *did == Did::WallRan { up: false },
+            By::Between => walls > 1,
             By::Up => *did == Did::WallRan { up: true },
             By::Swing => *did == Did::Flew,
             By::Under => *did == Did::Slid,
@@ -471,10 +516,16 @@ pub fn go_by(town: &Town, moves: &Moves, from: Vec3, way: Vec2, trick: &Trick, w
 /// The share of the goes at a trick that make it, from places round where it starts,
 /// timed as well as it can be.
 pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
+    timed(town, moves, trick).into_iter().map(|(_, share)| share).fold(0.0, f32::max)
+}
+
+/// The same for each of the times it can be done with.
+pub fn timed(town: &Town, moves: &Moves, trick: &Trick) -> Vec<(f32, f32)> {
     let times: &[f32] = match trick.by {
         By::Vault => &[3.0, 6.0],
         By::Off => &[0.0, 2.0],
         By::Along => &[8.0, 16.0, 24.0, 32.0, 40.0, 48.0, 999.0],
+        By::Between => &[6.0, 10.0, 14.0, 18.0, 22.0, 28.0, 36.0, -3.0, -7.0, -11.0],
         By::Up => &[7.0, 10.0, 13.0],
         By::Swing => &[0.3, 0.55, 0.8],
         By::Under => &[4.0, 9.0, 14.0],
@@ -483,7 +534,7 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
     };
     let ahead = (trick.to - trick.from).ground().normalized();
     let long = (trick.to - trick.from).ground().length();
-    let mut best: f32 = 0.0;
+    let mut shares = Vec::new();
     for &when in times {
         let (mut goes, mut made) = (0, 0);
         for back in 0..4 {
@@ -506,9 +557,9 @@ pub fn does(town: &Town, moves: &Moves, trick: &Trick) -> f32 {
                 }
             }
         }
-        best = best.max(made as f32 / (goes as f32).max(1.0));
+        shares.push((when, made as f32 / (goes as f32).max(1.0)));
     }
-    best
+    shares
 }
 
 /// How many steps long the time is in which a press makes a line, for one who comes

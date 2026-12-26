@@ -10,7 +10,8 @@
 
 use engine::prelude::*;
 
-use crate::areas::{Area, ISLE, WATER, wet};
+use crate::areas::{Area, LANDS, WATER, garage, wet};
+use crate::shapes::GARAGE;
 use crate::town::{Building, Form, Kind, Part, TOWN, Town, paint};
 
 const PI: f32 = std::f32::consts::PI;
@@ -64,6 +65,7 @@ pub fn set(town: &Town) -> Vec<Part> {
     set.cliffs();
     set.wood();
     set.canyon();
+    set.garage();
     set.parts
 }
 
@@ -471,11 +473,20 @@ impl Set<'_> {
         }
     }
 
-    /// Shallows and foam all along the land.
+    /// Shallows and foam all along the island. The garage's land has its own set with it.
     fn shores(&mut self) {
-        let z = WATER + 0.1;
-        let along = |set: &mut Set, from: Vec2, to: Vec2, scale: f32| {
-            // To one side of the line is land and to the other water, or it is no shore.
+        self.shore(LANDS[0], 1.0);
+        // The canal is too narrow for any.
+        for rect in crate::areas::dug().filter(|rect| *rect != crate::areas::narrows::CANAL) {
+            self.shore(rect, if rect.h.min(rect.w) < 90.0 { 0.45 } else { 0.8 });
+        }
+    }
+
+    /// Foam along the sides of `rect`, wherever there is land to one side and water to the other.
+    fn shore(&mut self, rect: Rect, scale: f32) {
+        let corners = [vec2(rect.x, rect.y), vec2(rect.x + rect.w, rect.y), vec2(rect.x + rect.w, rect.y + rect.h), vec2(rect.x, rect.y + rect.h)];
+        for side in 0..4 {
+            let (from, to) = (corners[side], corners[(side + 1) % 4]);
             let (way, long) = ((to - from).normalized(), (to - from).length());
             let step = 60.0 * scale;
             for k in 0..(long / step).ceil() as usize {
@@ -483,22 +494,16 @@ impl Set<'_> {
                 let middle = from + way * (step * (k as f32 + 0.5)).min(long - step / 2.0);
                 let off = way.perpendicular() * 3.0;
                 let sides = [wet(middle + off), wet(middle - off)];
+                if sides[0] && sides[1] {
+                    continue;
+                }
+                // It is drawn also where two lands meet, so that nothing else is strewn otherwise.
+                let name = self.pick(&["shore_a", "shore_b"]);
                 if sides[0] != sides[1] {
-                    let name = set.pick(&["shore_a", "shore_b"]);
                     let lift = 0.02 * (k % 2) as f32;
-                    set.put(name, middle.at_height(z + lift), way.angle() + if sides[0] { 0.0 } else { PI }, scale);
+                    self.put(name, middle.at_height(WATER + 0.1 + lift), way.angle() + if sides[0] { 0.0 } else { PI }, scale);
                 }
             }
-        };
-        let round = |set: &mut Set, rect: Rect, scale: f32| {
-            let corners = [vec2(rect.x, rect.y), vec2(rect.x + rect.w, rect.y), vec2(rect.x + rect.w, rect.y + rect.h), vec2(rect.x, rect.y + rect.h)];
-            for k in 0..4 {
-                along(set, corners[k], corners[(k + 1) % 4], scale);
-            }
-        };
-        round(self, ISLE, 1.0);
-        for rect in crate::areas::dug() {
-            round(self, rect, if rect.h.min(rect.w) < 90.0 { 0.45 } else { 0.8 });
         }
     }
 
@@ -925,6 +930,61 @@ impl Set<'_> {
             }
         }
     }
+
+    /// Bays and arrows along the deck, lights under it, and what grows in the garden and outside.
+    fn garage(&mut self) {
+        self.shore(LANDS[1], 1.0);
+        let middle = (Area::Garage.at() + garage::MIDDLE).at_height(0.0);
+        for turn in 0..GARAGE.turns {
+            self.put("paint_bays", middle + vec3(0.0, 0.0, GARAGE.rise * turn as f32), 0.0, 1.0);
+            for k in 0..6 {
+                let side = 4.0 + 8.0 * k as f32;
+                let at = middle + GARAGE.on(turn, side, 53.0, 0.5);
+                let slope = trig::atan2(GARAGE.rise, TAU * 53.0);
+                self.put("arrow", at, GARAGE.way(side).angle() + HALF, 1.0).tilt = slope;
+                // Under the deck over it, where there is one.
+                if turn + 1 < GARAGE.turns {
+                    let at = middle + GARAGE.on(turn + 1, side, 58.0, -GARAGE.thick - 0.3);
+                    self.mark(at, vec3(15.0, 2.0, 0.8), GARAGE.way(side).angle(), paint::WHITE);
+                }
+            }
+        }
+        for side in [2.0, 12.0, 22.0, 38.0] {
+            let at = middle + GARAGE.on(3, side, 95.6, 0.0);
+            self.put("lamp", at, GARAGE.way(side).angle() + PI, 0.8);
+        }
+        // The garden, but not in the car.
+        for k in 0..46 {
+            let far = 24.0 * self.rng.range_f32(0.1, 1.0).sqrt();
+            let turn = self.turn();
+            let at = middle + (Vec2::from_angle(turn) * far).at_height(0.0);
+            if let Some(z) = self.free(at.ground(), 8.0, 1.2).filter(|z| *z < 2.0) {
+                let name = ["grass_a", "fern", "flowers_a", "grass_b", "flowers_b"][k % 5];
+                self.put(name, at.ground().at_height(z), turn, 0.9);
+            }
+        }
+        let rect = Self::all_of(Area::Garage);
+        self.by_walls(rect, 120, &["grass_b", "litter", "grass_a", "dry_grass"], &[paint::PAVING, paint::ROAD], 2.6, (0.7, 1.0));
+        self.scatter(rect, 40, &["puddle", "litter", "grass_b", "manhole"], &[paint::PAVING, paint::ROAD], 6.0, (0.3, 0.6));
+        self.group(Area::Garage, &[
+            ("traffic_cone", -50.0, 78.0, 0.0, 0.0, 1.2), ("traffic_cone", -47.0, 70.0, 0.0, 0.4, 1.2), ("traffic_cone", -96.0, 78.0, 0.0, 0.8, 1.2),
+            ("arrow", -83.0, 122.0, 0.4, -HALF, 1.0), ("arrow", -61.0, 106.0, 0.4, HALF, 1.0),
+        ]);
+        // The ground of the old town goes a little way over the edge of the paving, beside the road.
+        let edge = LANDS[0].y;
+        for k in 0..5 {
+            let (turn, scale, off) = (self.turn(), self.rng.range_f32(0.32, 0.48), self.rng.range_f32(-3.0, 3.0));
+            self.put("patch_earth", vec3(17.0 + 16.0 * k as f32, edge + off, 0.3 + 0.04 * k as f32), turn, scale);
+        }
+        // On the outside of the lanes, where no one runs, and the last houses of the old town.
+        self.group(Area::Garage, &[
+            ("mural", 42.0, 101.1, 8.0, HALF, 1.4), ("tagged_a", 78.0, 101.1, 12.0, HALF, 1.0), ("mural_walls", 85.0, 38.1, 72.0, HALF, 1.1),
+            ("mural_coil", 65.9, -62.0, 84.0, PI, 1.8),
+            ("arch_a", 150.0, 166.0, 0.0, 0.0, 0.95), ("arch_b", 174.0, 182.0, 0.0, HALF, 0.95), ("arch_a", 124.0, 140.0, 0.0, HALF, 0.95),
+            ("lantern", 131.4, 140.0, 14.0, HALF, 1.0), ("lantern", 150.0, 158.6, 14.0, 0.0, 1.0), ("awning_a", 100.0, 120.0, 19.0, PI, 0.9),
+            ("palm", 96.0, 178.0, 0.0, 0.7, 1.0), ("pot_a", 145.0, 105.0, 44.0, 0.0, 1.0), ("pot_c", 115.0, 183.0, 42.0, 0.0, 1.0),
+        ]);
+    }
 }
 
 /// Whether `at` is within `room` of a line or a trick, or of the way people look and go
@@ -957,17 +1017,19 @@ pub fn draw_far(d: &mut DrawList, tick: u32) {
     let time = tick as f32 / 60.0;
     // Clouds go slowly over, and come back on the other side.
     let mut rng = Rng::new(77);
-    for k in 0..18 {
-        let (x, y) = (rng.range_f32(-1500.0, 1500.0), -1100.0 + 2200.0 * (k as f32 + 0.5) / 18.0);
+    for k in 0..22 {
+        // The last few are north of the garage.
+        let y = if k < 18 { -1100.0 + 2200.0 * (k as f32 + 0.5) / 18.0 } else { -1180.0 - 100.0 * (k - 18) as f32 };
+        let x = rng.range_f32(-1500.0, 1500.0);
         let (z, scale) = (rng.range_f32(300.0, 420.0), rng.range_f32(0.7, 1.5));
         let x = (x + time * 1.6 + 1500.0).rem_euclid(3000.0) - 1500.0;
         d.solid(if k % 2 == 0 { "cloud_a" } else { "cloud_b" }, vec3(x, y, z)).turn(0.3 * (k % 5) as f32 - 0.6).scale(scale).no_shadow().tag("cloud", k);
     }
-    for (k, (x, y, scale)) in [(-1420.0, -240.0, 1.5), (-1250.0, 760.0, 1.1), (1440.0, -420.0, 1.6), (1300.0, 760.0, 1.0), (240.0, -1190.0, 1.7), (-520.0, 1200.0, 1.2), (560.0, 1240.0, 0.8)].into_iter().enumerate() {
+    for (k, (x, y, scale)) in [(-1420.0, -240.0, 1.5), (-1250.0, 760.0, 1.1), (1440.0, -420.0, 1.6), (1300.0, 760.0, 1.0), (240.0, -1560.0, 1.7), (-520.0, 1200.0, 1.2), (560.0, 1240.0, 0.8)].into_iter().enumerate() {
         d.solid(if k % 2 == 0 { "islet_a" } else { "islet_b" }, vec3(x, y, WATER)).turn(k as f32 * 1.3).scale(scale).no_shadow().tag("islet", k as u32);
     }
     // Boats that lean and rise with the sea.
-    for (k, (x, y, turn)) in [(-980.0, 330.0, 0.6), (-300.0, 860.0, -0.5), (330.0, 830.0, 2.6), (1060.0, 330.0, 1.9), (980.0, -180.0, 0.3), (-120.0, -840.0, 2.9)].into_iter().enumerate() {
+    for (k, (x, y, turn)) in [(-980.0, 330.0, 0.6), (-300.0, 860.0, -0.5), (330.0, 830.0, 2.6), (1060.0, 330.0, 1.9), (980.0, -180.0, 0.3), (-200.0, -880.0, 2.9)].into_iter().enumerate() {
         let (sin, cos) = trig::sin_cos(time * 0.9 + k as f32 * 2.0);
         let lean = Turn3::about_z(turn) * Turn3::about(vec3(1.0, 0.0, 0.0), 0.06 + 0.04 * cos);
         let on = Vec2::from_angle(turn) * (60.0 * trig::sin(time * 0.03 + k as f32));

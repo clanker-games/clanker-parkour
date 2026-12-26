@@ -182,6 +182,7 @@ Put a name from the first column at `start` in `tuning.toml` to begin there. Eac
 | `cliffs` | | The fin (hard) | | | The eye in the slab, and over the gap and through the slab (hard) | The driftwood |
 | `wood` | Over the cut trunks | | | Under the fallen trunk | Between the slabs | The branch over the stone |
 | `canyon` | | The red fin | The two wedged trunks | | The slot in the red wall | The old gate |
+| `garage` | Over the barrier | From wall to wall: the lane round its foot, the long lane, the canal, the four lanes of the wall stair, and the panels in the sea (wild) | The bar over the hole | | Through the van | The height bar |
 
 What says nothing is easy, and is done at a run.
 
@@ -200,7 +201,7 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 | A swing on a bar half way | 96 | 72 | 68 | 58 |
 | A run along a wall | 126 (15.75 m) | 100 (12.5 m) | 92 | 74 |
 
-**The areas are made for the sprint.** What is easy is for a run, and what is hard or wild wants the sprint and a press at the right step: `docs/places.md`, "The areas", and the sizes at the top of `src/areas/mod.rs`. What each move is for wants that move: no jump at a sprint does any of the 52 places in the table. `b.flow` names a long line of one move after another, and `tests/explore/flows.rs` runs it.
+**The areas are made for the sprint.** What is easy is for a run, and what is hard or wild wants the sprint and a press at the right step: `docs/places.md`, "The areas", and the sizes at the top of `src/areas/mod.rs`. What each move is for wants that move: no jump at a sprint does any of the 62 places in the table, but for the lanes that have a floor, which one can as well run through. `b.flow` names a long line of one move after another, and `tests/explore/flows.rs` runs it.
 
 ## Checked, and not
 
@@ -212,7 +213,7 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 - `sim fuzz`: 780 runs from the street and every area with dives in one press of five, none failed.
 - At a sprint, too, all of every area is climbed and left again, with no one stuck (`tests/areas.rs`, `--ignored`, four minutes), and every line and trick is made. Two of the four in the rollback matches sprint.
 - Four players who hold anything at all, a sprint for seven tenths of it, a minute each, 900 times over the island: a body is in something for a moment, under a second, no more often than with no sprint, at the same few rocks.
-- `tests/areas.rs`: a scripted runner does each of the 52 places by its own move, and a jump alone does none of them, at a run or at a sprint. The easy ones are made at nine tenths of a run, the hard ones at no run, and the one wild one not at nine tenths of a sprint. All of the island is climbed and left again.
+- `tests/areas.rs`: a scripted runner does each of the 62 places by its own move, and a jump alone does none of them, at a run or at a sprint: the lanes with a floor between their ends at one height, the long lane, are left out of that. In a lane from wall to wall one run along a wall does not do it either. The easy ones are made at nine tenths of a run, the hard ones at no run, and the two wild ones not at nine tenths of a sprint. All of the island is climbed and left again.
 - `tests/together.rs`: four players at once who slide, roll and tumble all over the island, 650 slides, 80 rolls and 200 falls, and four at once at each place in the table, over a late link that loses packets, end on one world. In those matches there are some 300 vaults, 50 runs on walls and 40 swings.
 - Four players who hold anything at all, a minute each, 480 times over the island: 43,000 slides, 870 falls and 380 rolls, no one down for more than 101 steps, and a step of all four takes 0.011 ms. In one of them a body was squeezed under a boulder in the wood for a few steps, a hair into the ground, and hopped out: that was so before and is left.
 - `sim fuzz`: 900 runs of random input from the street and every area, none failed. Random input is seldom under a bar, so swings rest on the tests above.

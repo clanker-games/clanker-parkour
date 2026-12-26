@@ -17,7 +17,10 @@ v0.3, dated today, and commits nothing. -->
 - Up to eight friends play at once, twice as many as before, with four new outfits to start in.
 - Shared worlds: a group of up to sixteen friends can keep a world, and its flags, times and best runs are there the next evening. Beat a friend's time while they are away, with their run beside you, and they find yours when they are back. Your outfit and your training stay your own, in every world. Matches without a world work as before.
 - A time from an older version of the island or the moves is marked, and a new one goes before it.
-- Twelve races are there from the start, along the painted lines. Your phone lists every race: press I and then Tab, pick one and go straight to its start.
+- Fourteen races are there from the start, along the painted lines. Your phone lists every race: press I and then Tab, pick one and go straight to its start.
+- A round parking garage north of the old town: a ramp winds four times round the hole in its middle, up to an open roof, with cars to climb and bars to swing on over the hole. A road and a way over the roofs lead there. Look for the car with a tree in it.
+- Places to bounce from wall to wall, all beside the garage: a lane right round it that never ends, a long one to learn it in, one over a canal, one that takes you up four levels to the garage's roof, and panels in the sea for those who want it hard. White arrows show where each begins.
+- Two new races: Up the garage, and Wall to wall.
 - A seventh radio station: The Cafe, with music by Zakiro.
 - Footsteps are quieter, and the same soft step on stone, wood, grass and metal.
 - Grabbing a ledge is a quiet thud and no longer a click, and pulling yourself up makes no rush of air, from ledge to ledge or over the top.

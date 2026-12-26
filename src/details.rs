@@ -10,7 +10,7 @@
 use engine::prelude::*;
 
 use crate::geom::cross;
-use crate::shapes::{Shape, Skin, written};
+use crate::shapes::{GARAGE, Shape, Skin, written};
 
 const TAU: f32 = std::f32::consts::TAU;
 
@@ -886,6 +886,43 @@ fn mural() -> Shape {
     m.done()
 }
 
+/// The garage's ramp as it goes round and up, each turn in its color, with a car on its way out.
+fn mural_coil() -> Shape {
+    let mut m = Maker::new("mural_coil");
+    m.square((-15.0, 15.0), (0.0, 22.0), 0.1, key('b', 4));
+    let at = |k: usize, off: f32| {
+        let at = way(TAU * k as f32 / 10.0) * (1.6 + 0.16 * k as f32 + off);
+        (at.x * 1.2, 11.0 + at.y)
+    };
+    for k in 0..40 {
+        m.paint(&[at(k, -0.6), at(k, 0.6), at(k + 1, 0.6), at(k + 1, -0.6)], 0.16, key(['B', 'L', '3', 'O'][k / 10], 4));
+    }
+    let (white, dark) = (key('V', 4), key('b', -12));
+    m.square((9.6, 14.2), (11.2, 13.2), 0.26, white);
+    m.square((10.8, 13.2), (13.2, 14.5), 0.26, white);
+    for y in [10.0, 12.6] {
+        m.square((y, y + 1.2), (10.6, 11.6), 0.3, dark);
+    }
+    m.done()
+}
+
+/// Two walls, and the way up between them from one to the other.
+fn mural_walls() -> Shape {
+    let mut m = Maker::new("mural_walls");
+    m.square((-15.0, 15.0), (0.0, 22.0), 0.1, key('3', 4));
+    for (y, high) in [((-15.0, -8.0), 20.0), ((8.0, 15.0), 17.0)] {
+        m.square(y, (0.0, high), 0.14, key('b', 2));
+    }
+    let white = key('V', 4);
+    let kicks = [(-2.0, 0.6), (7.0, 4.4), (-7.0, 8.2), (7.0, 12.0), (-3.4, 14.9)];
+    for (k, pair) in kicks.windows(2).enumerate() {
+        m.stroke(pair[0], pair[1], 1.5, 0.18 + 0.01 * k as f32, white);
+    }
+    // The tip of an arrow, on its way over the wall.
+    m.paint(&[(-7.6, 16.6), (-4.4, 12.4), (-1.8, 17.2)], 0.24, white);
+    m.done()
+}
+
 /// Letters nobody can read, 26 wide and 9 high.
 fn tagged(name: &'static str, fill: Skin, rim: Skin) -> Shape {
     let mut m = Maker::new(name);
@@ -1069,9 +1106,27 @@ fn arrow(name: &'static str, color: char) -> Shape {
     m.done()
 }
 
+/// The lines between the bays of a turn of the garage's deck, and the arrows along its lane.
+fn bays() -> Shape {
+    let mut m = Maker::new("paint_bays");
+    // A long thin sheet each, between two places on the deck.
+    let mut line = |a: (f32, f32), b: (f32, f32), wide: f32, color: Skin| {
+        let at = |(side, far): (f32, f32)| GARAGE.on(0, side, far, 0.35);
+        let (a, b) = (at(a), at(b));
+        let off = ((b - a).ground().normalized().perpendicular() * (wide / 2.0)).at_height(0.0);
+        m.sheet((a + b) * 0.5, &[a + off, b + off, b - off, a - off], |_| color);
+    };
+    for k in 0..GARAGE.sides / 2 {
+        let side = 2.0 * k as f32;
+        line((side, 67.0), (side, 97.0), 0.9, key('V', 0));
+    }
+    m.done()
+}
+
 fn all() -> Vec<Shape> {
     let white = key('V', 0);
     vec![
+        bays(),
         grass(1, "grass_a", key('G', -4), 4.0),
         grass(2, "grass_b", key('L', 6), 4.6),
         grass(3, "dry_grass", key('Y', 4), 3.8),
@@ -1145,6 +1200,8 @@ fn all() -> Vec<Shape> {
         cargo("cargo_a", white, 0),
         cargo("cargo_b", white, 1),
         mural(),
+        mural_coil(),
+        mural_walls(),
         tagged("tagged_a", key('w', 12), key('b', 0)),
         tagged("tagged_b", key('O', 6), white),
         rock_art(),

@@ -39,29 +39,32 @@ use crate::town::{Form, Part, paint};
 mod canyon;
 mod cliffs;
 mod concrete;
+pub mod garage;
 mod harbor;
 mod hill;
 mod medina;
+pub mod narrows;
 mod park;
 mod roofs;
 mod site;
 mod street;
 mod wood;
 
-/// Where the land ends, and the sea begins, on every side.
-pub const ISLE: Rect = Rect::new(-820.0, -580.0, 1640.0, 1160.0);
+/// Where the land ends, and the sea begins: the island, and the garage's land on its north
+/// side, which joins it with no water between.
+pub const LANDS: [Rect; 2] = [Rect::new(-820.0, -580.0, 1640.0, 1160.0), Rect::new(0.0, -960.0, 400.0, 380.0)];
 /// The bed of the sea and the river, as deep as one wades, and their surface.
 pub const BED: f32 = -16.0;
 pub const WATER: f32 = -9.0;
 
 /// What is dug out of the land for the sea and the river to fill.
 pub fn dug() -> impl Iterator<Item = Rect> {
-    canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN)
+    canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN).chain([narrows::CANAL])
 }
 
 /// Whether there is water at `at`, seen from above.
 pub fn wet(at: Vec2) -> bool {
-    !ISLE.contains(at) || dug().any(|rect| rect.contains(at))
+    !LANDS.iter().any(|land| land.contains(at)) || dug().any(|rect| rect.contains(at))
 }
 
 /// How high a gap to slide through is.
@@ -114,6 +117,9 @@ pub enum By {
     Off,
     /// Along a wall, where a jump alone falls short.
     Along,
+    /// From a wall to the one across from it and back, two or more in a row with no foot on
+    /// the ground, for further or higher than one wall gets anyone.
+    Between,
     /// Up a wall that a jump alone does not get hands on the top of.
     Up,
     /// By a bar, or more than one.
@@ -150,6 +156,8 @@ pub enum Go {
     Off,
     /// Along a wall, and off it with a kick or without.
     Along,
+    /// From wall to wall, by as many kicks as it takes.
+    Between,
     /// Up a wall to its edge.
     Up,
     /// By as many bars as there are.
@@ -191,12 +199,13 @@ pub struct Way {
 
 /// The ways over between areas, each gone by a test. The broken bridge between the
 /// hill and the old town is one more, and a wild line.
-pub const WAYS: [Way; 5] = [
+pub const WAYS: [Way; 6] = [
     Way { name: "the old channel", from: "over the waterfall", to: "the top of the hill" },
     Way { name: "the plank to the orange stairs", from: "the far roof by the plank", to: "the first roof" },
     Way { name: "the arm of the crane", from: "the chair on the crane's arm", to: "the first roof of the front row's end" },
     Way { name: "the box by the huts", from: "the huts", to: "the first boxes" },
     Way { name: "the gangway from the flats", from: "the first deck", to: "the boxes by the quay" },
+    Way { name: "the last houses of the old town", from: "the far corner's roof", to: "the roof by the long lane" },
 ];
 
 /// The areas.
@@ -212,15 +221,17 @@ pub enum Area {
     Cliffs,
     Wood,
     Canyon,
+    Garage,
     /// The street in the middle, whose houses are the town's own: `src/town.rs`.
     Street,
 }
 
 impl Area {
     /// All round the street.
-    pub const ALL: [Area; 10] = [
+    pub const ALL: [Area; 11] = [
         Area::Hill, Area::Medina, Area::Roofs, Area::Site, Area::Harbor,
         Area::Concrete, Area::Park, Area::Cliffs, Area::Wood, Area::Canyon,
+        Area::Garage,
     ];
 
     /// Its middle.
@@ -236,6 +247,7 @@ impl Area {
             Area::Cliffs => vec2(-600.0, 390.0),
             Area::Wood => vec2(-600.0, 20.0),
             Area::Canyon => vec2(-600.0, -370.0),
+            Area::Garage => vec2(195.0, -770.0),
             Area::Street => Vec2::ZERO,
         }
     }
@@ -253,6 +265,7 @@ impl Area {
             Area::Cliffs => (vec2(60.0, -120.0), vec2(20.0, 100.0)),
             Area::Wood => (vec2(180.0, 0.0), vec2(0.0, 10.0)),
             Area::Canyon => (vec2(20.0, 165.0), vec2(-30.0, -80.0)),
+            Area::Garage => (vec2(-47.0, 160.0), vec2(-47.0, 0.0)),
             Area::Street => (vec2(-300.0, 0.0), vec2(0.0, 0.0)),
         }
     }
@@ -270,6 +283,7 @@ impl Area {
             Area::Cliffs => "cliffs",
             Area::Wood => "wood",
             Area::Canyon => "canyon",
+            Area::Garage => "garage",
             Area::Street => "street",
         }
     }
@@ -530,13 +544,14 @@ fn slab(parts: &mut Vec<Part>, rect: Rect, low: f32, high: f32, paint: Color, ta
 
 /// The land under it all, with what is dug out of it, and the sea round it.
 fn land(parts: &mut Vec<Part>) {
-    let sea = Rect::new(ISLE.x - 260.0, ISLE.y - 260.0, ISLE.w + 520.0, ISLE.h + 520.0);
-    slab(parts, sea, BED - 8.0, BED, paint::SAND, "ground");
+    let round = |land: Rect, by: f32| Rect::new(land.x - by, land.y - by, land.w + by * 2.0, land.h + by * 2.0);
+    let [isle, north] = LANDS;
+    slab(parts, round(isle, 260.0), BED - 8.0, BED, paint::SAND, "ground");
     // The water is drawn on to where the haze hides it, past where there is a bed.
-    let wide = Rect::new(ISLE.x - 1200.0, ISLE.y - 1200.0, ISLE.w + 2400.0, ISLE.h + 2400.0);
-    let mut wet = without(wide, &[ISLE]);
+    let mut wet = without(round(isle, 1200.0), &LANDS);
+    wet.extend(without(round(north, 1200.0), &[round(isle, 1200.0)]));
     let mut holes = Vec::new();
-    for hole in dug() {
+    for hole in dug().filter(|hole| *hole != narrows::CANAL) {
         // One that is over another already dug is dug once.
         wet.extend(without(hole, &holes));
         holes.push(hole);
@@ -579,6 +594,11 @@ fn land(parts: &mut Vec<Part>) {
         // Each a hair over the last, where they cross.
         slab(parts, rect, -0.1, 0.24 + 0.05 * k as f32, color, "road");
     }
+    // The garage's land, which is all one ground as far as the canal, and the bed of the sea round it.
+    for piece in without(round(north, 260.0), &[round(isle, 260.0)]) {
+        slab(parts, piece, BED - 8.0, BED, paint::SAND, "ground");
+    }
+    slab(parts, Rect::new(north.x, north.y, narrows::CANAL.x - north.x, north.h), BED - 4.0, 0.0, paint::PAVING, "ground");
 }
 
 /// Everything but the houses of the street, with what is named on it.
@@ -598,6 +618,10 @@ pub fn build(parts: &mut Vec<Part>) -> Named {
             Area::Cliffs => cliffs::build(&mut b),
             Area::Wood => wood::build(&mut b),
             Area::Canyon => canyon::build(&mut b),
+            Area::Garage => {
+                garage::build(&mut b);
+                narrows::build(&mut b);
+            }
             Area::Street => street::build(&mut b),
         }
     }

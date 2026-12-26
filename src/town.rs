@@ -540,7 +540,7 @@ fn looks(parts: &[Part], dress: &[Part]) -> Vec<Look> {
 /// Whether a solid that is only seen casts a shadow: what stands up and is no small
 /// thing. What lies flat on a wall or the ground has none to cast.
 fn casts(name: &str, round: f32) -> bool {
-    const FLAT: [&str; 14] = ["window", "door", "arch", "shop", "patch", "puddle", "shore", "foam", "hatch", "cargo", "mural", "tagged", "rock_art", "litter"];
+    const FLAT: [&str; 15] = ["paint", "window", "door", "arch", "shop", "patch", "puddle", "shore", "foam", "hatch", "cargo", "mural", "tagged", "rock_art", "litter"];
     round > SHADED && !FLAT.iter().any(|flat| name.starts_with(flat))
 }
 
@@ -560,6 +560,8 @@ fn face_of(part: &Part) -> Option<&'static str> {
                 "patch_sand" => Some("dunes"),
                 "trunk" | "log" | "limb" => Some("bark"),
                 "tower" | "hull" => Some("blocks"),
+                "garage_garden" => Some("turf"),
+                _ if name.starts_with("garage_") => Some("panels"),
                 _ if name.starts_with("bed_") || name.starts_with("pale_") => Some("strata"),
                 _ => None,
             };

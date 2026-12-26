@@ -6,6 +6,8 @@ use parkour::areas::{Flow, Go};
 use parkour::runner::{Did, Mode, Moves, RUNNER, Runner, Want};
 use parkour::town::Town;
 
+use super::{LAST, across, kick_due};
+
 /// How many go on from the end of a leg.
 const KEPT: usize = 6;
 
@@ -49,6 +51,7 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
         let more: &[f32] = match by {
             Go::Off => &[1.0, 5.0, 9.0],
             Go::Along => &[999.0, 6.0, 14.0, 22.0, 30.0, 38.0],
+            Go::Between => &[8.0, 12.0, 16.0, 20.0, 26.0, 34.0, -4.0, -9.0],
             Go::Swing => &[0.25, 0.5, 0.8, 1.1],
             _ => &[0.0],
         };
@@ -102,7 +105,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
     let line = (to - began).ground().normalized();
     let mut did: Vec<Did> = Vec::new();
     let (mut pressed, mut moved, mut on, mut down) = (false, false, 0_u32, 0_u32);
-    let mut into = Vec2::ZERO;
+    let (mut into, mut walls) = (Vec2::ZERO, 0);
     let mut stood = began.z;
     for step in 0..420_u32 {
         let runner = &one.runner;
@@ -124,6 +127,10 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
         if stands && moved && !matches!(by, Go::Run | Go::Vault | Go::Under) && (runner.pos.z - to.z).abs() > 3.0 {
             return None;
         }
+        // From wall to wall no foot is on the ground until the last.
+        if by == Go::Between && stands && walls > 0 && gap.dot(line) > LAST + 10.0 {
+            return None;
+        }
         // Off the edge before the press, for what wants one.
         if runner.mode == Mode::Ground {
             stood = runner.pos.z;
@@ -142,7 +149,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
             Mode::Ground => match by {
                 Go::Run => {}
                 Go::Leap | Go::Vault | Go::Swing | Go::Off | Go::Roll => want.jump = tap,
-                Go::Along => {
+                Go::Along | Go::Between => {
                     want.jump = now && !moved;
                     if tap && into == Vec2::ZERO {
                         let chest = runner.pos + (line * 14.0).at_height(8.0);
@@ -173,6 +180,8 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                 want.go = if lead.length() > 3.0 { lead.normalized() } else { after.map_or(Vec2::ZERO, |after| (after - to).ground().normalized() * 0.2) };
                 match by {
                     Go::Along if !moved => (want.go, want.jump) = ((line + into * 0.8).normalized(), true),
+                    // Held on for the wall across, and at the end of them for what is there.
+                    Go::Between if walls == 0 || gap.dot(line) > LAST => (want.go, want.jump) = (across(town, runner, line, into), true),
                     Go::Up if !moved => (want.go, want.jump) = (line, true),
                     _ => {}
                 }
@@ -181,6 +190,12 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                     let soon = -runner.vel.z * 0.15 + 2.0;
                     want.drop = town.solids.floor(runner.pos, soon).is_some();
                 }
+            }
+            Mode::Wall { out, .. } if by == Go::Between => {
+                on += 1;
+                into = out;
+                want.go = line;
+                want.jump = on < 3 || kick_due(town, runner.pos, (line, out), on, second);
             }
             Mode::Wall { .. } => {
                 on += 1;
@@ -222,8 +237,12 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
             Go::Leap | Go::Roll => did.contains(&Did::Jumped),
             Go::Off => down > 0 && did.contains(&Did::Jumped),
             Go::Vault => did.contains(&Did::Vaulted),
+            Go::Between => walls > 1 && did.contains(&Did::Kicked),
             _ => false,
         };
+        if by == Go::Between && did.contains(&Did::WallRan { up: false }) {
+            (walls, on) = (walls + 1, 0);
+        }
     }
     None
 }
