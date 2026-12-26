@@ -22,6 +22,8 @@ v0.3, dated today, and commits nothing. -->
 - Down there your steps ring off the walls, old lamps hum, water drips, and now and then a train goes by far away.
 - A yellow strip marks the edge of every gap in the tunnels, so you see it from the bend before.
 - A friend who runs right behind you no longer fills your view.
+- A calmer camera over low walls and rails: it glides over with you, where it used to jump up and drop with every step of the vault. Landings, kerbs and the start of a jump are softer too, and the moves themselves are the same.
+- On a bar the camera no longer jumps to the back of your neck twice in every swing, and it sways with your head and not with your feet.
 
 ## Interface
 

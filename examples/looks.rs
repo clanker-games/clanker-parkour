@@ -43,7 +43,7 @@ fn main() {
                 (there.pos, there.heading) = (vec3(back, y, 0.0), turn);
                 let mut gait = gait.clone();
                 gait.facing = turn;
-                figure::draw(&mut d, &there, &gait, look, k, true);
+                figure::draw(&mut d, &there, &gait, look, k);
             }
         }
         d.end_scene();

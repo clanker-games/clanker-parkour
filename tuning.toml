@@ -11,6 +11,11 @@ camera_back = 40.0       # units behind the runner's head, and above it
 camera_up = 7.0
 camera_angle = 1.05      # radians from the top of the view to the bottom
 camera_rush = 0.13       # radians the view widens by at a full sprint, or 0 for none
+camera_vault = 0.4       # how much of the body's rise over something low is seen: 1 for all of
+                         # it, less is calmer
+camera_swing = 0.4       # how much of a swing on a bar is seen, the same way
+camera_ease = 0.08       # seconds in which a change of speed is taken up, a landing say. More
+                         # is softer, 0 is none
 look_speed = 0.0026      # radians the view turns for one count of the mouse
 
 # How a runner moves. 8 units are a meter and 60 steps are a second. A standing

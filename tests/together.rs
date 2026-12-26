@@ -211,7 +211,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
             let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
             // What one who joins is sent.
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_000, "the state is {sent} bytes");
+            assert!(sent < 12_400, "the state is {sent} bytes");
             all.vaults += seen.vaults;
             all.along += seen.along;
             all.up += seen.up;
@@ -245,7 +245,7 @@ fn four_friends_slide_roll_and_tumble_on_one_world() {
         for press in [20, 44, 52, 60, 66] {
             let (_, state, seen) = one_world(world.clone(), (tumbles, press), 4, 300, 20);
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_000, "the state is {sent} bytes");
+            assert!(sent < 12_400, "the state is {sent} bytes");
             all.slides += seen.slides;
             all.rolls += seen.rolls;
             all.falls += seen.falls;
@@ -285,7 +285,7 @@ fn four_friends_dive_and_go_under_bars_on_one_world() {
         for press in [7, 10, 13] {
             let (_, state, seen) = one_world(world.clone(), (dives, press), 4, 300, 20);
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_000, "the state is {sent} bytes");
+            assert!(sent < 12_400, "the state is {sent} bytes");
             all.dives += seen.dives;
             all.unders += seen.unders;
             all.rolls += seen.rolls;
@@ -347,7 +347,7 @@ fn four_friends_dress_and_train_on_one_world() {
         dressed += events.iter().filter(|event| matches!(event, Event::Dressed { .. })).count();
         went += events.iter().filter(|event| matches!(event, Event::WentTo { .. })).count();
         let sent = serde_json::to_string(&state).unwrap().len();
-        assert!(sent < 12_000, "the state is {sent} bytes");
+        assert!(sent < 12_400, "the state is {sent} bytes");
     }
     println!("dressed {dressed} times, went to a training place {went} times");
     assert!(dressed >= 2 && went >= 8);

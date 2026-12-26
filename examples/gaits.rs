@@ -53,7 +53,7 @@ fn tile(assets: &Assets, (runner, gait): &(Runner, Gait), who: usize, side: f32,
         let x = ((runner.pos.x / 8.0).floor() + k as f32) * 8.0;
         d.block(vec3(x, 0.0, 0.0), vec3(0.4, 60.0, 0.04), parkour::town::paint::WHITE).no_shadow();
     }
-    figure::draw(&mut d, runner, gait, &FIRST[who], 0, true);
+    figure::draw(&mut d, runner, gait, &FIRST[who], 0);
     d.end_scene();
     rasterize_at(&d, assets, size, Overlay::Off)
 }

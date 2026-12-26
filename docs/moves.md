@@ -119,6 +119,23 @@ A fall is measured by how hard it meets the ground, given as units fallen. A jum
 - **It gets in nothing's way.** With no press hands take a high bar and swing, on a bar drop lets go, and on the ground it is the slide.
 - Held on, drop is a slide as feet are down again.
 
+## What the view does
+
+`src/camera.rs`, written 2026-12-26 after the owner found the camera on a short vault jarring. `Eye` is in the `Seat` and goes a step after the runner. No move reads it, and no time is older for it.
+
+What was wrong, `cargo run -q --release --example camera`, in units and units a second:
+
+- The eye was fixed to the body. Over a wall of 7 it went from level to 59 up in one step, up by all of the 7, and down again. Now the most that its speed changes in a step is 15, and it goes up by 4.
+- A vault took a step to begin and most of one to end in which the runner went nowhere, so the picture stood still twice in each. The runner still does, since their moves are as they were, and the eye goes on at the speed of the run.
+- On a bar the eye was where the head of an upright body is, 16 units to and fro, twice as far as the head of the figure goes. Now it is within 1.6 of that one.
+- Seen from behind, the bar that one hangs from came between the head and the eye twice in each swing, and three or four steps long the view was at the runner's neck. `behind` sees past a bar, and past any other. A wall still brings the eye in.
+
+What says how much, in `tuning.toml`: `camera_vault` and `camera_swing`, the part of the body's way that is seen, and `camera_ease`, how long a change of speed is taken up for, which is also for jumps, landings, kerbs and catches. At 1, 1 and 0 the eye is the head, as it was. What goes on at one speed is not behind, so a fall is seen where it is: at most 2 units off, the start of a jump 1.
+
+Through one's own eyes the shoulders are held under the eye and behind it, `figure::arms`, as they would else be before it.
+
+Left as it was: a post, a corner or a low roof that comes between the runner and the eye behind brings it in at once and lets it out at once. Along the lines of the island that is once in some two and a half seconds, mostly for less than a third of a second. Leaves are no solid, so the eye may be in a bush: by the first of the park's three bars it is.
+
 ## Sizes, for whoever builds a place
 
 In units, 8 to a meter. The ground is where the jump is from.
@@ -212,6 +229,7 @@ Those rows go by the jump to the bar too, which is what limits them. Off the bar
 - `tests/flow.rs`: each move alone, from many distances and angles, by presses early and late, and the joins: a vault into the next, off a vault, a wall into a catch, a kick from wall to wall, a bar into a bar, a bar into a wall. The same press in the same place ends the same.
 - `tests/falls.rs`: slides under gaps of every height from anywhere, what is under something low, slopes; a landing from each height with a press at every step before it; some 2,600 falls too hard, over walls, steps, slots and edges, all up again; hands at the fastest fall.
 - `tests/sprint.rs`: how fast, how soon, what keeps it, catches and thin walls at it, the keys, and the view.
+- `tests/camera.rs`: vaults over walls of 4 to 9, a run and a sprint, that nothing jerks and none is seen by less than a third of its height; swings, catches and letting go at each step; that the eye is with one who runs, jumps and falls, never in a wall, along the lines of the island too, and never brought in by a bar.
 - `tests/dive.rs`: when a press is a dive, how far it goes, slots of each size from where a jump and a press are early or late, the roll and its limits, that it holds nothing, the way out of slots that are long, closed or high up, some 1,700 dives into heaps of blocks and 11,700 all over the island with anything held after, all up again. Bars from 14 to 22 up over walls of each height, by presses early and late, and 7,000 ways under what is thin on the island, each with room to stand at its end.
 - `tests/together.rs`: four who dive and go under bars from every start, 440 dives and 65 ways under a bar, over the late link, end on one world.
 - `sim fuzz`: 780 runs from the street and every area with dives in one press of five, none failed.

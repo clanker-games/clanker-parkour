@@ -10,6 +10,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use areas::{Area, underground};
+use camera::Eye;
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use look::Look;
@@ -25,6 +26,7 @@ use town::{Town, town};
 pub mod areas;
 pub mod bar;
 pub mod build;
+pub mod camera;
 pub mod details;
 pub mod dive;
 pub mod dress;
@@ -252,8 +254,27 @@ pub struct Tuning {
     pub camera_up: f32,
     pub camera_angle: f32,
     pub camera_rush: f32,
+    #[serde(default = "camera_vault")]
+    pub camera_vault: f32,
+    #[serde(default = "camera_swing")]
+    pub camera_swing: f32,
+    #[serde(default = "camera_ease")]
+    pub camera_ease: f32,
     pub look_speed: f32,
     pub moves: Moves,
+}
+
+// What a world has that was made before there were these.
+fn camera_vault() -> f32 {
+    0.4
+}
+
+fn camera_swing() -> f32 {
+    0.4
+}
+
+fn camera_ease() -> f32 {
+    0.08
 }
 
 impl Default for Tuning {
@@ -358,6 +379,9 @@ pub struct Seat {
     pub heading: f32,
     pub tilt: f32,
     pub view: View,
+    /// Where they see from: their runner's head, with what is sudden taken up.
+    #[serde(default)]
+    pub eye: Option<Eye>,
     pub shows: bool,
     /// Whether they have touched a button: until then friends do not see them.
     pub here: bool,
@@ -431,6 +455,7 @@ impl Seat {
             heading,
             tilt: 0.15,
             view: tuning.view,
+            eye: None,
             shows: tuning.show_ledges,
             here: false,
             menu: None,
@@ -467,7 +492,7 @@ impl Seat {
     pub fn put(&mut self, at: Vec3, heading: f32) {
         self.runner = Runner::new(at, heading);
         self.gait = Gait::new(&self.runner, self.place());
-        (self.heading, self.tilt) = (heading, 0.15);
+        (self.heading, self.tilt, self.eye) = (heading, 0.15, None);
     }
 
     /// What stands round them: the town, or a training place.
@@ -491,22 +516,22 @@ impl Seat {
         (Vec2::from_angle(self.heading) * cos).at_height(-sin)
     }
 
+    /// Where they see from through their eyes, and look at from behind.
     fn head(&self) -> Vec3 {
-        self.runner.shown() + vec3(0.0, 0.0, 13.0 - 6.5 * self.runner.low)
+        let head = camera::head(&self.runner);
+        self.eye.map_or(head, |eye| camera::clear(&self.town().solids, head, eye.at))
     }
 
     pub fn camera(&self, tuning: &Tuning) -> Camera3 {
         if let Some((camera, _)) = menu::before_the_mirror(self) {
             return camera;
         }
-        let town = self.town();
         let (head, looks) = (self.head(), self.looks());
         let eye = match self.view {
             View::Eyes => head,
             View::Behind => {
                 let wanted = head - looks * tuning.camera_back + vec3(0.0, 0.0, tuning.camera_up);
-                let share = (town.solids.ray(head, wanted)).map_or(1.0, |hit| (hit.share * 0.88).max(0.08));
-                geom::lerp(head, wanted, share)
+                geom::lerp(head, wanted, camera::behind(self.place(), head, wanted))
             }
         };
         Camera3::look(eye, eye + looks * 100.0).angle(tuning.camera_angle + tuning.camera_rush * self.runner.rush)
@@ -577,7 +602,7 @@ impl World {
                 let (mut runner, mut gait) = (player.runner.clone(), player.gait.clone());
                 (runner.heading, gait.facing) = (turn, turn);
                 gait.shown = menu::held_before_the_mirror(player, &gait.shown);
-                figure::draw(d, &runner, &gait, &player.look, other, true);
+                figure::draw(d, &runner, &gait, &player.look, other);
                 continue;
             }
             // Nor does a friend stand between them and the eye that looks out of it.
@@ -589,8 +614,11 @@ impl World {
             if other != index && own.is_some_and(|own| own.view == View::Behind && blocks(camera, own.head(), player.runner.pos)) {
                 continue;
             }
-            let whole = other != index || player.view == View::Behind;
-            figure::draw(d, &player.runner, &player.gait, &player.look, other, whole);
+            if other == index && player.view == View::Eyes {
+                figure::arms(d, &player.runner, &player.gait, &player.look, other, (camera::head(&player.runner), player.head()));
+            } else {
+                figure::draw(d, &player.runner, &player.gait, &player.look, other);
+            }
         }
     }
 
@@ -875,6 +903,7 @@ impl Game for World {
             let foot = seat.gait.foot();
             seat.gait.style = seat.look.style();
             seat.gait.step(&seat.runner, seat.place());
+            seat.eye = Some(Eye::step(seat.eye, &seat.runner, seat.place(), &self.tuning));
             // Friends hear no one they do not see, and a landing is heard as one.
             let landed = went.iter().any(|did| matches!(did, Did::Landed { .. }));
             if seat.here && !landed && seat.gait.foot() != foot && seat.gait.runs() {

@@ -7,7 +7,11 @@ use crate::gait::Gait;
 use crate::geom::{cross, unit};
 use crate::look::{Look, Worn};
 use crate::pose::{BALL, FOOT, FOREARM, Frame, HIP_OUT, Pose, SHIN, SPINE, THIGH, UPPER_ARM};
-use crate::runner::Runner;
+use crate::runner::{Mode, Runner};
+
+/// How far under the eye, and behind it, the neck of one's own arms is held.
+const UNDER: f32 = 1.6;
+const BEHIND: f32 = 0.6;
 
 /// Where every joint of a body is in the scene, for whatever moves it: a [`Pose`], or
 /// bodies that fall. Pairs are the left one and then the right.
@@ -109,9 +113,35 @@ fn shoe_up(foot: Vec3, right: Vec3) -> Vec3 {
     unit(cross(foot, right)) * (BALL.0 / FOOT) - foot * (BALL.1 / FOOT)
 }
 
-/// Draws a runner of a look, or of one's own seen through its eyes only the arms.
-pub fn draw(d: &mut DrawList, runner: &Runner, gait: &Gait, look: &Look, seat: usize, whole: bool) {
-    body(d, &Joints::of(&gait.shown, &gait.frame(runner)), &look.worn(), seat, whole);
+/// Draws a runner of a look.
+pub fn draw(d: &mut DrawList, runner: &Runner, gait: &Gait, look: &Look, seat: usize) {
+    body(d, &Joints::of(&gait.shown, &gait.frame(runner)), &look.worn(), seat, true);
+}
+
+/// Draws the arms of the one whose eye `eye` is. It takes up what is sudden (`src/camera.rs`),
+/// so in a quick move the shoulders of the figure are over it or before it, and a sleeve would
+/// be all there is to see: they are held under it and behind it, as far as it is off the
+/// `head`. Hands go down with them but for those that hold something.
+pub fn arms(d: &mut DrawList, runner: &Runner, gait: &Gait, look: &Look, seat: usize, (head, eye): (Vec3, Vec3)) {
+    let frame = gait.frame(runner);
+    let mut pose = gait.shown;
+    let (neck, off) = (frame.place(pose.neck) - eye, head - eye);
+    let ahead = Vec2::from_angle(gait.facing).at_height(0.0);
+    let over = (neck.z + UNDER).clamp(0.0, off.z.max(0.0));
+    let before = (neck.dot(ahead) + BEHIND).clamp(0.0, off.dot(ahead).max(0.0));
+    let back = frame.way_in(ahead * -before - vec3(0.0, 0.0, over));
+    (pose.neck, pose.hips) = (pose.neck + back, pose.hips + back);
+    let least = match runner.mode {
+        Mode::Swing { .. } | Mode::Hang { .. } | Mode::Way { .. } | Mode::Under { .. } => f32::INFINITY,
+        // Never into what is under them.
+        Mode::Vault { top, .. } => top + 0.6,
+        _ => f32::NEG_INFINITY,
+    };
+    for hand in &mut pose.hands {
+        let high = frame.place(*hand).z;
+        *hand = *hand - frame.way_in(vec3(0.0, 0.0, (high - least).clamp(0.0, off.z.max(0.0))));
+    }
+    body(d, &Joints::of(&pose, &frame), &look.worn(), seat, false);
 }
 
 /// Draws a body by its joints.

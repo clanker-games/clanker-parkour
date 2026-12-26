@@ -73,7 +73,7 @@ fn main() {
     }
     town().draw(&mut d, from, 0);
     for (runner, gait) in &shown {
-        figure::draw(&mut d, runner, gait, &parkour::look::FIRST[0], 0, true);
+        figure::draw(&mut d, runner, gait, &parkour::look::FIRST[0], 0);
     }
     d.end_scene();
     let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{errors}"));
