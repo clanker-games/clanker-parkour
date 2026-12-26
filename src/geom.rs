@@ -67,7 +67,20 @@ pub struct Solids {
     origin: (i32, i32),
     size: (i32, i32),
     cells: Vec<Vec<u32>>,
+    /// Of each piece the first of its triangles, and the box round it.
+    pieces: Vec<Piece>,
+    /// Each cell's closed pieces, by their boxes.
+    rooms: Vec<Vec<u32>>,
     top: f32,
+}
+
+/// Where one thing is among the triangles, and in the world.
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    first: usize,
+    end: usize,
+    low: Vec3,
+    high: Vec3,
 }
 
 pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
@@ -290,6 +303,10 @@ impl Solids {
             let tri = &mut self.tris[index];
             tri.normal = tri.normal * -1.0;
         }
+        let nowhere = vec3(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let (low, high) = (self.tris[first..].iter())
+            .fold((nowhere, nowhere * -1.0), |(low, high), tri| (least(low, tri.low), most(high, tri.high)));
+        self.pieces.push(Piece { first, end: self.tris.len(), low, high });
         piece
     }
 
@@ -337,6 +354,15 @@ impl Solids {
                 for i in cell(tri.low.x)..=cell(tri.high.x) {
                     let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
                     self.cells[place as usize].push(index as u32);
+                }
+            }
+        }
+        self.rooms = vec![Vec::new(); self.cells.len()];
+        for (index, piece) in self.pieces.iter().enumerate().filter(|&(index, _)| self.closed[index]) {
+            for j in cell(piece.low.y)..=cell(piece.high.y) {
+                for i in cell(piece.low.x)..=cell(piece.high.x) {
+                    let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
+                    self.rooms[place as usize].push(index as u32);
                 }
             }
         }
@@ -422,21 +448,29 @@ impl Solids {
         self.odd(at, WAYS[2])
     }
 
+    /// Whether a ray up from `at` goes out of a closed thing. Only one whose box is round
+    /// `at` can be.
     fn odd(&self, at: Vec3, lean: (f32, f32)) -> bool {
         let up = self.top - at.z;
-        if up <= 0.0 {
+        let (i, j) = ((at.x / CELL).floor() as i32 - self.origin.0, (at.y / CELL).floor() as i32 - self.origin.1);
+        if up <= 0.0 || !(0..self.size.0).contains(&i) || !(0..self.size.1).contains(&j) {
             return false;
         }
         let way = vec3(lean.0 * up, lean.1 * up, up);
-        let to = at + way;
-        let mut pieces: Vec<u32> = Vec::new();
-        self.near(least(at, to), most(at, to), |tri| {
-            if self.closed[tri.piece as usize] && meets(&tri.at, at, way).is_some() {
-                pieces.push(tri.piece);
+        let (low, high) = (least(at, at + way), most(at, at + way));
+        let past = |tri: &Tri| {
+            tri.high.z < at.z || tri.high.x < low.x || tri.low.x > high.x || tri.high.y < low.y || tri.low.y > high.y
+        };
+        self.rooms[(j * self.size.0 + i) as usize].iter().any(|&index| {
+            let piece = &self.pieces[index as usize];
+            if at.x < piece.low.x || at.x > piece.high.x || at.y < piece.low.y || at.y > piece.high.y
+                || at.z < piece.low.z || at.z > piece.high.z
+            {
+                return false;
             }
-        });
-        pieces.sort_unstable();
-        pieces.chunk_by(|a, b| a == b).any(|same| same.len() % 2 == 1)
+            let own = &self.tris[piece.first..piece.end];
+            own.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1
+        })
     }
 
     /// Whether the body stands or hangs with its feet at `feet` and touches
@@ -479,7 +513,13 @@ impl Solids {
 fn inside_of(tris: &[Tri], at: Vec3) -> bool {
     let odd = |lean: (f32, f32)| {
         let way = vec3(lean.0, lean.1, 1.0) * 100_000.0;
-        tris.iter().filter(|tri| meets(&tri.at, at, way).is_some()).count() % 2 == 1
+        // What is under it, or further to a side than it leans by there, is not met.
+        let past = |tri: &Tri| {
+            let up = tri.high.z - at.z;
+            let by = up * 0.03 + 0.01;
+            up < 0.0 || tri.high.x < at.x - by || tri.low.x > at.x + by || tri.high.y < at.y - by || tri.low.y > at.y + by
+        };
+        tris.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1
     };
     let (first, second) = (odd((0.013_7, 0.017_3)), odd((-0.019_1, 0.011_9)));
     if first == second { first } else { odd((0.007_7, -0.021_1)) }
