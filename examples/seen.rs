@@ -6,10 +6,10 @@
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at, sheet};
 use parkour::drill::{COUNT, level};
-use parkour::home::Thing;
+use parkour::home::{Thing, place};
 use parkour::look::Row;
 use parkour::runner::Runner;
-use parkour::{SEATS, Tuning, USE, World};
+use parkour::{SEATS, Seat, Tuning, USE, Welcome, World};
 
 fn holds(world: &mut World, inputs: [Input; SEATS], steps: usize) {
     for _ in 0..steps {
@@ -29,7 +29,7 @@ fn uses() -> Input {
 
 /// Four who are here, the first at one of the things at home.
 fn at(thing: Thing) -> World {
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, Tuning { welcome: Welcome::Never, ..Tuning::default() });
     holds(&mut world, [Input { up: true, ..Input::NONE }; SEATS], 3);
     let (at, heading) = thing.stand();
     let own = world.seats[0].as_mut().expect("the first");
@@ -37,6 +37,21 @@ fn at(thing: Thing) -> World {
     own.heading = heading;
     holds(&mut world, [Input::NONE; SEATS], 40);
     world
+}
+
+/// One who is new, some steps after they came in.
+fn newcomer(steps: usize) -> World {
+    let mut world = World::new(1, Tuning::default());
+    holds(&mut world, [Input::NONE; SEATS], steps);
+    world
+}
+
+/// Stands somewhere at home and looks a way.
+fn looks(world: &mut World, x: f32, y: f32, heading: f32) {
+    let own: &mut Seat = world.seats[0].as_mut().expect("the first");
+    own.runner = Runner::new(place(vec3(x, y, 0.5)), heading);
+    own.heading = heading;
+    holds(world, [Input::NONE; SEATS], 40);
 }
 
 fn main() {
@@ -54,6 +69,25 @@ fn main() {
         shot(world).write_png(&path, 2).expect("a picture");
         println!("{path}");
     };
+    // What a new player meets: the room, the computer, the other choice, the way they look then,
+    // and the room from the door.
+    save("new-0-room", &newcomer(12));
+    let mut world = newcomer(60);
+    save("new-1-computer", &world);
+    press(&mut world, Input { up: true, ..Input::NONE });
+    save("new-2-just-play", &world);
+    press(&mut world, Input { a: true, ..Input::NONE });
+    holds(&mut world, [Input::NONE; SEATS], 30);
+    save("new-3-played", &world);
+    looks(&mut world, 6.0, 12.0, std::f32::consts::FRAC_PI_2);
+    save("new-4-from-the-door", &world);
+    looks(&mut world, 8.0, 14.0, -std::f32::consts::FRAC_PI_2);
+    save("new-5-signs", &world);
+    looks(&mut world, 24.0, 20.0, -2.4);
+    save("new-6-computer-sign", &world);
+    if std::env::args().any(|arg| arg == "new") {
+        return;
+    }
     for thing in Thing::ALL {
         let name = format!("{thing:?}").to_lowercase();
         let mut world = at(thing);

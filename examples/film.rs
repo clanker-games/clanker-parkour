@@ -8,7 +8,7 @@ use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at, sheet};
 use parkour::marks;
 use parkour::town::town;
-use parkour::{Start, Tuning, World};
+use parkour::{Start, Tuning, Welcome, World};
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -22,7 +22,7 @@ fn main() {
     let every: usize = every.parse().expect("a number of steps");
     let script = Script::parse_for::<World>(script).unwrap_or_else(|error| panic!("{error:?}"));
     let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{errors}"));
-    let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+    let mut world = World::new(1, Tuning { start, welcome: Welcome::Never, ..Tuning::default() });
     let mut first = start.slot(0).1;
     if let [x, y, z, turn] = place[..] {
         first = turn.to_radians();

@@ -10,7 +10,7 @@ use parkour::race::Course;
 use parkour::runner::{Mode, Moves, RUNNER, Runner, Want};
 use parkour::tag::{Ask, EVERY, FASTER, FASTEST, FREE, GROWS, HELD, MINUTES, REACH, Round, SAFE, SETTLES, SHOWN, SPREAD, WAITS, What, asks, places, reach, touches};
 use parkour::town::town;
-use parkour::{DROP, Event, FLAG, HOME, LEDGES, PHONE, SEATS, SPRINT, Seat, Start, Tuning, USE, VIEW, View, World, drill};
+use parkour::{DROP, Event, FLAG, HOME, LEDGES, PHONE, SEATS, SPRINT, Seat, Start, Tuning, USE, VIEW, View, Welcome, World, drill};
 
 const NONE: Input = Input::NONE;
 const UP: Input = Input { up: true, ..NONE };
@@ -47,7 +47,7 @@ fn press(world: &mut World, seat: usize, input: Input) -> Vec<Event> {
 
 /// The first `players` seats in, whom all see, at a start.
 fn is_in(start: Start, players: usize) -> World {
-    let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+    let mut world = World::new(1, Tuning { start, welcome: Welcome::Never, ..Tuning::default() });
     let inputs: Vec<Input> = (0..SEATS).map(|seat| if seat < players { UP } else { Input::AWAY }).collect();
     world.step_players(&inputs, &mut Vec::new());
     holds(&mut world, &[], 10);

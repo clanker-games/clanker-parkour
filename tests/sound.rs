@@ -52,7 +52,7 @@ fn each_event(at: Vec3) -> Vec<Event> {
         Event::WentUnder { seat, at },
         Event::Returned { seat },
         Event::Joined { seat },
-        Event::Opened { seat },
+        Event::Opened { seat, first: false },
         Event::Dressed { seat },
         Event::WentTo { seat, drill: 0 },
         Event::WentHome { seat },

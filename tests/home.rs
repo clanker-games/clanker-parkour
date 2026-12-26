@@ -2,12 +2,12 @@
 //! who run on meanwhile, what stays for next time, and the way home.
 
 use engine::prelude::*;
-use parkour::home::{self, Thing};
+use parkour::home::{self, Thing, Used};
 use parkour::look::{COLORS, FIRST, Look, Piece, Row, name};
 use parkour::pose::Style;
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
-use parkour::{Event, HOME, SEATS, SPRINT, Seat, Start, Tuning, USE, World};
+use parkour::{Event, HOME, SEATS, SPRINT, Seat, Start, Tuning, USE, Welcome, World};
 
 fn acts(act: Act) -> Input {
     Input { actions: act.bit(), ..Input::NONE }
@@ -43,9 +43,14 @@ fn stands(world: &mut World, index: usize, thing: Thing) {
     own.heading = heading;
 }
 
+/// With no computer open before those who come in, which `tests/newcomer.rs` is about.
+fn no_welcome() -> Tuning {
+    Tuning { welcome: Welcome::Never, ..Tuning::default() }
+}
+
 /// Four at home whom all see, the first at the mirror or the computer.
 fn at(thing: Thing) -> World {
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, no_welcome());
     step(&mut world, &[Input { up: true, ..Input::NONE }; SEATS]);
     stands(&mut world, 0, thing);
     for _ in 0..4 {
@@ -77,7 +82,7 @@ fn points(world: &mut World, to: Vec2) {
 #[test]
 fn everyone_starts_at_home_on_their_feet_and_finds_the_way_out() {
     assert_eq!(Tuning::default().start, Start::Home);
-    let mut world = World::new(1, Tuning::default());
+    let mut world = World::new(1, no_welcome());
     for index in 0..SEATS {
         assert!(home::inside(seat(&world, index).runner.pos));
     }
@@ -94,7 +99,7 @@ fn everyone_starts_at_home_on_their_feet_and_finds_the_way_out() {
 fn an_outfit_is_picked_with_keys_and_friends_see_it() {
     let mut world = at(Thing::Mirror);
     let was = seat(&world, 0).look;
-    assert_eq!(press(&mut world, acts(USE), Input::NONE), [Event::Opened { seat: 0 }]);
+    assert_eq!(press(&mut world, acts(USE), Input::NONE), [Event::Opened { seat: 0, first: true }]);
     press(&mut world, RIGHT, Input::NONE);
     assert_eq!(seat(&world, 0).look.top, was.top + 1);
     press(&mut world, LEFT, Input::NONE);
@@ -282,7 +287,7 @@ fn what_one_has_on_and_has_learnt_is_there_next_time() {
     let mut world = World::new(1, Tuning::default());
     let look = Look { top: 3, top_color: 9, hat: 2, run: 1, ..FIRST[2] };
     let own = world.seats[0].as_mut().unwrap();
-    (own.look, own.chosen, own.learnt) = (look, look, 0b101);
+    (own.look, own.chosen, own.dressed, own.learnt) = (look, look, true, 0b101);
     let save = world.save().unwrap();
     let again = World::load(2, Tuning::default(), &save).unwrap();
     assert_eq!((seat(&again, 0).look, seat(&again, 0).learnt), (look, 0b101));
@@ -298,7 +303,7 @@ fn what_one_has_on_and_has_learnt_is_there_next_time() {
 /// Two devices of one player's: the look of the last to change it, and what was learnt on either.
 #[test]
 fn what_was_learnt_on_two_devices_is_all_kept() {
-    let kept = |top_color, learnt| Save::of(&parkour::Kept { look: Look { top_color, ..FIRST[1] }, learnt: parkour::drill::names(learnt), radio: KeptRadio::default() });
+    let kept = |top_color, learnt| Save::of(&parkour::Kept { look: Look { top_color, ..FIRST[1] }, learnt: parkour::drill::names(learnt), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true });
     assert_eq!(World::own_of_two(&kept(5, 0b0100), &kept(7, 0b0011)), kept(5, 0b0111));
 }
 

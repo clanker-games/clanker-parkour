@@ -4,6 +4,9 @@ start = "home"           # where runners start: home, or street, wall (before a 
                          # roof, tower or bridge, or an area: hill, medina, roofs,
                          # site, harbor, concrete, park, cliffs, wood, canyon
                          # garage or underground
+welcome = "new"          # who finds the training computer open as they come in at home: new,
+                         # whoever has nothing kept from before, always, everyone each time,
+                         # to see what a new player does, or never, as for a script
 view = "behind"          # behind or eyes: how it is seen. Nothing else changes.
 show_ledges = false      # draw every ledge the game found, from the start
 
