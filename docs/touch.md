@@ -2,13 +2,13 @@
 
 The owner's word, 2026-12-26, on whether to take phones off as a way to play or to make touch good: "Take it off". This game wants one to steer, turn the view, sprint and time a jump at once, and by touch the view could not be turned at all, nor was there a sprint, a slide, `use` or the phone.
 
-- **`Touch::NoPhones`**, in `src/lib.rs`: in the browser of a phone or a tablet, one whose main pointer is a finger, the page the engine writes says that Parkour is for computers and has no button to start it. So nothing of the game is loaded there. The games page says "For computers, not phones." and has no Play there, once a release has this.
+- **`Touch::KeysOrPad`**, in `src/lib.rs`: in the browser of a phone or a tablet, one whose main pointer is a finger, the page the engine writes says "Play this with a keyboard or gamepad." and has no button to start it. So nothing of the game is loaded there. Press a key or a gamepad's button there and the button to start comes in the words' place. The games page says "Needs a keyboard or gamepad." and keeps its Play, once a release has this.
 - **A laptop with a touch screen** plays as ever, since its main pointer is the mouse. A finger on it brings up no controls but the engine's menu button, which goes with the next key, and a tap does nothing in the game: `tests/touch.rs`.
 - **The phone in the game**, its radio, races, directions and tag, is what it was, for keys and a gamepad.
 
-## A phone or a tablet with a gamepad
+## Not checked
 
-It is meant to play too, and to be told "Play this with a keyboard or gamepad", and cannot yet: the engine's page turns every phone away, whatever is connected. The engine's branch `claude/keys-or-pad` has a page that opens for one who presses a key or a gamepad's button, `Touch::KeysOrPad`, and the game's branch `claude/keys-or-pad` sets it. Both wait for the owner's yes.
+No phone, tablet or gamepad has opened the page yet, nor a browser: its text has tests in the engine (A214), and its script was run with stand-ins. That a browser tells a page of a gamepad with the first press of a button is how browsers are said to do it.
 
 ## If touch is wanted later
 

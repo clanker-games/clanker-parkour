@@ -15,7 +15,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
-- On a phone or a tablet, the page says that Parkour is for computers and does not start it. A laptop with a touch screen plays as ever, by its keys and mouse or a gamepad.
+- On a phone or a tablet, the page says "Play this with a keyboard or gamepad." and starts it once a key or a gamepad's button was pressed there. A laptop with a touch screen plays as ever, by its keys and mouse or a gamepad.
 
 ## Fixes
 
