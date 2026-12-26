@@ -270,16 +270,40 @@ impl Finder<'_> {
     }
 }
 
+/// How many threads look for ledges: as many as there are cores, up to eight. A browser has the one.
+fn threads() -> usize {
+    const MOST: usize = 8;
+    if cfg!(target_arch = "wasm32") { 1 } else { std::thread::available_parallelism().map_or(1, |cores| cores.get().min(MOST)) }
+}
+
+/// What `work` makes of each of `all`, in their order, by so many threads. Each is worked out from
+/// its own alone, so it is the same by any number of them.
+fn at_once<T: Sync, R: Send>(threads: usize, all: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    if threads < 2 {
+        return all.iter().map(work).collect();
+    }
+    // By turns, since what is hard is near what is hard.
+    let own = |first: usize| all.iter().skip(first).step_by(threads).map(&work).collect::<Vec<R>>();
+    let mut made: Vec<_> = std::thread::scope(|scope| {
+        let rest: Vec<_> = (1..threads).map(|first| scope.spawn(move || own(first))).collect();
+        let mine = own(0);
+        std::iter::once(mine).chain(rest.into_iter().map(|one| one.join().expect("it has no way to fail"))).map(Vec::into_iter).collect()
+    });
+    (0..all.len()).map(|at| made[at % threads].next().expect("one of each")).collect()
+}
+
 impl Ledges {
     /// Every ledge of `solids` for a runner built as `hanger`.
     pub fn find(solids: &Solids, hanger: &Hanger) -> Ledges {
+        Ledges::find_by(threads(), solids, hanger)
+    }
+
+    /// The same, by so many threads. The start of the game waits for it.
+    pub fn find_by(threads: usize, solids: &Solids, hanger: &Hanger) -> Ledges {
         let finder = Finder { solids, hanger };
         let mut joined = Joiner::default();
-        for raw in edges(solids) {
-            let (edge, rise) = raw;
-            for span in finder.spans(&edge, rise) {
-                joined.add(span);
-            }
+        for span in at_once(threads, &edges(solids), |(edge, rise)| finder.spans(edge, *rise)).into_iter().flatten() {
+            joined.add(span);
         }
         let mut list: Vec<Ledge> = joined.all().map(Ledge::bare).collect();
         link(&mut list, hanger);
@@ -287,10 +311,12 @@ impl Ledges {
         // is left out changes the numbers, so link again.
         list.retain(|ledge| ledge.length >= SHORTEST || (ledge.at_a.is_some() && ledge.at_b.is_some()));
         link(&mut list, hanger);
-        for ledge in &mut list {
-            finder.measure(ledge);
-        }
-        let mut ledges = Ledges::of(list);
+        let measured = |ledge: &Ledge| {
+            let mut ledge = *ledge;
+            finder.measure(&mut ledge);
+            ledge
+        };
+        let mut ledges = Ledges::of(at_once(threads, &list, measured));
         ledges.bars = bar::find(solids, hanger, &ledges);
         for (number, bar) in ledges.bars.iter().enumerate() {
             for side in bar.sides {

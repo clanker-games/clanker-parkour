@@ -22,6 +22,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The game opens faster on a computer with several cores, since they share the search of the city for everything you can hold on to.
+
 ## Fixes
 
 # v0.5 · 2026-12-26

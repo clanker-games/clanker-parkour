@@ -12,6 +12,8 @@ use engine::prelude::*;
 
 /// How wide a cell of the grid is, in units.
 const CELL: f32 = 16.0;
+/// A thing of more triangles than this is asked by the cells of the grid, and not all of it.
+const MANY: usize = 60;
 
 /// The least share of a face's normal that points up for feet to stand on it:
 /// the cosine of 45 degrees.
@@ -117,6 +119,14 @@ fn most(a: Vec3, b: Vec3) -> Vec3 {
 pub fn corner_key(v: Vec3) -> (i32, i32, i32) {
     let whole = |x: f32| (x * 64.0).round() as i32;
     (whole(v.x), whole(v.y), whole(v.z))
+}
+
+/// The cell of the grid a place is in, along one side. It is `floor`, which is a call on a computer
+/// that has no instruction for it, and this is asked more than anything else here.
+fn cell(v: f32) -> i32 {
+    let of = v / CELL;
+    let whole = of as i32;
+    whole.saturating_sub(i32::from(of < whole as f32))
 }
 
 /// How far along `from` to `to` the triangle is met, on either side of it.
@@ -336,7 +346,6 @@ impl Solids {
 
     /// Sorts the triangles into the grid. Nothing is met before this.
     pub fn finish(&mut self) {
-        let cell = |v: f32| (v / CELL).floor() as i32;
         let Some(first) = self.tris.first() else {
             return;
         };
@@ -385,7 +394,6 @@ impl Solids {
     /// Calls `each` with every triangle whose box meets the box `low` to `high`,
     /// each once, in the order of the cells.
     fn near(&self, low: Vec3, high: Vec3, mut each: impl FnMut(&Tri)) {
-        let cell = |v: f32| (v / CELL).floor() as i32;
         let (i0, i1) = (cell(low.x).max(self.origin.0), cell(high.x).min(self.origin.0 + self.size.0 - 1));
         let (j0, j1) = (cell(low.y).max(self.origin.1), cell(high.y).min(self.origin.1 + self.size.1 - 1));
         for j in j0..=j1 {
@@ -452,7 +460,7 @@ impl Solids {
     /// `at` can be.
     fn odd(&self, at: Vec3, lean: (f32, f32)) -> bool {
         let up = self.top - at.z;
-        let (i, j) = ((at.x / CELL).floor() as i32 - self.origin.0, (at.y / CELL).floor() as i32 - self.origin.1);
+        let (i, j) = (cell(at.x) - self.origin.0, cell(at.y) - self.origin.1);
         if up <= 0.0 || !(0..self.size.0).contains(&i) || !(0..self.size.1).contains(&j) {
             return false;
         }
@@ -461,16 +469,43 @@ impl Solids {
         let past = |tri: &Tri| {
             tri.high.z < at.z || tri.high.x < low.x || tri.low.x > high.x || tri.high.y < low.y || tri.low.y > high.y
         };
-        self.rooms[(j * self.size.0 + i) as usize].iter().any(|&index| {
+        // Of a thing of many faces, a tunnel say, only those over the ray's own cells are asked,
+        // and of all such things at once.
+        let mut many = [0; 32];
+        let (mut count, mut highest) = (0, at.z);
+        for &index in &self.rooms[(j * self.size.0 + i) as usize] {
             let piece = &self.pieces[index as usize];
             if at.x < piece.low.x || at.x > piece.high.x || at.y < piece.low.y || at.y > piece.high.y
                 || at.z < piece.low.z || at.z > piece.high.z
             {
-                return false;
+                continue;
+            }
+            if piece.end - piece.first > MANY && count < many.len() {
+                many[count] = index;
+                count += 1;
+                highest = highest.max(piece.high.z);
+                continue;
             }
             let own = &self.tris[piece.first..piece.end];
-            own.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1
-        })
+            if own.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1 {
+                return true;
+            }
+        }
+        if count == 0 {
+            return false;
+        }
+        // No higher than the highest of them, and so not as far aside.
+        let share = ((highest - at.z) / up).min(1.0);
+        let round = vec3(0.1, 0.1, 0.1);
+        let mut odd = 0_u32;
+        self.near(least(at, at + way * share) - round, most(at, at + way * share) + round, |tri| {
+            if let Some(place) = many[..count].iter().position(|&one| one == tri.piece)
+                && !past(tri) && meets(&tri.at, at, way).is_some()
+            {
+                odd ^= 1 << place;
+            }
+        });
+        odd != 0
     }
 
     /// Whether the body stands or hangs with its feet at `feet` and touches
