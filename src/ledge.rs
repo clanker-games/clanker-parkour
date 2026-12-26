@@ -382,16 +382,25 @@ impl Ledges {
     /// above, in order and each once.
     pub fn near(&self, p: Vec2, reach: f32) -> Vec<u32> {
         let mut found = Vec::new();
+        let mut cells = 0;
         let (i0, i1) = (cell(p.x - reach).max(self.origin.0), cell(p.x + reach).min(self.origin.0 + self.size.0 - 1));
         let (j0, j1) = (cell(p.y - reach).max(self.origin.1), cell(p.y + reach).min(self.origin.1 + self.size.1 - 1));
         for j in j0..=j1 {
             for i in i0..=i1 {
                 let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
-                found.extend_from_slice(&self.cells[place as usize]);
+                let own = &self.cells[place as usize];
+                if !own.is_empty() {
+                    found.reserve(own.len().max(32));
+                    found.extend_from_slice(own);
+                    cells += 1;
+                }
             }
         }
-        found.sort_unstable();
-        found.dedup();
+        // One cell has them in order and once.
+        if cells > 1 {
+            found.sort_unstable();
+            found.dedup();
+        }
         found
     }
 }

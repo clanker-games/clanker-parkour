@@ -93,7 +93,12 @@ impl Runner {
         }
         // What is round has no edge for a hand, a log say, and is as low. From the air
         // there is nothing on it to catch.
-        let round = || self.round(place, moves, way, high).filter(|_| by != By::Air).filter(|(edge, facing, top)| meant(*edge, *facing, top - self.pos.z));
+        let round = || {
+            if by == By::Air {
+                return None;
+            }
+            self.round(place, moves, way, high).filter(|(edge, facing, top)| meant(*edge, *facing, top - self.pos.z))
+        };
         let Some((edge, top)) = best.or_else(|| round().map(|(edge, _, top)| (edge, top))) else {
             return false;
         };

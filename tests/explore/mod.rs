@@ -12,6 +12,8 @@ pub mod flows;
 pub mod hands;
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::thread;
 
 use engine::prelude::*;
 use parkour::areas::{By, Trick, underground};
@@ -162,59 +164,107 @@ pub fn explore_in(town: &Town, moves: &Moves, starts: &[Vec3], until: Option<Vec
     // One who sprints can run as well, and gets to other places by it.
     let runs = Moves { sprint_speed: moves.run_speed, ..moves.clone() };
     let paces = if sprints(moves) { vec![&runs, moves] } else { vec![moves] };
+    // What is tried from a place asks nothing of what is found from another, so all the places
+    // known by now are gone on from side by side, and what they lead to is added in their order.
     while next < found.places.len() {
-        let from = found.places[next];
-        if until.is_some_and(|at| near(from, at)) {
-            break;
-        }
-        if !within(from) {
-            next += 1;
-            continue;
-        }
-        // The open ground is all alike, unless something stands near.
-        let edge = !town.ledges.near(from.ground(), 24.0).is_empty();
-        let (ways, list): (usize, &[Try]) = match (from.z.abs() < 1.0, edge) {
-            // Nor is there anything to get to on the bare floor of a tunnel.
-            (false, false) if from.z < underground::DEEP => (8, &[Try::Walk]),
-            (true, false) => (8, &[Try::Walk]),
-            (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap, Try::Feet]),
-            (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back, Try::Feet]),
-        };
-        let turned = (gone_over % 5) as f32 * 0.1;
-        gone_over += 1;
-        for k in 0..ways {
-            let way = Vec2::from_angle(std::f32::consts::TAU * k as f32 / ways as f32 + turned);
-            let mut held = false;
-            for &by in list {
-                // Off a hold backward is for where there is one.
-                if matches!(by, Try::Back) && !held {
-                    continue;
+        let mut from = Vec::new();
+        let known = found.places.len();
+        let mut there = false;
+        while next < known && !there {
+            let at = found.places[next];
+            there = until.is_some_and(|until| near(at, until));
+            if !there {
+                if within(at) {
+                    from.push((next, at, gone_over));
+                    gone_over += 1;
                 }
-                for &pace in &paces {
-                    if sprints(pace) && matches!(by, Try::Walk | Try::Back) {
-                        continue;
-                    }
-                    match tries(town, pace, from, way, by, &mut held, until.is_none()) {
-                        Ok(None) => {}
-                        Ok(Some(to)) => {
-                            let count = found.places.len() as u32;
-                            let id = *keys.entry(key(to)).or_insert(count);
-                            if id == count {
-                                found.places.push(to);
-                                found.ways.push(Vec::new());
-                            }
-                            if !found.ways[next].contains(&id) {
-                                found.ways[next].push(id);
-                            }
+                next += 1;
+            }
+        }
+        let ends = side_by_side(&from, |&(_, from, number)| go_on(town, &paces, from, number, until.is_none()));
+        for ((from, ..), ends) in from.into_iter().zip(ends) {
+            for end in ends {
+                match end {
+                    Ok(to) => {
+                        let count = found.places.len() as u32;
+                        let id = *keys.entry(key(to)).or_insert(count);
+                        if id == count {
+                            found.places.push(to);
+                            found.ways.push(Vec::new());
                         }
-                        Err(at) => found.stuck.push(at),
+                        if !found.ways[from].contains(&id) {
+                            found.ways[from].push(id);
+                        }
                     }
+                    Err(at) => found.stuck.push(at),
                 }
             }
         }
-        next += 1;
+        if there {
+            break;
+        }
     }
     found
+}
+
+/// Where each try ends that is made from `from`, the place gone on from after `number`
+/// others, in the order they are made: on their feet, or held for good.
+fn go_on(town: &Town, paces: &[&Moves], from: Vec3, number: usize, falls: bool) -> Vec<Result<Vec3, Vec3>> {
+    let mut ends = Vec::new();
+    // The open ground is all alike, unless something stands near.
+    let edge = !town.ledges.near(from.ground(), 24.0).is_empty();
+    let (ways, list): (usize, &[Try]) = match (from.z.abs() < 1.0, edge) {
+        // Nor is there anything to get to on the bare floor of a tunnel.
+        (false, false) if from.z < underground::DEEP => (8, &[Try::Walk]),
+        (true, false) => (8, &[Try::Walk]),
+        (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap, Try::Feet]),
+        (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back, Try::Feet]),
+    };
+    let turned = (number % 5) as f32 * 0.1;
+    for k in 0..ways {
+        let way = Vec2::from_angle(std::f32::consts::TAU * k as f32 / ways as f32 + turned);
+        let mut held = false;
+        for &by in list {
+            // Off a hold backward is for where there is one.
+            if matches!(by, Try::Back) && !held {
+                continue;
+            }
+            for &pace in paces {
+                if sprints(pace) && matches!(by, Try::Walk | Try::Back) {
+                    continue;
+                }
+                match tries(town, pace, from, way, by, &mut held, falls) {
+                    Ok(None) => {}
+                    Ok(Some(to)) => ends.push(Ok(to)),
+                    Err(at) => ends.push(Err(at)),
+                }
+            }
+        }
+    }
+    ends
+}
+
+/// `work` on each of `items`, on the machine's threads, in the order of `items`.
+fn side_by_side<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let some = || {
+        let mut done = Vec::new();
+        while let Some((at, item)) = Some(next.fetch_add(1, Ordering::Relaxed)).and_then(|at| Some((at, items.get(at)?))) {
+            done.push((at, work(item)));
+        }
+        done
+    };
+    let threads = thread::available_parallelism().map_or(1, |n| n.get()).min(items.len());
+    let mut done = thread::scope(|scope| {
+        let others: Vec<_> = (1..threads).map(|_| scope.spawn(some)).collect();
+        let mut done = some();
+        for other in others {
+            done.extend(other.join().unwrap_or_else(|payload| std::panic::resume_unwind(payload)));
+        }
+        done
+    });
+    done.sort_unstable_by_key(|&(at, _)| at);
+    done.into_iter().map(|(_, result)| result).collect()
 }
 
 fn sprints(moves: &Moves) -> bool {

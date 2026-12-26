@@ -31,7 +31,8 @@ fn line(name: &str) -> &'static Flow {
 
 #[test]
 fn the_meshes_are_as_the_code_makes_them() {
-    let file = std::fs::read_to_string("assets/tunnels.mesh").expect("it is there");
+    // Git on Windows writes it with ends of lines of its own.
+    let file = std::fs::read_to_string("assets/tunnels.mesh").expect("it is there").replace("\r\n", "\n");
     assert!(file == underground::text(), "run `cargo run -q --release --example shapes`");
 }
 
