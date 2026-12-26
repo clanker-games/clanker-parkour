@@ -32,7 +32,7 @@ fn mix(hash: u32, more: u32) -> u32 {
     (hash.rotate_left(5) ^ more).wrapping_mul(0x9e37_79b1)
 }
 
-fn mix_place(hash: u32, at: Vec3) -> u32 {
+pub(crate) fn mix_place(hash: u32, at: Vec3) -> u32 {
     [at.x, at.y, at.z].into_iter().fold(hash, |hash, along| mix(hash, (along * FINE).round() as i32 as u32))
 }
 

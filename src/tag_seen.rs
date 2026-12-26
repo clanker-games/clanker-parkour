@@ -6,7 +6,7 @@
 use engine::prelude::*;
 
 use crate::drill::arrow_of;
-use crate::flags::{called, card, color, pointer, told_new};
+use crate::flags::{Cloth, UNDER_TOLD, called, card, color, pointer, told_new};
 use crate::menu::GREEN;
 use crate::phone::{DIM, FAINT, GOLD, LIT, PANEL, Phone, SCREEN, long_at, press_at, round as rounded};
 use crate::race::clock;
@@ -113,7 +113,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         };
         card(d, Some((&large, if it { HOT } else { GOLD })), &[(line, HUD_INK)]);
         if let Some((_, _, at)) = round.sought(index, &world.seats).filter(|_| !it) {
-            pointer(d, own, camera, (at, HIGH), HOT, false);
+            pointer(d, own, camera, (at, HIGH), HOT, Cloth::Plain, UNDER_TOLD);
         }
         return;
     }
@@ -147,7 +147,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         };
         card(d, Some((&time, HUD_INK)), &[line]);
     }
-    pointer(d, own, camera, (at, HIGH), if it { color(Some(other.top)) } else { HOT }, false);
+    pointer(d, own, camera, (at, HIGH), if it { color(Some(other.top)) } else { HOT }, Cloth::Plain, UNDER_TOLD);
 }
 
 /// What the end of a round is called for one who was in it.

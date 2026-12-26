@@ -6,7 +6,7 @@ use engine::prelude::*;
 use crate::drill::buttons_named;
 use crate::look::COLORS;
 use crate::menu::{DARK, DIM, GOLD, GREEN};
-use crate::race::{Course, Done, No, ROUND, Run, TOLD, clock, trials};
+use crate::race::{Course, Done, MIDDLES, No, ROUND, Races, Rules, Run, TOLD, Told, clock};
 use crate::town::{SEEN, paint, town};
 use crate::{CANVAS_SIZE, HUD_INK, Seat, World, tag_seen};
 
@@ -36,6 +36,38 @@ fn whose(run: &Run, runs: &[Run], own: u32) -> String {
     if run.who == own || before == 0 { name.to_string() } else { format!("{name} {}", before + 1) }
 }
 
+/// How far down the picture what is told at its top goes, with nothing much to tell.
+pub(crate) const UNDER_TOLD: f32 = 62.0;
+
+/// What the cloth of a flag has on it, by which one tells which flag it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Cloth {
+    /// The first, of one color.
+    Plain,
+    /// One in the middle, its lower half white.
+    Halved,
+    /// The second, checked with white.
+    Checked,
+}
+
+impl Cloth {
+    fn rows(self) -> u32 {
+        match self {
+            Cloth::Plain => 1,
+            Cloth::Halved => 2,
+            Cloth::Checked => 3,
+        }
+    }
+
+    fn is_white(self, column: u32, row: u32) -> bool {
+        match self {
+            Cloth::Plain => false,
+            Cloth::Halved => row == 1,
+            Cloth::Checked => (column + row) % 2 == 1,
+        }
+    }
+}
+
 /// What is said of a time that is of an older game.
 const OLD: &str = "old version";
 
@@ -49,8 +81,8 @@ fn beside(at: Vec3, heading: f32) -> Vec3 {
     ways.into_iter().find_map(floor).unwrap_or(at)
 }
 
-/// A flag with its foot at `foot`: of one color, or checked with white.
-fn flag(d: &mut DrawList, eye: Vec3, foot: Vec3, color: Color, checked: bool, tick: u32, id: u32) {
+/// A flag with its foot at `foot`.
+fn flag(d: &mut DrawList, eye: Vec3, foot: Vec3, (color, cloth): (Color, Cloth), tick: u32, id: u32) {
     let far = (foot - eye).length();
     if far > SEEN {
         return;
@@ -63,7 +95,7 @@ fn flag(d: &mut DrawList, eye: Vec3, foot: Vec3, color: Color, checked: bool, ti
     // The wind is one for all, and each flag a little apart in it.
     let time = tick as f32 * 0.11 + foot.x * 0.05 + foot.y * 0.03;
     let wind = Vec2::from_angle(0.5 + 0.18 * trig::sin(tick as f32 * 0.009 + foot.x * 0.01));
-    let (columns, rows) = (4, if checked { 3 } else { 1 });
+    let (columns, rows) = (4, cloth.rows());
     let each = vec2(CLOTH.0 / columns as f32, CLOTH.1 / rows as f32) * scale;
     for column in 0..columns {
         let out = (column as f32 + 0.5) * each.x + wide / 2.0;
@@ -72,7 +104,7 @@ fn flag(d: &mut DrawList, eye: Vec3, foot: Vec3, color: Color, checked: bool, ti
         let at = foot.ground() + wind * out + wind.perpendicular() * wave(out);
         for row in 0..rows {
             let z = foot.z + high - (row as f32 + 0.5) * each.y - 0.6 * scale;
-            let paint = if checked && (column + row) % 2 == 1 { paint::WHITE } else { color };
+            let paint = if cloth.is_white(column, row) { paint::WHITE } else { color };
             let size = vec3(each.x * 1.04, 0.35 * scale, each.y);
             d.block(at.at_height(z), size, paint).turn(wind.angle() + slope).no_shadow().shine(0.3).tag("flag", id);
         }
@@ -107,8 +139,8 @@ pub fn draw(d: &mut DrawList, world: &World, index: usize, eye: Vec3) {
         if racing.is_some_and(|racing| racing.done.is_none() && racing.course.is_some_and(|other| other != course)) {
             continue;
         }
-        flag(d, eye, beside(start.at, start.heading), paint, false, world.tick, id * 2);
-        flag(d, eye, finish, paint, true, world.tick, id * 2 + 1);
+        flag(d, eye, beside(start.at, start.heading), (paint, Cloth::Plain), world.tick, id * 2);
+        flag(d, eye, finish, (paint, Cloth::Checked), world.tick, id * 2 + 1);
         if (start.at - eye).length() < FRAMES {
             frame(d, start.at, 4.5, start.heading, paint, id * 2);
         }
@@ -116,13 +148,28 @@ pub fn draw(d: &mut DrawList, world: &World, index: usize, eye: Vec3) {
             frame(d, finish, ROUND, 0.0, paint, id * 2 + 1);
         }
     }
-    // The first flags of those who are still on their way.
+    // The middle flags of the race one is in, or whose flag one stands by: all of them at once
+    // would be a wood of flags. One that is gone by is green, with nothing round its foot.
+    let here = own.filter(|own| own.run.is_none()).and_then(|own| match &own.racing {
+        Some(racing) => racing.course.map(|course| (course, if racing.done.is_some() { 0 } else { racing.been })),
+        None => races.near(own.runner.pos).map(|course| (course, 0)),
+    });
+    if let Some((course, been)) = here {
+        for (k, at) in races.rules(course).by.iter().enumerate() {
+            let past = been >> k & 1 == 1;
+            middle_flag(d, eye, *at, if past { GREEN } else { color(races.top(course)) }, !past, world.tick, 300 + k as u32);
+        }
+    }
+    // The flags of those who are still on their way.
     for (seat, player) in world.seats.iter().enumerate() {
         let Some(player) = player else { continue };
         if let Some(racing) = player.racing.as_ref().filter(|racing| racing.course.is_none()) {
             let (id, paint) = (200 + seat as u32, color(Some(player.look.top_color)));
-            flag(d, eye, beside(racing.start.at, racing.start.heading), paint, false, world.tick, id);
+            flag(d, eye, beside(racing.start.at, racing.start.heading), (paint, Cloth::Plain), world.tick, id);
             frame(d, racing.start.at, 4.5, racing.start.heading, paint, id);
+            for (k, at) in racing.by.iter().enumerate() {
+                middle_flag(d, eye, *at, paint, true, world.tick, 310 + (seat * MIDDLES + k) as u32);
+            }
         }
     }
     if let Some(own) = own {
@@ -131,6 +178,14 @@ pub fn draw(d: &mut DrawList, world: &World, index: usize, eye: Vec3) {
                 crate::figure::ghost(d, &joints);
             }
         }
+    }
+}
+
+/// A flag in the middle of a way, and the frame round it where one has to go by it still.
+fn middle_flag(d: &mut DrawList, eye: Vec3, at: Vec3, paint: Color, framed: bool, tick: u32, id: u32) {
+    flag(d, eye, at, (paint, Cloth::Halved), tick, id);
+    if framed && (at - eye).length() < FRAMES {
+        frame(d, at, ROUND, 0.0, paint, id);
     }
 }
 
@@ -178,18 +233,18 @@ pub(crate) fn card(d: &mut DrawList, time: Option<(&str, Color)>, lines: &[(Stri
     }
 }
 
-/// Where something `high` is, a second flag or, with no checks, a player: a mark over it, or at
-/// the side of the picture it is off to, and how far it is.
-pub(crate) fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, (to, high): (Vec3, f32), paint: Color, checks: bool) {
+/// Where something `high` is, a flag by its cloth or, with a plain one, a player: a mark over it, or at
+/// the side of the picture it is off to, and how far it is. What is told ends at `top`.
+pub(crate) fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, (to, high): (Vec3, f32), paint: Color, cloth: Cloth, top: f32) {
     let away = (to - seat.runner.pos).length() / 8.0;
     let said = format!("{away:.0}m");
     // Higher the further it is, so that it is not in one's own back.
     let over = to + vec3(0.0, 0.0, high + away * 1.4);
-    let seen = camera.project(over, CANVAS_SIZE).filter(|at| (30.0..610.0).contains(&at.x) && (62.0..320.0).contains(&at.y));
+    let seen = camera.project(over, CANVAS_SIZE).filter(|at| (30.0..610.0).contains(&at.x) && (top..320.0).contains(&at.y));
     // Near by, over it is out at the top while it is in full view: the mark is as high as it can be.
     let near = || {
         let at = camera.project(to + vec3(0.0, 0.0, 8.0), CANVAS_SIZE)?;
-        ((30.0..610.0).contains(&at.x) && (62.0..350.0).contains(&at.y)).then_some(vec2(at.x, 66.0))
+        ((30.0..610.0).contains(&at.x) && (top..350.0).contains(&at.y)).then_some(vec2(at.x, top + 4.0))
     };
     let at = match seen.or_else(near) {
         Some(at) => at,
@@ -205,13 +260,18 @@ pub(crate) fn pointer(d: &mut DrawList, seat: &Seat, camera: &Camera3, (to, high
             at
         }
     };
-    if !checks {
+    if cloth == Cloth::Plain {
         // A color alone is lost before a wall of the same.
         d.rect(Rect::new(at.x - 8.0, at.y - 6.0, 16.0, 12.0), HUD_INK).tag("pointer", 0);
     }
     for k in 0..6 {
         let square = Rect::new(at.x - 6.0 + 4.0 * (k % 3) as f32, at.y - 4.0 + 4.0 * (k / 3) as f32, 4.0, 4.0);
-        d.rect(square, if k % 2 == 0 || !checks { paint } else { HUD_INK }).tag("pointer", 0);
+        let white = match cloth {
+            Cloth::Plain => false,
+            Cloth::Halved => k >= 3,
+            Cloth::Checked => k % 2 == 1,
+        };
+        d.rect(square, if white { HUD_INK } else { paint }).tag("pointer", 0);
     }
     let x = at.x - said.len() as f32 * 4.0;
     d.rect(Rect::new(x - 3.0, at.y + 6.0, said.len() as f32 * 8.0 + 6.0, 11.0), DARK).tag("pointer", 0);
@@ -236,7 +296,26 @@ fn times(runs: &[Run], own: u32, most: usize) -> Vec<(String, Color)> {
     lines
 }
 
-fn done_lines(done: &Done, runs: &[Run], seat: &Seat) -> Vec<(String, Color)> {
+/// What a race asks beside its two flags, in a line, or none where it is nothing.
+fn asks(races: &Races, course: Course) -> Option<String> {
+    let rules = races.rules(course);
+    let by = match rules.by.len() {
+        0 => return rules.no_ground.then(|| "Never touch the ground".to_string()),
+        1 => "Go by the middle flag".to_string(),
+        2 => "Go by both middle flags".to_string(),
+        more => format!("Go by all {more} middle flags"),
+    };
+    // One who begins on the ground is to be off it from the first of them on.
+    let up = races.ends(course).is_some_and(|(start, _)| Rules::is_up(start.at, 0));
+    Some(match (rules.no_ground, up) {
+        (false, _) => by,
+        (true, true) => format!("{by}, and never touch the ground"),
+        (true, false) if rules.by.len() == 1 => format!("{by}, and from there on never touch the ground"),
+        (true, false) => format!("{by}, and stay off the ground from the first on"),
+    })
+}
+
+fn done_lines(done: &Done, runs: &[Run], seat: &Seat, forbids: Option<bool>) -> Vec<(String, Color)> {
     let mut lines = Vec::new();
     match (done.own, done.best) {
         (_, None) if runs.iter().any(|run| run.old) => lines.push(("The first time in this version!".to_string(), GREEN)),
@@ -253,6 +332,12 @@ fn done_lines(done: &Done, runs: &[Run], seat: &Seat) -> Vec<(String, Color)> {
     if seat.racing.as_ref().is_some_and(|racing| racing.course.is_some()) {
         lines.push(("{use} for another go".to_string(), GOLD));
     }
+    // One's own race, just run with no foot on the ground.
+    match forbids {
+        Some(false) => lines.push(("You never touched the ground. {ledges} makes that the rule.".to_string(), DIM)),
+        Some(true) => lines.push(("The rule: never touch the ground. {ledges} takes it back.".to_string(), GREEN)),
+        None => {}
+    }
     lines
 }
 
@@ -268,6 +353,8 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
             No::TooNear => "Too near the first flag. Get 5 meters away.",
             No::TooMany => "You have 4 races out. Take one up at its flag first.",
             No::TooLong => "Three minutes are over.",
+            No::TooClose => "Too near another flag. Get 2.5 meters away.",
+            No::NoMore => "3 middle flags are all a race has.",
             No::NotHere => "No room for a flag here.",
         }, GOLD);
     } else if seat.hand.asks.is_some() {
@@ -287,14 +374,20 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
     let Some(course) = racing.course else {
         let new = racing.since.is_none_or(|since| since < 240);
         let said = if new { "Go any way you like. {flag} plants the second flag." } else { "{flag} plants the second flag" };
-        let lines = [(said.to_string(), HUD_INK)];
+        let middle = match racing.by.len() {
+            0 => "{use} plants one in the middle, to go by".to_string(),
+            1 => "1 middle flag so far. {use} plants another.".to_string(),
+            MIDDLES => format!("{MIDDLES} middle flags, which are all there may be"),
+            more => format!("{more} middle flags so far. {{use}} plants another."),
+        };
+        let lines = [(said.to_string(), HUD_INK), (middle, DIM)];
         let time = clock(racing.since.unwrap_or(0));
         card(d, racing.rested.then_some((&time, GOLD)), &lines);
         return;
     };
     if let Some(done) = &racing.done {
         let time = clock(done.steps);
-        card(d, Some((&time, if done.place == 0 { GREEN } else { HUD_INK })), &done_lines(done, races.runs(course), seat));
+        card(d, Some((&time, if done.place == 0 { GREEN } else { HUD_INK })), &done_lines(done, races.runs(course), seat, seat.may_forbid(races).map(|(_, forbids)| forbids)));
         return;
     }
     let runs = races.runs(course);
@@ -305,17 +398,29 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         Some(best) => lines.push((format!("{} to beat, {}", clock(best.steps), whose(best, runs, seat.who).to_lowercase()), DIM)),
         None => lines.push(("No time yet. Set the first.".to_string(), DIM)),
     }
-    if racing.since.is_none() {
-        lines.push((format!("{}. Go when you like!", races.title(course)), GOLD));
+    let rules = races.rules(course);
+    if racing.lost.is_some() {
+        lines.push(("You touched the ground! Back to the start.".to_string(), GOLD));
+    } else if racing.since.is_none() {
+        let go = if racing.held { "Back at the start. Let go, then go again!".to_string() } else { format!("{}. Go when you like!", races.title(course)) };
+        lines.push((go, GOLD));
+        lines.extend(asks(races, course).map(|asks| (asks, HUD_INK)));
         lines.push(("{use} back to the mark, {flag} out of the race".to_string(), DIM));
     }
+    if racing.since.is_some() && racing.lost.is_none() && !rules.by.is_empty() {
+        let (count, all) = (racing.been.count_ones(), rules.by.len());
+        let paint = if racing.told.is_some_and(|(told, _)| told == Told::Passed) { GREEN } else { DIM };
+        lines.push((format!("{count} of {all} middle flag{}", if all == 1 { "" } else { "s" }), paint));
+    }
     card(d, Some((&time, HUD_INK)), &lines);
+    if racing.lost.is_none() && racing.told.is_some_and(|(told, _)| told == Told::Missed) {
+        middle(d, 280.0, "You missed a flag. Go back for it, or {use} to start again.", GOLD);
+    }
     if let Some((_, finish)) = races.ends(course) {
-        let by = match course {
-            Course::Trial(k) if !racing.by => trials()[usize::from(k)].by,
-            _ => None,
-        };
-        pointer(d, seat, camera, (by.unwrap_or(finish), POLE + 6.0), color(races.top(course)), true);
+        // The first one that they have not been by.
+        let next = rules.by.iter().enumerate().find(|(k, _)| racing.been >> k & 1 == 0).map(|(_, at)| *at);
+        let cloth = if next.is_some() { Cloth::Halved } else { Cloth::Checked };
+        pointer(d, seat, camera, (next.unwrap_or(finish), POLE + 6.0), color(races.top(course)), cloth, if racing.since.is_none() { 48.0 + 12.0 * lines.len() as f32 } else { UNDER_TOLD });
     }
     // Whose run each pale one is.
     for (run, _, at) in pales(world, seat) {
@@ -351,6 +456,7 @@ fn near(world: &World, seat: &Seat, d: &mut DrawList) {
     };
     let runs = world.races.runs(course);
     let mut lines = vec![(world.races.title(course), GOLD)];
+    lines.extend(asks(&world.races, course).map(|asks| (asks, HUD_INK)));
     lines.extend(times(runs, seat.who, 4));
     if runs.is_empty() {
         lines.push(("No time yet. Set the first!".to_string(), HUD_INK));

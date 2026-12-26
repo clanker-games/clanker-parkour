@@ -22,6 +22,7 @@ use parkour::home::Thing;
 use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
 use parkour::runner::{Mode, Runner};
+use parkour::race::trials;
 use parkour::town::town;
 use parkour::{DROP, Event, FLAG, HOME, Kept, LEDGES, PHONE, SEATS, SPRINT, Start, Tuning, USE, World, drill};
 
@@ -360,6 +361,8 @@ fn racing(seat: u32, frame: u64, by: u64) -> Input {
     match at {
         ..200 if matches!(seat % 4, 0 | 3) => return Input::NONE,
         20..24 => return act(FLAG),
+        // Two of eight have a flag in the middle of theirs.
+        90..94 if seat % 4 == 1 => return Input { up: true, ..act(USE) },
         30..150 => return Input { up: true, ..Input::NONE },
         150..154 => return act(FLAG),
         ..200 => return Input::NONE,
@@ -377,7 +380,7 @@ fn racing(seat: u32, frame: u64, by: u64) -> Input {
 
 #[test]
 fn four_and_eight_friends_plant_flags_and_race_on_one_world() {
-    let (mut planted, mut raced, mut best) = (0, 0, 0);
+    let (mut planted, mut raced, mut best, mut passed) = (0, 0, 0, 0);
     for (players, by) in [(4, 0), (4, 5), (4, 23), (8, 3)] {
         let mut world = World::new(1, Tuning { start: Start::Park, ..Tuning::default() });
         let (friends, state, _) = one_world(world.clone(), (racing, by), players, 1100, 60);
@@ -392,9 +395,45 @@ fn four_and_eight_friends_plant_flags_and_race_on_one_world() {
         println!("{players} friends, {} races, {sent} bytes", state.races.planted.len());
         assert!(sent < 120_000, "the state is {sent} bytes");
         assert!(state.races.planted.iter().any(|race| race.runs.len() > 1));
+        assert!(state.races.planted.iter().any(|race| race.rules.by.len() == 1 && !race.runs.is_empty()));
+        passed += events.iter().filter(|event| matches!(event, Event::WentBy { .. })).count();
     }
     println!("{planted} planted, {raced} run, {best} of them the best");
-    assert!(planted >= 5 && raced > 20 && best > 3);
+    assert!(planted >= 5 && raced > 20 && best > 3 && passed > 5, "{passed} went by a middle flag");
+}
+
+/// What a seat holds in a race that forbids the ground, over the flats: they go off at all angles,
+/// so that some keep up, and most come down and are back on the mark, over and over.
+fn off_the_roof(seat: u32, frame: u64, _: u64) -> Input {
+    let at = frame + u64::from(seat) * 7;
+    match at % 160 {
+        _ if frame < 10 + u64::from(seat) => Input::NONE,
+        ..4 if at < 160 => Input { actions: USE.bit(), ..Input::NONE },
+        20..24 => Input { look: (60 * seat as i16 - 200, 0), ..Input { up: true, ..Input::NONE } },
+        24..140 => with_sprint(Input { up: true, a: (at + u64::from(seat)) % 40 < 4, ..Input::NONE }),
+        _ => Input::NONE,
+    }
+}
+
+#[test]
+fn eight_friends_come_down_where_the_ground_is_forbidden_and_are_back_on_the_mark() {
+    let course = trials().iter().position(|trial| trial.title == "Flats to the sea").unwrap();
+    let mark = trials()[course].start;
+    let mut world = World::new(1, Tuning::default());
+    for seat in world.seats.iter_mut().flatten() {
+        seat.put(mark.at, mark.heading);
+    }
+    let (friends, state, _) = one_world(world.clone(), (off_the_roof, 0), 8, 1100, 60);
+    let mut events = Vec::new();
+    for inputs in &friends[0].settled {
+        world.step_players(inputs, &mut events);
+        world.check_invariants().unwrap();
+    }
+    assert!(world == state);
+    let count = |wanted: fn(&Event) -> bool| events.iter().filter(|event| wanted(event)).count();
+    let (down, marks) = (count(|event| matches!(event, Event::Grounded { .. })), count(|event| matches!(event, Event::OnTheMark { .. })));
+    println!("{down} times down and {marks} times on the mark");
+    assert!(down >= 8 && marks >= down);
 }
 
 /// What a seat holds who plays tag: the first starts it, all run out and in
