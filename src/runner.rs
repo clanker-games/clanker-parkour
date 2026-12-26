@@ -33,9 +33,6 @@ use crate::geom::{Body, Solids, lerp};
 use crate::ledge::{End, Hanger, Ledge, Ledges, LinkKind, stand_spot};
 use crate::vault::By;
 
-/// Feet lower than this where there is water are in it.
-pub(crate) const WATER: f32 = crate::areas::WATER - 2.0;
-
 /// How a runner is built, in units, 8 to a meter: 1.8 m tall, and 2.1 m from the
 /// feet to the hands over the head. It is not in the tuning, since the ledges are
 /// found for it.
@@ -334,8 +331,8 @@ pub enum Did {
 pub struct Place<'a> {
     pub solids: &'a Solids,
     pub ledges: &'a Ledges,
-    /// Whether there is water there, seen from above: it is soft to fall into.
-    pub wet: fn(Vec2) -> bool,
+    /// Whether feet there are in water: it is soft to fall into.
+    pub wet: fn(Vec3) -> bool,
 }
 
 /// The speed up that rises `height` against `gravity`.
@@ -720,7 +717,7 @@ impl Runner {
             let speed = (-came.z).max(0.0);
             let normal = place.solids.floor(self.pos.ground().at_height(z + 1.0), 2.0).map_or(vec3(0.0, 0.0, 1.0), |hit| hit.normal);
             let into = speed.min(-came.dot(normal)).max(0.0);
-            let soft = z < WATER && (place.wet)(at);
+            let soft = (place.wet)(at.at_height(z));
             (self.pos, self.vel) = (at.at_height(self.pos.z), vel.at_height(0.0));
             self.sunk = (z - self.pos.z - fell).clamp(0.0, RUNNER.body.lift);
             self.pos.z = z;

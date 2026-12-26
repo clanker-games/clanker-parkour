@@ -5,6 +5,7 @@
 
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at};
+use parkour::areas::underground;
 use parkour::gait::Gait;
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
@@ -26,6 +27,9 @@ fn main() {
     let flow = town().flows.iter().find(|flow| flow.name == name).expect("a flow of that name");
     let flown = explore::flows::fly(town(), &moves, flow);
     println!("{:?}, {:.1} s, presses {:?}, ended {:?}", flow.area, flown.steps as f32 / 60.0, flown.windows, flown.ended);
+    if let Some((leg, at)) = flown.ended {
+        println!("leg {leg} is {:?}, and begins at {at:?}, off {:?} of its own", flow.legs[leg], at - flow.legs.get(leg.wrapping_sub(1)).map_or(flow.from, |leg| leg.1));
+    }
     let mut runner = Runner::new(flow.from, (flow.legs[0].1 - flow.from).ground().angle());
     let mut gait = Gait::new(&runner, town().place());
     let every: usize = every.parse().expect("a number of steps");
@@ -56,12 +60,18 @@ fn main() {
     let angle = rest.first().map_or(0.8, |text| text.parse().expect("an angle"));
     let horizon = Color::hex(0xcf_e0_ea);
     let mut d = DrawList::new();
-    d.clear(horizon);
-    let scene = d.scene(Camera3::look(from, at).angle(angle)).light(parkour::LIGHT).soft().tint(parkour::TINT.0, parkour::TINT.1);
-    let scene = scene.sky(Color::hex(0x6f_a8_dc), horizon).shadows(420.0);
-    scene.haze(horizon, 500.0, 1500.0);
+    let camera = Camera3::look(from, at).angle(angle);
+    if from.z < -20.0 {
+        underground::light(&mut d, &camera, horizon, underground::depth(from));
+        underground::draw(&mut d, from, (at - from).ground().normalized());
+    } else {
+        d.clear(horizon);
+        let scene = d.scene(camera).light(parkour::LIGHT).soft().tint(parkour::TINT.0, parkour::TINT.1);
+        let scene = scene.sky(Color::hex(0x6f_a8_dc), horizon).shadows(420.0);
+        scene.haze(horizon, 500.0, 1500.0);
+        parkour::dress::draw_far(&mut d, 0);
+    }
     town().draw(&mut d, from, 0);
-    parkour::dress::draw_far(&mut d, 0);
     for (runner, gait) in &shown {
         figure::draw(&mut d, runner, gait, &parkour::look::FIRST[0], 0, true);
     }

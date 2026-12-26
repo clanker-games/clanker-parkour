@@ -346,7 +346,7 @@ fn stands(at: Vec3) -> bool {
     let town = town();
     let under = |way: Vec2| town.solids.floor(at + way.at_height(3.0), 6.0).is_some();
     let wide = [vec2(3.0, 0.0), vec2(-3.0, 0.0), vec2(0.0, 3.0), vec2(0.0, -3.0), Vec2::ZERO].into_iter().all(under);
-    wide && town.solids.fits(&RUNNER.body, at) && !(at.z < crate::areas::WATER && (town.place().wet)(at.ground()))
+    wide && town.solids.fits(&RUNNER.body, at) && !(town.place().wet)(at)
 }
 
 /// Places round `from`, the nearest first: those on its own floor and in sight of it, and then

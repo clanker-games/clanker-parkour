@@ -15,7 +15,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::Tuning;
-use crate::geom::Solids;
+use crate::geom::{Solids, cross};
 use crate::ledge::Ledges;
 use crate::runner::{Mode, Moves, Place, RUNNER, Runner, Want};
 use crate::track::{Track, from_letters, letters};
@@ -26,6 +26,16 @@ const PATCH: f32 = 32.0;
 const REACH: f32 = 10.0;
 /// Parts of a unit that places are told apart in: a wall that is moved less is not moved.
 const FINE: f32 = 16.0;
+
+/// What is lower than this is of the underground, and what is higher of the island: a run on the
+/// one is no older for a change to the other.
+const UNDER: f32 = -20.0;
+/// The two of them, as the bits a [`Ground`] says where it is by.
+const ISLAND: u8 = 1;
+const BELOW: u8 = 2;
+/// A triangle that is longer than this and no higher than feet on the ground is a part of that
+/// ground: how it is cut into triangles is no matter, only what there is of it in a patch.
+const WIDE: f32 = 100.0;
 
 /// Goes on with a number, `hash`, from another.
 fn mix(hash: u32, more: u32) -> u32 {
@@ -43,6 +53,17 @@ pub struct Ground {
     patches: Patches,
     #[serde(rename = "is")]
     number: u32,
+    /// Whether it was on the island, in the underground or both.
+    #[serde(rename = "in", default = "on_the_island", skip_serializing_if = "is_the_island")]
+    levels: u8,
+}
+
+fn on_the_island() -> u8 {
+    ISLAND
+}
+
+fn is_the_island(levels: &u8) -> bool {
+    *levels == ISLAND
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,7 +90,9 @@ impl Ground {
     pub fn of(track: &Track, solids: &Solids, moves: &Moves) -> Ground {
         let patch = |along: f32| (along / PATCH).floor().clamp(-128.0, 127.0) as i8;
         let mut patches: Vec<(i8, i8)> = Vec::new();
+        let mut levels = 0;
         for at in track.places() {
+            levels |= if at.z < UNDER { BELOW } else { ISLAND };
             for i in patch(at.x - REACH)..=patch(at.x + REACH) {
                 patches.extend((patch(at.y - REACH)..=patch(at.y + REACH)).map(|j| (i, j)));
             }
@@ -77,29 +100,75 @@ impl Ground {
         patches.sort_unstable();
         patches.dedup();
         let patches = Patches(patches.into_iter().flat_map(|(i, j)| [i as u8, j as u8]).collect());
-        let number = Ground::number(&patches, solids, moves);
-        Ground { patches, number }
+        let levels = if levels == 0 { ISLAND } else { levels };
+        let number = Ground::number(&patches, levels, solids, moves);
+        Ground { patches, number, levels }
     }
 
     /// Whether it is as it was: the same things stand there, and a body moves as it did.
     pub fn is_as_it_was(&self, solids: &Solids, moves: &Moves) -> bool {
-        self.number == Ground::number(&self.patches, solids, moves)
+        self.number == Ground::number(&self.patches, self.levels, solids, moves)
     }
 
-    fn number(patches: &Patches, solids: &Solids, moves: &Moves) -> u32 {
+    fn number(patches: &Patches, levels: u8, solids: &Solids, moves: &Moves) -> u32 {
         // A triangle's place among the others is no matter, so theirs are summed.
         let mut stands = 0u32;
         for &[i, j] in patches.0.as_chunks::<2>().0 {
             let patch = u32::from(i) << 8 | u32::from(j);
             let (i, j) = (i as i8, j as i8);
             let low = vec2(f32::from(i), f32::from(j)) * PATCH;
+            let mut wide = [0.0; 4];
             solids.over(low, low + vec2(PATCH, PATCH), |corners| {
+                let highest = corners.iter().map(|at| at.z).fold(f32::NEG_INFINITY, f32::max);
+                if levels & if highest < UNDER { BELOW } else { ISLAND } == 0 {
+                    return;
+                }
+                let long = (0..3).map(|k| (corners[k] - corners[(k + 1) % 3]).length()).fold(0.0, f32::max);
+                if long > WIDE && (UNDER..=1.0).contains(&highest) {
+                    for (sum, more) in wide.iter_mut().zip(flat(corners, low)) {
+                        *sum += more;
+                    }
+                    return;
+                }
                 let one = corners.into_iter().fold(0x51_7c_c1, mix_place);
                 stands = stands.wrapping_add(mix(one, patch));
             });
+            // Whole numbers, and none of them near where one would be rounded up or down.
+            let one = wide.into_iter().fold(0x2f_0b_33, |hash, sum| mix(hash, (sum / 4.0 + 0.37).round() as i32 as u32));
+            stands = stands.wrapping_add(mix(one, patch));
         }
         mix(stands, proof(moves))
     }
+}
+
+/// What there is of a triangle over the patch at `low`: how large it is as seen along x, y and
+/// z, and that times how high it is. Of two triangles these are the same as of the two that a
+/// cut makes of them, and where two sides lie on one another there is nothing.
+fn flat(corners: [Vec3; 3], low: Vec2) -> [f32; 4] {
+    let mut shape = corners.map(|at| at - low.at_height(0.0)).to_vec();
+    let sides: [fn(Vec3) -> f32; 4] = [|at| at.x, |at| PATCH - at.x, |at| at.y, |at| PATCH - at.y];
+    for inside in sides {
+        let whole = std::mem::take(&mut shape);
+        for (k, &at) in whole.iter().enumerate() {
+            let next = whole[(k + 1) % whole.len()];
+            let (one, other) = (inside(at), inside(next));
+            if one >= 0.0 {
+                shape.push(at);
+            }
+            if (one >= 0.0) != (other >= 0.0) {
+                shape.push(at + (next - at) * (one / (one - other)));
+            }
+        }
+    }
+    let mut sums = [0.0; 4];
+    for k in 2..shape.len() {
+        let out = cross(shape[k - 1] - shape[0], shape[k] - shape[0]) * 0.5;
+        let high = (shape[0].z + shape[k - 1].z + shape[k].z) / 3.0;
+        for (sum, more) in sums.iter_mut().zip([out.x, out.y, out.z, out.z * high]) {
+            *sum += more;
+        }
+    }
+    sums
 }
 
 /// How long one of the yard's runs does a thing: up to a place along it, in the air until the

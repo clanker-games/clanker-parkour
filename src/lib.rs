@@ -9,7 +9,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use areas::Area;
+use areas::{Area, underground};
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use look::Look;
@@ -134,11 +134,12 @@ pub enum Start {
     Wood,
     Canyon,
     Garage,
+    Underground,
 }
 
 impl Start {
     /// Every start, by its name in `tuning.toml`.
-    pub const ALL: [(&'static str, Start); 17] = [
+    pub const ALL: [(&'static str, Start); 18] = [
         ("home", Start::Home),
         ("street", Start::Street),
         ("wall", Start::Wall),
@@ -156,6 +157,7 @@ impl Start {
         ("wood", Start::Wood),
         ("canyon", Start::Canyon),
         ("garage", Start::Garage),
+        ("underground", Start::Underground),
     ];
 
     /// The area it is in, or none for the street's.
@@ -173,6 +175,7 @@ impl Start {
             Start::Wood => Area::Wood,
             Start::Canyon => Area::Canyon,
             Start::Garage => Area::Garage,
+            Start::Underground => Area::Underground,
         })
     }
 
@@ -207,7 +210,7 @@ impl Start {
             let (from, to) = area.start();
             let way = (to - from).normalized();
             let at = area.at() + from + way.perpendicular() * aside;
-            let floor = town.solids.floor(at.at_height(20.0), 40.0).expect("an area's start is on the ground");
+            let floor = town.solids.floor(at.at_height(area.ground() + 20.0), 40.0).expect("an area's start is on the ground");
             return (floor.at, way.angle());
         }
         let building = |kind: town::Kind| {
@@ -510,6 +513,17 @@ impl Seat {
     }
 }
 
+/// Whether one with their feet at `feet` stands between an eye behind a runner and that one's
+/// `head`, near enough to the eye to hide what is ahead.
+pub fn blocks(camera: &Camera3, head: Vec3, feet: Vec3) -> bool {
+    let way = head - camera.from;
+    let long = way.length();
+    let body = feet + vec3(0.0, 0.0, 9.0) - camera.from;
+    let along = body.dot(way) / long;
+    // As long as they are not beside the runner, who is seen past them then.
+    (-4.0..(long - 5.0).min(24.0)).contains(&along) && (body.ground() - way.ground() * (along / long)).length() < 7.0 && (body - way * (along / long)).length() < 13.0
+}
+
 impl World {
     pub fn seat(&self, seat: usize) -> Option<&Seat> {
         self.seats.get(seat)?.as_ref()
@@ -536,21 +550,17 @@ impl World {
         let own = self.seat(index);
         let drill = own.and_then(Seat::drill);
         let town = town_of(drill);
-        let horizon = self.tuning.bg_color;
-        d.clear(horizon);
-        d.scene(*camera)
-            .light(LIGHT)
-            .soft()
-            .tint(TINT.0, TINT.1)
-            .haze(horizon, HAZE.0, HAZE.1)
-            .sky(Color::hex(0x6f_a8_dc), horizon)
-            .shadows(SHADOW_REACH);
+        let deep = if drill.is_none() { underground::depth(camera.from) } else { 0.0 };
+        underground::light(d, camera, self.tuning.bg_color, deep);
         town.draw(d, camera.from, self.tick);
         match drill {
             Some(at) => drill::draw(d, at, own.and_then(|own| own.run.as_ref()), self.tick),
             None => {
-                dress::draw_far(d, self.tick);
-                home::draw(d, camera.from, self.tick);
+                if deep < 1.0 {
+                    dress::draw_far(d, self.tick);
+                    home::draw(d, camera.from, self.tick);
+                }
+                underground::draw(d, camera.from, (camera.at - camera.from).ground().normalized());
                 flags::draw(d, self, index, camera.from);
                 tag_seen::draw(d, self, index, camera.from);
             }
@@ -573,6 +583,10 @@ impl World {
             // Nor does a friend stand between them and the eye that looks out of it.
             let near = (player.runner.pos + vec3(0.0, 0.0, 8.0) - camera.from).length() < 17.0;
             if near && other != index && own.is_some_and(|own| menu::before_the_mirror(own).is_some()) {
+                continue;
+            }
+            // Nor one who runs right behind them, whose back would be all that they see.
+            if other != index && own.is_some_and(|own| own.view == View::Behind && blocks(camera, own.head(), player.runner.pos)) {
                 continue;
             }
             let whole = other != index || player.view == View::Behind;
@@ -713,6 +727,8 @@ impl Game for World {
         AssetFile { name: "kick.wav", bytes: include_bytes!("../assets/kick.wav") },
         AssetFile { name: "land_1.wav", bytes: include_bytes!("../assets/land_1.wav") },
         AssetFile { name: "land_2.wav", bytes: include_bytes!("../assets/land_2.wav") },
+        AssetFile { name: "land_deep_1.wav", bytes: include_bytes!("../assets/land_deep_1.wav") },
+        AssetFile { name: "land_deep_2.wav", bytes: include_bytes!("../assets/land_deep_2.wav") },
         AssetFile { name: "land_heavy.wav", bytes: include_bytes!("../assets/land_heavy.wav") },
         AssetFile { name: "on_wall.wav", bytes: include_bytes!("../assets/on_wall.wav") },
         AssetFile { name: "tumble.wav", bytes: include_bytes!("../assets/tumble.wav") },
@@ -724,6 +740,10 @@ impl Game for World {
         AssetFile { name: "step_soft_2.wav", bytes: include_bytes!("../assets/step_soft_2.wav") },
         AssetFile { name: "step_soft_3.wav", bytes: include_bytes!("../assets/step_soft_3.wav") },
         AssetFile { name: "step_soft_4.wav", bytes: include_bytes!("../assets/step_soft_4.wav") },
+        AssetFile { name: "step_deep_1.wav", bytes: include_bytes!("../assets/step_deep_1.wav") },
+        AssetFile { name: "step_deep_2.wav", bytes: include_bytes!("../assets/step_deep_2.wav") },
+        AssetFile { name: "step_deep_3.wav", bytes: include_bytes!("../assets/step_deep_3.wav") },
+        AssetFile { name: "step_deep_4.wav", bytes: include_bytes!("../assets/step_deep_4.wav") },
         AssetFile { name: "step_water_1.wav", bytes: include_bytes!("../assets/step_water_1.wav") },
         AssetFile { name: "step_water_2.wav", bytes: include_bytes!("../assets/step_water_2.wav") },
         AssetFile { name: "step_water_3.wav", bytes: include_bytes!("../assets/step_water_3.wav") },
@@ -734,6 +754,7 @@ impl Game for World {
         AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
         AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
         AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
+        AssetFile { name: "tunnels.mesh", bytes: include_bytes!("../assets/tunnels.mesh") },
     ];
 
     type Tuning = Tuning;
@@ -843,7 +864,7 @@ impl Game for World {
                 Did::Dived => Event::Dived { seat: id, at },
                 Did::WentUnder => Event::WentUnder { seat: id, at },
             }));
-            if seat.run.is_none() && seat.runner.pos.z < FALLEN {
+            if seat.run.is_none() && underground::is_lost(seat.runner.pos, FALLEN) {
                 let (pos, heading) = self.tuning.start.slot(index);
                 seat.put(pos, heading);
                 seat.no_race();

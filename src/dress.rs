@@ -380,7 +380,9 @@ impl Set<'_> {
             self.mark(vec3(0.0, side * 32.4, 0.2), vec3(TOWN.x, 1.6, 0.7), 0.0, paint::GRANITE);
             for k in 0..10 {
                 let at = vec2(-330.0 + 73.0 * k as f32 + if side > 0.0 { 36.0 } else { 0.0 }, side * 35.4);
-                if self.free(at, 60.0, 2.6).is_some_and(|z| z < 1.0) {
+                // None in the way of who goes down the stairs.
+                let before = crate::areas::underground::mouths().iter().any(|mouth| mouth.sees.contains(at));
+                if !before && self.free(at, 60.0, 2.6).is_some_and(|z| z < 1.0) {
                     self.put("lamp", at.at_height(0.0), -side * HALF, 1.0);
                 }
             }

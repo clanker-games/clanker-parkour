@@ -11,7 +11,7 @@ The owner's idea, 2026-12-25: "allowing someone to put a flag in 1 spot and then
 - **Beside whoever tries** go the best run and the run just ahead of their own, as pale runners. They touch nothing and are in no one's way.
 - `flag` in a race leaves it. `flag` twice at one's own flags takes them up. `home` leaves a race too.
 - **The phone** has a second page, `ledges`, Tab, with every race and its best time. A button on one goes to its mark, from anywhere.
-- **The fourteen long lines** that are painted on the island, `b.flow` in its areas, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
+- **The twenty-two long lines** of the island, `b.flow` in its areas, fourteen that are painted on it and the eight of the underground, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
 
 ## Middle flags, and no ground
 
@@ -47,6 +47,14 @@ A runner who knows every way ran each along the ground instead of its line: at a
 | Over the traffic | 1.09 | two flags | 1.19 |
 | Wall to wall | 0.25 | two flags, up the stair | over 1, by climbing its walls |
 | Up the garage | 0.31 | two flags | 0.43, by climbing its side: see below |
+| Gold line | 0.59, over the street | two flags | 1.08, through its holes |
+| Teal line | 0.48, over the street | two flags | 1.08, through its trenches |
+| Orange line | 0.71, over the street | two flags | 1.10, through its trenches and the pit |
+| Circle line | 0.02, back up into the hole it ends by | two flags | 1.11, through its trenches |
+| Green line | 0.02, across the hall | two flags, where it turns and on the way back, since going back on the side one came by was as quick | 1.09, through its two holes |
+| Freight line | 0.05, from door to door | two flags, before the yard and after it | 1.09, by the dry strip and between the cars |
+| Twin line | 0.05, from door to door | two flags, on the inside of its first and its third bend, which both sides come by | 1.13, through its pits |
+| Night line | 0.02, back out of the hall's wall | two flags, one on a pillar that no one gets up on from below | none found |
 
 - **The ground is out of bounds only where no two flags were enough**: low boxes and boulders cost one who runs beside them nothing to get up on.
 - **Up the garage** is itself a run on foot up a ramp, and its flags only see to it that one goes round. Hands get up its side in less than half the time, by its rails from floor to floor: that is no run along the ground, and it stays.
@@ -81,7 +89,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 
 **What a race asks is kept with it**, and each time with the number of what was asked of it, `Rules::number`, 0 for two flags alone. So the races and times of version 0.5 are as they were, and open as they are, but its times in the island's own races are of an older version now: those runs went by no flag.
 
-**A time of an older version** is marked `old version`, stands behind every time of this one, and gives way to its player's next run whatever that is. It can still be raced against as a pale runner until there is a new one. `src/older.rs` finds this out by itself when a world is opened: each run has a number made of what stands within some meters of where it went, and of how a body moves, which is every number of `[moves]` in `tuning.toml` and where ten runs in a yard of boxes get to. So a wall moved by the harbor leaves the times in the wood as they are, and a faster sprint makes all of them old. It is careful rather than exact: a change of a move's number that no run felt marks them too.
+**A time of an older version** is marked `old version`, stands behind every time of this one, and gives way to its player's next run whatever that is. It can still be raced against as a pale runner until there is a new one. `src/older.rs` finds this out by itself when a world is opened: each run has a number made of what stands within some meters of where it went, and of how a body moves, which is every number of `[moves]` in `tuning.toml` and where ten runs in a yard of boxes get to. The island and the underground below it are two levels, and a time is held to those it was on. So a wall moved by the harbor leaves the times in the wood as they are, and under it, and a faster sprint makes all of them old. It is careful rather than exact: a change of a move's number that no run felt marks them too.
 
 - Flags whose ground is gone, where a house is now say, stay for their owner to take up, and say so. No one can run them.
 - A line of the island's own that is renamed or gone takes its times with it.
@@ -96,7 +104,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 
 ## What is checked
 
-- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the fourteen trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
+- `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twenty-two trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
 - There too: a middle flag missed, gone back for and gone by, in any order, the three there may be, a run that never touched the ground and may forbid it, one that did and may not, and a friend who comes down and is back on the mark.
 - `tests/trials.rs`: that each trial's line goes by its flags and keeps off the ground where it has to, the easy ones at a run too, and that nothing along the ground is as fast. Up the wall stair is a test of its own that takes three minutes, `-- --ignored`: run it after a change to the garage, its walls or the moves.
 - `tests/together.rs`, `eight_friends_come_down_where_the_ground_is_forbidden_and_are_back_on_the_mark`: eight simulated players over a late link.

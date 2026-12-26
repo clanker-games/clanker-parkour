@@ -48,6 +48,7 @@ mod park;
 mod roofs;
 mod site;
 mod street;
+pub mod underground;
 mod wood;
 
 /// Where the land ends, and the sea begins: the island, and the garage's land on its north
@@ -73,7 +74,12 @@ const KERB: f32 = 3.0;
 /// Whether feet at `at` are on the ground, where a race may forbid them: the land itself with
 /// its roads and kerbs, and the bed of any water, however deep it is dug. Whatever stands on
 /// them is not, a low wall or a raft either.
+///
+/// In the underground it is the floors of its tunnels, their trenches and the hall.
 pub fn is_ground(at: Vec3) -> bool {
+    if at.z < underground::DEEP {
+        return underground::floor(at).is_some_and(|floor| at.z < floor + KERB);
+    }
     let level = if site::PIT.contains(at.ground()) {
         site::DEEP
     } else if wet(at.ground()) {
@@ -82,6 +88,11 @@ pub fn is_ground(at: Vec3) -> bool {
         0.0
     };
     at.z < level + KERB
+}
+
+/// Whether feet at `at` are in water, or would be on its bed there.
+pub fn in_water(at: Vec3) -> bool {
+    if at.z < underground::DEEP { underground::wet(at) } else { at.z < WATER - 2.0 && wet(at.ground()) }
 }
 
 /// How high a gap to slide through is.
@@ -183,6 +194,10 @@ pub enum Go {
     Under,
     /// A leap or a run off an edge so far down that it wants a roll.
     Roll,
+    /// Head first through a gap, and a roll.
+    Dive,
+    /// Feet first under a bar.
+    Bar,
 }
 
 /// A long line: move after move at a sprint and no stop between them, through a place or
@@ -241,6 +256,8 @@ pub enum Area {
     Garage,
     /// The street in the middle, whose houses are the town's own: `src/town.rs`.
     Street,
+    /// Under all of them.
+    Underground,
 }
 
 impl Area {
@@ -266,6 +283,7 @@ impl Area {
             Area::Canyon => vec2(-600.0, -370.0),
             Area::Garage => vec2(195.0, -770.0),
             Area::Street => Vec2::ZERO,
+            Area::Underground => underground::HALL.ground(),
         }
     }
 
@@ -284,7 +302,13 @@ impl Area {
             Area::Canyon => (vec2(20.0, 165.0), vec2(-30.0, -80.0)),
             Area::Garage => (vec2(-47.0, 160.0), vec2(-47.0, 0.0)),
             Area::Street => (vec2(-300.0, 0.0), vec2(0.0, 0.0)),
+            Area::Underground => (vec2(-20.0, 0.0), vec2(-100.0, 0.0)),
         }
+    }
+
+    /// How high its ground is.
+    pub const fn ground(self) -> f32 {
+        if matches!(self, Area::Underground) { underground::HALL.z } else { 0.0 }
     }
 
     /// What its parts are tagged with.
@@ -302,7 +326,13 @@ impl Area {
             Area::Canyon => "canyon",
             Area::Garage => "garage",
             Area::Street => "street",
+            Area::Underground => "underground",
         }
+    }
+
+    /// The area `at` is in, on the island or under it.
+    pub fn at_place(at: Vec3) -> Option<Area> {
+        if at.z < underground::DEEP { Some(Area::Underground) } else { Area::of(at.ground()) }
     }
 
     /// The area `at` is in, seen from above.
@@ -563,7 +593,12 @@ fn slab(parts: &mut Vec<Part>, rect: Rect, low: f32, high: f32, paint: Color, ta
 fn land(parts: &mut Vec<Part>) {
     let round = |land: Rect, by: f32| Rect::new(land.x - by, land.y - by, land.w + by * 2.0, land.h + by * 2.0);
     let [isle, north] = LANDS;
-    slab(parts, round(isle, 260.0), BED - 8.0, BED, paint::SAND, "ground");
+    let mouths = underground::mouths().map(|mouth| mouth.open);
+    // The sand is dug a little wider than what is on it, so that no two sides are in one plane.
+    let dug_in_sand = mouths.map(|mouth| round(mouth, 0.5));
+    for piece in without(round(isle, 260.0), &dug_in_sand) {
+        slab(parts, piece, BED - 8.0, BED, paint::SAND, "ground");
+    }
     // The water is drawn on to where the haze hides it, past where there is a bed.
     let mut wet = without(round(isle, 1200.0), &LANDS);
     wet.extend(without(round(north, 1200.0), &[round(isle, 1200.0)]));
@@ -578,6 +613,7 @@ fn land(parts: &mut Vec<Part>) {
     }
     slab(parts, site::PIT, BED - 2.0, site::DEEP, paint::SAND, "ground");
     holes.push(site::PIT);
+    holes.extend(mouths);
     // Each part of the island has its own ground.
     let grounds = [
         (Rect::new(-820.0, -580.0, 420.0, 400.0), paint::SAND),
@@ -612,10 +648,14 @@ fn land(parts: &mut Vec<Part>) {
         slab(parts, rect, -0.1, 0.24 + 0.05 * k as f32, color, "road");
     }
     // The garage's land, which is all one ground as far as the canal, and the bed of the sea round it.
-    for piece in without(round(north, 260.0), &[round(isle, 260.0)]) {
+    let mut holes = vec![round(isle, 260.0)];
+    holes.extend(dug_in_sand);
+    for piece in without(round(north, 260.0), &holes) {
         slab(parts, piece, BED - 8.0, BED, paint::SAND, "ground");
     }
-    slab(parts, Rect::new(north.x, north.y, narrows::CANAL.x - north.x, north.h), BED - 4.0, 0.0, paint::PAVING, "ground");
+    for piece in without(Rect::new(north.x, north.y, narrows::CANAL.x - north.x, north.h), &mouths) {
+        slab(parts, piece, BED - 4.0, 0.0, paint::PAVING, "ground");
+    }
 }
 
 /// Everything but the houses of the street, with what is named on it.
@@ -639,8 +679,9 @@ pub fn build(parts: &mut Vec<Part>) -> Named {
                 garage::build(&mut b);
                 narrows::build(&mut b);
             }
-            Area::Street => street::build(&mut b),
+            Area::Street | Area::Underground => street::build(&mut b),
         }
     }
+    underground::build(parts, &mut named);
     named
 }

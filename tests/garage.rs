@@ -5,7 +5,7 @@
 use engine::assets::Assets;
 use engine::prelude::*;
 use parkour::areas::narrows::CANAL;
-use parkour::areas::{Area, LANDS, garage, wet};
+use parkour::areas::{Area, LANDS, garage, underground, wet};
 use parkour::geom::WALKABLE;
 use parkour::runner::{Did, Mode, Runner, Want};
 use parkour::shapes::{GARAGE, INNER, OUTER};
@@ -284,12 +284,14 @@ fn its_land_joins_the_island_with_no_water_between() {
         for y in [isle.y - 30.0, isle.y - 0.5, isle.y, isle.y + 0.5, isle.y + 20.0] {
             let at = vec2(x, y);
             assert!(!wet(at), "water at {at:?}");
-            assert!(town().solids.floor(at.at_height(2.0), 2.5).is_some(), "a gap at {at:?}");
+            // But for the stairs down, which are walled round.
+            let stairs = underground::mouths().iter().any(|mouth| mouth.open.contains(at));
+            assert!(stairs || town().solids.floor(at.at_height(2.0), 2.5).is_some(), "a gap at {at:?}");
         }
     }
     assert!(wet(vec2(north.x - 5.0, -700.0)) && wet(vec2(200.0, north.y - 5.0)) && wet(vec2(north.x + north.w + 5.0, -700.0)));
     // No water is drawn over land but in the canal, which is dug, and no foam where the two meet.
-    for part in town().parts.iter().filter(|part| part.tag.0 == "water") {
+    for part in town().parts.iter().filter(|part| part.tag.0 == "water" && part.at.z > underground::DEEP) {
         let parkour::town::Form::Block { size } = part.form else { continue };
         let (low, high) = (part.at - size * 0.5, part.at + size * 0.5);
         let over = |land: Rect| low.x.max(land.x) < high.x.min(land.x + land.w) - 0.1 && low.y.max(land.y) < high.y.min(land.y + land.h) - 0.1;

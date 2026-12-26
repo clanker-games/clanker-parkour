@@ -17,8 +17,15 @@ v0.3, dated today, and commits nothing. -->
 - A new run, sprint and walk: feet under your hips, arms that drive straight ahead, and shoulders that stay square. Everyone has it from the start. The run from before is still there, as Light, on the last row of the mirror at home, and you see each as you choose. Friends see yours, it is kept with your outfit, your pale runner has it in races, and neither is any faster.
 - Bars swing half as fast again, and letting go throws you about half a meter further.
 - Let go of a bar late, and you catch the next one and swing on, where you often ended up on top of it.
+- The underground: an old station far below the street, where every clock has stopped, with a tunnel to race your friends through at every arch. Look for the blue signs with an arrow down, by your home, at the west end of the street, on the harbor's quay and by the garage, or go there from your phone.
+- Eight new races down there. Green line is the short one, out and back past your friends, and Gold line goes over a train and through a closed station: both are easy. Teal line is flooded, Orange line is still being dug, and Circle line goes right round under the city in more than a minute: those want a sprint. Twin line is for racing side by side: two lanes with a low wall between them, one quick and hard and one slow and safe, and you can swap in the bends. Night line, over a black lake and up between two walls, is a wild one. So is Freight line, along the roofs of old trains in their yard, but each of its hard jumps has a slower way beside it, so nobody is left behind: its doors are at the far end of the green tunnel. The marks by each arch say how hard it is, and the map by the gold arch shows where they all go.
+- Down there your steps ring off the walls, old lamps hum, water drips, and now and then a train goes by far away.
+- A yellow strip marks the edge of every gap in the tunnels, so you see it from the bend before.
+- A friend who runs right behind you no longer fills your view.
 
 ## Interface
+
+- The game opens faster on a computer with several cores, since they share the search of the city for everything you can hold on to.
 
 ## Fixes
 

@@ -14,7 +14,7 @@ use engine::prelude::*;
 
 use crate::World;
 use crate::dress;
-use crate::areas::{self, Flow, Line, Mark, Named, Trick};
+use crate::areas::{self, Area, Flow, Line, Mark, Named, Trick, underground};
 use crate::geom::Solids;
 use crate::ledge::Ledges;
 use crate::runner::{Place, RUNNER};
@@ -458,13 +458,17 @@ impl Town {
     }
 
     pub fn place(&self) -> Place<'_> {
-        Place { solids: &self.solids, ledges: &self.ledges, wet: areas::wet }
+        Place { solids: &self.solids, ledges: &self.ledges, wet: areas::in_water }
     }
 
     /// Everything that can be made out from `eye` at a step of the game: what the haze
     /// hides whole and what is too small for how far it is are left out.
     pub fn draw(&self, d: &mut DrawList, eye: Vec3, tick: u32) {
+        let (island, below) = underground::seen_from(eye);
         for look in &self.looks {
+            if if look.deep { !below(look.middle, look.round) } else { !island } {
+                continue;
+            }
             let part = self.parts.get(look.part).unwrap_or_else(|| &self.dress[look.part - self.parts.len()]);
             let away = (look.middle - eye).length() - look.round;
             // Nor is a tree one looks out of.
@@ -507,6 +511,8 @@ struct Look {
     /// Its surface.
     face: Option<&'static str>,
     casts: bool,
+    /// Whether it is of the underground.
+    deep: bool,
     /// How near its trunk an eye is among its leaves, 0 for what has none.
     hollow: f32,
 }
@@ -520,13 +526,16 @@ fn looks(parts: &[Part], dress: &[Part]) -> Vec<Look> {
             let (middle, round) = round(part, assets);
             // A solid that is only seen is thin, and gone sooner than a wall.
             let small = if part.hard || matches!(part.form, Form::Block { .. }) { SMALL } else { SMALL_SEEN };
-            let casts = part.hard || matches!(part.form, Form::Solid { name } if casts(name, round));
+            let deep = part.tag.0 == Area::Underground.tag() || middle.z < underground::DEEP && part.tag.0 == "water";
+            // What is round one down there would leave all of it in its shadow.
+            let shell = deep && (matches!(part.form, Form::Solid { .. }) || round > 60.0);
+            let casts = !shell && (part.hard || matches!(part.form, Form::Solid { name } if casts(name, round)));
             let hollow = match part.form {
                 Form::Solid { name: "pine" } => 15.0 * part.scale,
                 Form::Solid { name: "cypress" } => 6.0 * part.scale,
                 _ => 0.0,
             };
-            Look { hollow, part: index, middle, round, far: SEEN.min(round * small), face: face_of(part), casts }
+            Look { hollow, part: index, middle, round, far: SEEN.min(round * small), face: face_of(part), casts, deep }
         })
         .collect();
     let of = |look: &Look| parts.get(look.part).unwrap_or_else(|| &dress[look.part - parts.len()]);
@@ -562,6 +571,8 @@ fn face_of(part: &Part) -> Option<&'static str> {
                 "tower" | "hull" => Some("blocks"),
                 "garage_garden" => Some("turf"),
                 _ if name.starts_with("garage_") => Some("panels"),
+                _ if name.starts_with("tunnel_") || name.starts_with("hall_arch") => Some("bricks"),
+                _ if name.starts_with("floor_") || name.starts_with("hall_floor") => Some("flags"),
                 _ if name.starts_with("bed_") || name.starts_with("pale_") => Some("strata"),
                 _ => None,
             };
@@ -577,6 +588,7 @@ fn face_of(part: &Part) -> Option<&'static str> {
         _ if dress::is_box(size) => return Some("ribs"),
         paint::TEAL if part.tag.0 == "prop" => return Some("ribs"),
         paint::GOLD if part.tag.0 == "prop" => return Some("boards"),
+        paint::WHITE if part.tag.0 == Area::Underground.tag() && part.hard && size.z > 12.0 => return Some("bricks"),
         _ => {}
     }
     const MADE_OF: [(Color, &str); 13] = [
@@ -604,7 +616,13 @@ fn round(part: &Part, assets: &Assets) -> (Vec3, f32) {
         Form::Block { size } => (part.at, size.length() * 0.5),
         Form::Solid { name } => {
             let mesh = assets.mesh(name).unwrap_or_else(|| panic!("no mesh `{name}`"));
-            let far = mesh.corners().iter().map(|c| vec3(c.x, c.y, c.height).length()).fold(0.0, f32::max);
+            let corners = || mesh.corners().iter().map(|c| vec3(c.x, c.y, c.height));
+            if part.tag.0 == Area::Underground.tag() {
+                // Its own meshes have their places in them.
+                let middle = corners().fold(Vec3::ZERO, |sum, at| sum + at) * (1.0 / mesh.corners().len() as f32);
+                return (part.at + middle, corners().map(|at| (at - middle).length()).fold(0.0, f32::max));
+            }
+            let far = corners().map(Vec3::length).fold(0.0, f32::max);
             (part.at, far * part.scale)
         }
     }

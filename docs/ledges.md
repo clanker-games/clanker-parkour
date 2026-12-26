@@ -49,4 +49,4 @@ Each can be changed, most by a number.
 
 No person has played it. It was never opened in a window, heard, held on a gamepad, or run on Windows, in a browser or between two machines. Whether a jump, a catch and a climb feel right is what no test here says.
 
-Known: a hop only finds a ledge nearly straight over it. The camera behind comes close when something stands behind the runner. The finder takes about 13 ms a building, and half a second for the island, so a city of hundreds wants it done ahead and kept as a file, as the engine does with baked light. A ledge on a thing that moves is not found.
+Known: a hop only finds a ledge nearly straight over it. The camera behind comes close when something stands behind the runner. The finder takes about 9 ms a building, and 0.9 s for the island and the underground, 9,830 ledges. It looks from as many threads as there are cores, up to eight, so on four cores the player waits 0.3 s; a browser has one thread and waits for all of it. A city of hundreds wants it done ahead and kept as a file, as the engine does with baked light. A ledge on a thing that moves is not found.

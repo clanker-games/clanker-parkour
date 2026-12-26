@@ -12,6 +12,8 @@ use engine::prelude::*;
 
 /// How wide a cell of the grid is, in units.
 const CELL: f32 = 16.0;
+/// A thing of more triangles than this is asked by the cells of the grid, and not all of it.
+const MANY: usize = 60;
 
 /// How wide the strips are that a cell is cut in, across each way and up, and how many
 /// make its width.
@@ -72,7 +74,20 @@ pub struct Solids {
     origin: (i32, i32),
     size: (i32, i32),
     cells: Vec<Cell>,
+    /// Of each piece the first of its triangles, and the box round it.
+    pieces: Vec<Piece>,
+    /// Each cell's closed pieces, by their boxes.
+    rooms: Vec<Vec<u32>>,
     top: f32,
+}
+
+/// Where one thing is among the triangles, and in the world.
+#[derive(Clone, Copy, Debug)]
+struct Piece {
+    first: usize,
+    end: usize,
+    low: Vec3,
+    high: Vec3,
 }
 
 /// A cell of the grid. A question is a small box, and a cell may hold a building of
@@ -96,14 +111,6 @@ struct Boxed {
     high: Vec3,
     first: (i32, i32),
     index: u32,
-}
-
-fn cell(v: f32) -> i32 {
-    (v / CELL).floor() as i32
-}
-
-fn strip(v: f32) -> i32 {
-    (v / STRIP).floor() as i32
 }
 
 impl Cell {
@@ -175,6 +182,23 @@ fn most(a: Vec3, b: Vec3) -> Vec3 {
 pub fn corner_key(v: Vec3) -> (i32, i32, i32) {
     let whole = |x: f32| (x * 64.0).round() as i32;
     (whole(v.x), whole(v.y), whole(v.z))
+}
+
+/// The cell of the grid a place is in, along one side.
+fn cell(v: f32) -> i32 {
+    whole(v / CELL)
+}
+
+/// The strip it is in, along one side or up.
+fn strip(v: f32) -> i32 {
+    whole(v / STRIP)
+}
+
+/// The whole number under `of`. It is `floor`, which is a call on a computer that has no
+/// instruction for it, and this is asked more than anything else here.
+fn whole(of: f32) -> i32 {
+    let whole = of as i32;
+    whole.saturating_sub(i32::from(of < whole as f32))
 }
 
 /// How far along `from` to `to` the triangle is met, on either side of it.
@@ -361,6 +385,10 @@ impl Solids {
             let tri = &mut self.tris[index];
             tri.normal = tri.normal * -1.0;
         }
+        let nowhere = vec3(f32::INFINITY, f32::INFINITY, f32::INFINITY);
+        let (low, high) = (self.tris[first..].iter())
+            .fold((nowhere, nowhere * -1.0), |(low, high), tri| (least(low, tri.low), most(high, tri.high)));
+        self.pieces.push(Piece { first, end: self.tris.len(), low, high });
         piece
     }
 
@@ -415,6 +443,15 @@ impl Solids {
         for (place, own) in self.cells.iter_mut().enumerate() {
             let place = place as i32;
             own.finish(self.origin.0 + place % self.size.0, self.origin.1 + place / self.size.0);
+        }
+        self.rooms = vec![Vec::new(); self.cells.len()];
+        for (index, piece) in self.pieces.iter().enumerate().filter(|&(index, _)| self.closed[index]) {
+            for j in cell(piece.low.y)..=cell(piece.high.y) {
+                for i in cell(piece.low.x)..=cell(piece.high.x) {
+                    let place = (j - self.origin.1) * self.size.0 + i - self.origin.0;
+                    self.rooms[place as usize].push(index as u32);
+                }
+            }
         }
     }
 
@@ -518,21 +555,56 @@ impl Solids {
         self.odd(at, WAYS[2])
     }
 
+    /// Whether a ray up from `at` goes out of a closed thing. Only one whose box is round
+    /// `at` can be.
     fn odd(&self, at: Vec3, lean: (f32, f32)) -> bool {
         let up = self.top - at.z;
-        if up <= 0.0 {
+        let (i, j) = (cell(at.x) - self.origin.0, cell(at.y) - self.origin.1);
+        if up <= 0.0 || !(0..self.size.0).contains(&i) || !(0..self.size.1).contains(&j) {
             return false;
         }
         let way = vec3(lean.0 * up, lean.1 * up, up);
-        let to = at + way;
-        let mut pieces: Vec<u32> = Vec::new();
-        self.near(least(at, to), most(at, to), |tri| {
-            if self.closed[tri.piece as usize] && meets(&tri.at, at, way).is_some() {
-                pieces.push(tri.piece);
+        let (low, high) = (least(at, at + way), most(at, at + way));
+        let past = |tri: &Tri| {
+            tri.high.z < at.z || tri.high.x < low.x || tri.low.x > high.x || tri.high.y < low.y || tri.low.y > high.y
+        };
+        // Of a thing of many faces, a tunnel say, only those over the ray's own cells are asked,
+        // and of all such things at once.
+        let mut many = [0; 32];
+        let (mut count, mut highest) = (0, at.z);
+        for &index in &self.rooms[(j * self.size.0 + i) as usize] {
+            let piece = &self.pieces[index as usize];
+            if at.x < piece.low.x || at.x > piece.high.x || at.y < piece.low.y || at.y > piece.high.y
+                || at.z < piece.low.z || at.z > piece.high.z
+            {
+                continue;
+            }
+            if piece.end - piece.first > MANY && count < many.len() {
+                many[count] = index;
+                count += 1;
+                highest = highest.max(piece.high.z);
+                continue;
+            }
+            let own = &self.tris[piece.first..piece.end];
+            if own.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1 {
+                return true;
+            }
+        }
+        if count == 0 {
+            return false;
+        }
+        // No higher than the highest of them, and so not as far aside.
+        let share = ((highest - at.z) / up).min(1.0);
+        let round = vec3(0.1, 0.1, 0.1);
+        let mut odd = 0_u32;
+        self.near(least(at, at + way * share) - round, most(at, at + way * share) + round, |tri| {
+            if let Some(place) = many[..count].iter().position(|&one| one == tri.piece)
+                && !past(tri) && meets(&tri.at, at, way).is_some()
+            {
+                odd ^= 1 << place;
             }
         });
-        pieces.sort_unstable();
-        pieces.chunk_by(|a, b| a == b).any(|same| same.len() % 2 == 1)
+        odd != 0
     }
 
     /// Whether the body stands or hangs with its feet at `feet` and touches
@@ -574,7 +646,13 @@ impl Solids {
 fn inside_of(tris: &[Tri], at: Vec3) -> bool {
     let odd = |lean: (f32, f32)| {
         let way = vec3(lean.0, lean.1, 1.0) * 100_000.0;
-        tris.iter().filter(|tri| meets(&tri.at, at, way).is_some()).count() % 2 == 1
+        // What is under it, or further to a side than it leans by there, is not met.
+        let past = |tri: &Tri| {
+            let up = tri.high.z - at.z;
+            let by = up * 0.03 + 0.01;
+            up < 0.0 || tri.high.x < at.x - by || tri.low.x > at.x + by || tri.high.y < at.y - by || tri.low.y > at.y + by
+        };
+        tris.iter().filter(|tri| !past(tri) && meets(&tri.at, at, way).is_some()).count() % 2 == 1
     };
     let (first, second) = (odd((0.013_7, 0.017_3)), odd((-0.019_1, 0.011_9)));
     if first == second { first } else { odd((0.007_7, -0.021_1)) }

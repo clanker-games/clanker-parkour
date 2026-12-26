@@ -413,9 +413,10 @@ fn each_race_of_the_island_is_run_and_shown_again_as_it_was() {
         assert!(size as u32 * 60 / steps < 200, "{size} bytes for {steps} steps");
         all += size;
     }
-    // Three of each, and as many planted ones, are what is kept.
+    // Three of each, and a fifth of all for planted ones, are what is kept. Past that the
+    // longest of the third best goes first.
     println!("{all} bytes in all");
-    assert!(all * 6 < KEPT);
+    assert!(all * 3 + KEPT / 5 < KEPT);
 }
 
 #[test]

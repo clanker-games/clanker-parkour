@@ -196,7 +196,7 @@ impl Runner {
         self.clear(place, true);
         did.push(Did::Landed { speed: -came.z });
         let fell = came.z * came.z / (2.0 * moves.gravity);
-        let soft = z < crate::runner::WATER && (place.wet)(self.pos.ground());
+        let soft = (place.wet)(self.pos);
         let Some(at) = self.near_by(place) else {
             // No room but to lie there, and on.
             return;

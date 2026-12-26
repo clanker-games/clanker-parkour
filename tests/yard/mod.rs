@@ -36,7 +36,7 @@ impl Yard {
 
     pub fn step(&self, runner: &mut Runner, want: Want) -> Vec<Did> {
         let mut did = Vec::new();
-        let place = Place { solids: &self.solids, ledges: &self.ledges, wet: |at| at.x > 400.0 };
+        let place = Place { solids: &self.solids, ledges: &self.ledges, wet: |at| at.x > 400.0 && at.z < parkour::areas::WATER - 2.0 };
         runner.step(place, &self.moves, want, &mut did);
         assert!(runner.pos.is_finite());
         did

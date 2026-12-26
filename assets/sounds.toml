@@ -48,6 +48,10 @@ step_soft_1 = { vary = 1.0 }   # a shoe on anything but water
 step_soft_2 = { vary = 1.0 }   # the same
 step_soft_3 = { vary = 1.0 }   # the same
 step_soft_4 = { vary = 1.0 }   # the same
+step_deep_1 = { vary = 1.0 }   # step_soft_1 down in the underground, where the walls give it back: scripts/ring.py
+step_deep_2 = { vary = 1.0 }   # the same
+step_deep_3 = { vary = 1.0 }   # the same
+step_deep_4 = { vary = 1.0 }   # the same
 step_water_1 = { vary = 1.0 }  # a shoe in shallow water
 step_water_2 = { vary = 1.0 }  # the same
 step_water_3 = { vary = 1.0 }  # the same
@@ -57,6 +61,8 @@ jump_2 = { vary = 1.0 }        # the same
 jump_3 = { vary = 1.0 }        # the same
 land_1 = { vary = 1.0 }        # down on both feet, on anything but water
 land_2 = { vary = 1.0 }        # the same
+land_deep_1 = { vary = 1.0 }   # the same in the underground: scripts/ring.py
+land_deep_2 = { vary = 1.0 }   # the same
 land_heavy = { vary = 1.0 }    # the same, from far up
 tumble = { vary = 1.0 }        # down hard, all of the body
 on_wall = { vary = 1.0 }       # a sole on a wall that is run on
@@ -157,3 +163,64 @@ q = 1.6
 rise = 0.02
 decay = 0.035
 level = 0.4
+
+# ---- What is heard down in the underground ----
+
+# An old lamp, near by: the hum of its coil, low and with nothing sharp in it.
+[lamp_hum]
+loop = 2.0
+blend = 0.25
+energy = -38
+
+[[lamp_hum.layer]]
+kind = "modes"
+hz = 120
+modes = [[1.0, 1.0, 10], [2.0, 0.35, 10], [3.0, 0.12, 10], [1.0083333, 0.3, 10]]
+hold = 2.3
+
+# A drop falls into a trench, and the tunnel gives it back.
+[drip_1]
+energy = -56
+echo = [[0.09, 0.3, 1400], [0.19, 0.2, 1100], [0.31, 0.12, 900]]
+
+[[drip_1.layer]]
+kind = "thump"
+hz = [620, 840]
+sweep = 0.05
+decay = 0.06
+
+# A drop falls into a trench, and the tunnel gives it back.
+[drip_2]
+energy = -56
+echo = [[0.09, 0.3, 1400], [0.19, 0.2, 1100], [0.31, 0.12, 900]]
+
+[[drip_2.layer]]
+kind = "thump"
+hz = [500, 690]
+sweep = 0.05
+decay = 0.06
+
+# A drop falls into a trench, and the tunnel gives it back.
+[drip_3]
+energy = -57
+echo = [[0.09, 0.3, 1400], [0.19, 0.2, 1100], [0.31, 0.12, 900]]
+
+[[drip_3.layer]]
+kind = "thump"
+hz = [760, 980]
+sweep = 0.05
+decay = 0.06
+
+# A train that still runs, a long way off: nine seconds, up from nothing and away again.
+[far_train]
+loop = 9.0
+blend = 0.0
+energy = -31
+
+[[far_train.layer]]
+kind = "modes"
+hz = 55
+modes = [[1.0, 1.0, 1.6], [1.06, 0.8, 1.6], [1.53, 0.5, 1.4], [2.05, 0.6, 1.2], [3.1, 0.12, 1.0]]
+attack = 2.8
+hold = 0.6
+seconds = 9.0

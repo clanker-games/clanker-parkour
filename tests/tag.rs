@@ -282,7 +282,8 @@ fn all_stand(from: &Runner, what: &str) {
         for _ in 0..20 {
             runner.step(town().place(), &moves, Want::default(), &mut Vec::new());
         }
-        assert!(runner.mode == Mode::Ground && (runner.pos - *at).length() < 2.0, "{what}: {at:?} to {:?}, {:?}", runner.pos, runner.mode);
+        // On stairs a body may come to stand on the next step, which is 2.6 up.
+        assert!(runner.mode == Mode::Ground && (runner.pos - *at).length() < 2.7, "{what}: {at:?} to {:?}, {:?}", runner.pos, runner.mode);
         let gets = (0..8).map(|k| {
             let mut runner = runner.clone();
             let go = Vec2::from_angle(k as f32 * std::f32::consts::FRAC_PI_4);

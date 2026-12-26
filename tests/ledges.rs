@@ -238,3 +238,62 @@ fn a_rough_rock_has_one_ring_of_ledges_that_goes_all_the_way_round() {
         }
     }
 }
+
+#[test]
+fn ledges_are_the_same_by_any_number_of_threads() {
+    // A piece of the underground too, whose things have many faces.
+    let town = parkour::town::town();
+    let mut solids = Solids::new();
+    for part in town.parts.iter().filter(|part| part.hard && part.at.z > 0.0).step_by(3) {
+        if let Form::Block { size } = part.form {
+            solids.add_block(part.at, size, part.turn);
+        }
+    }
+    solids.finish();
+    let one = Ledges::find_by(1, &solids, &RUNNER);
+    assert!(one.len() > 300);
+    for threads in [2, 3, 8] {
+        assert!(Ledges::find_by(threads, &solids, &RUNNER) == one, "{threads} threads");
+    }
+}
+
+#[test]
+fn one_is_inside_a_thing_of_many_faces_as_in_one_of_few() {
+    // Three round towers, one in another and one beside them, once with few sides and once with
+    // so many that they are asked by the grid.
+    let made = |sides: usize| {
+        let mut solids = ground();
+        for (at, wide, high) in [(vec3(0.0, 0.0, 0.0), 40.0, 90.0), (vec3(3.0, 2.0, 0.0), 14.0, 30.0), (vec3(90.0, 0.0, 10.0), 20.0, 50.0)] {
+            let rim = |z: f32| (0..sides).map(move |k| at + (Vec2::from_angle(std::f32::consts::TAU * k as f32 / sides as f32) * wide).at_height(z));
+            let corners: Vec<Vec3> = rim(0.0).chain(rim(high)).chain([at, at + vec3(0.0, 0.0, high)]).collect();
+            let mut faces = Vec::new();
+            for k in 0..sides {
+                let next = (k + 1) % sides;
+                faces.extend([[k, next, sides * 2], [sides + k, sides + next, sides * 2 + 1], [k, next, sides + next], [k, sides + next, sides + k]]);
+            }
+            solids.add(&corners, &faces);
+        }
+        solids.finish();
+        solids
+    };
+    let (few, many) = (made(12), made(120));
+    let mut asked = 0;
+    for k in 0..6000 {
+        let at = vec3((k * 37 % 190) as f32 - 60.3, (k * 61 % 110) as f32 - 55.2, (k * 13 % 115) as f32 - 7.6);
+        let within = |middle: Vec2, wide: f32, low: f32, high: f32| {
+            let off = (at.ground() - middle).length();
+            // Between a round wall and one of few sides either may be right.
+            ((off - wide).abs() > wide * 0.04 + 0.1 || at.z < low || at.z > high).then_some(off < wide && at.z > low && at.z < high)
+        };
+        let known = [within(vec2(0.0, 0.0), 40.0, 0.0, 90.0), within(vec2(3.0, 2.0), 14.0, 0.0, 30.0), within(vec2(90.0, 0.0), 20.0, 10.0, 60.0)];
+        if let [Some(one), Some(two), Some(three)] = known {
+            let inside = one || two || three;
+            asked += u32::from(inside);
+            // Under 0 is the ground.
+            if at.z > 0.0 {
+                assert_eq!((few.inside(at), many.inside(at)), (inside, inside), "{at:?}");
+            }
+        }
+    }
+    assert!(asked > 500, "{asked}");
+}

@@ -11,6 +11,7 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 - **What feet are on is told**, `Ground`: stone, wood, grass or sand, metal, water. It is told from a part's paint and shape, so a new part has a sound by itself. A step is heard as `Gait` puts a foot down, so it is in time with the feet that are seen.
 - A landing over 85 units a second is a heavy one. A jump on the level comes down at 57.
 - **What lasts** is worked out from the state each frame: the wind, in a long fall alone, the sea from the side the shore is on, birds in the wood, the park and by the white houses, and a gull that is drawn overhead.
+- **The underground has its own**, and nothing of the island is heard there: an old lamp hums to one who is near, `lamp_hum`, water drips into the trenches, `drip_1` to `_3` at `underground::drips`, and once in 55 seconds a train goes by a long way off, `far_train`. A step and a landing there are the same recordings with what the walls give back of them laid after, five times in a third of a second, each later, quieter and duller: `step_deep_1` to `_4` and `land_deep_1` and `_2`, made by `scripts/ring.py`. All that lasts is at least 4 decibels under a step as it is heard, which a test holds, so that a friend is heard over it. There is no wind in the tunnels: the owner found it bad on the ground twice. No one has heard any of these yet.
 - **A round of tag** has eight sounds, all bars and bells: `tag_begins`, `tag_on`, `tag_you`, `tag_passed`, `tag`, `tag_joined`, `tag_left` and `tag_over`. Those in the round hear them wherever they are, and no one else does. No one has heard them yet.
 - A training place is far over the town for the ear, `APART`, since all of them are about the same spot: a friend who is at another is not heard.
 
@@ -54,7 +55,7 @@ All are in the public domain, CC0 1.0, and `CREDITS.txt` has where each is from.
 
 ## What is checked
 
-- `tests/sound.rs`: every event has a sound and every sound is used, steps are heard at a run and not from one who stands, each ground, friends from their side and not from another place, the sea, the wind, the birds, that two on one station hear one bar, and that the songs go round and are about as loud as one another.
+- `tests/sound.rs`: every event has a sound and every sound is used, steps are heard at a run and not from one who stands, each ground, friends from their side and not from another place, the sea, the wind, the birds, what is heard in the underground and that it is under a step, that two on one station hear one bar, and that the songs go round and are about as loud as one another.
 - `tests/phone.rs`: the stations and how loud by keys and mouse, that one stands and the others run on, that every button puts it away and is no jump, and that it is kept.
 
 ## What the owner said
@@ -76,6 +77,7 @@ And then: "the drop onto the ground sound is still a "click" noise we changed". 
 
 ## Open
 
+- **The underground's sounds are unheard.** If the ring of the steps is too much, `BACK` in `scripts/ring.py` is how loud each of the five is. A jump, a kick, a vault and the rest have no ring.
 - **One step for all grounds is "for now"**, and so is one landing: those for stone, wood and metal are to be cut from recordings, not made of noise.
 
 - The engine's menu has one volume for all sound. The radio has its own on the phone.
