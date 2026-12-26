@@ -13,6 +13,7 @@ use areas::{Area, underground};
 use camera::Eye;
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
+use guide::Guide;
 use look::Look;
 use menu::Menu;
 use phone::{Page, Phone, Sees};
@@ -37,11 +38,13 @@ pub mod figure;
 pub mod flags;
 pub mod gait;
 pub mod geom;
+pub mod guide;
 pub mod home;
 pub mod ledge;
 pub mod look;
 pub mod marks;
 pub mod menu;
+pub mod net;
 pub mod older;
 pub mod pale;
 pub mod people;
@@ -62,6 +65,7 @@ pub mod track;
 pub mod under;
 pub mod vault;
 pub mod wall;
+pub mod way;
 
 /// The canvas, in pixels.
 pub const CANVAS_SIZE: (u32, u32) = (640, 360);
@@ -347,6 +351,9 @@ pub enum Event {
     /// They went by a middle flag, or are at the second and have not been by all.
     WentBy { seat: u32 },
     Missed { seat: u32 },
+    /// Dots lead to a race from here on, and no more: they are there, or took them up.
+    WayAsked { seat: u32 },
+    WayEnded { seat: u32, there: bool },
     /// They touched the ground in a race that forbids it.
     Grounded { seat: u32 },
     /// Whoever planted a race forbids the ground in it, or allows it again.
@@ -408,6 +415,9 @@ pub struct Seat {
     pub racing: Option<Racing>,
     #[serde(default)]
     pub hand: Hand,
+    /// The dots that lead them to a race, if they asked for the way.
+    #[serde(default)]
+    pub guide: Option<Guide>,
     /// Steps the picture is still white for, and steps a second press still goes home for.
     pub flash: u32,
     pub asks: u32,
@@ -468,6 +478,7 @@ impl Seat {
             who: 0,
             racing: None,
             hand: Hand::default(),
+            guide: None,
             flash: 0,
             asks: 0,
         }
@@ -587,6 +598,7 @@ impl World {
                 }
                 underground::draw(d, camera.from, (camera.at - camera.from).ground().normalized());
                 flags::draw(d, self, index, camera.from);
+                guide::draw(d, self, index, camera.from);
                 tag_seen::draw(d, self, index, camera.from);
             }
         }
@@ -899,6 +911,7 @@ impl Game for World {
                 events.push(Event::Returned { seat: id });
             }
             seat.races(index, want, &self.tuning.moves, &mut self.races, self.tick, events);
+            seat.follows(index, &self.races, events);
             seat.drills(index, &went, events);
             let foot = seat.gait.foot();
             seat.gait.style = seat.look.style();
@@ -962,6 +975,7 @@ impl Game for World {
                     menu::told(own, &camera, d);
                     if own.phone.is_none() {
                         flags::told(self, index, &camera, d);
+                        guide::told(self, index, &camera, d);
                         tag_seen::told(self, index, &camera, d);
                     }
                 }
@@ -1057,6 +1071,9 @@ impl Game for World {
             if !seat.radio.is_whole() || seat.phone.is_some() && seat.menu.is_some() {
                 return Err(format!("player {index} has a radio there is not, {:?}, or a phone out in a menu", seat.radio));
             }
+            if seat.guide.as_ref().is_some_and(|guide| guide.at as usize >= guide.dots.len()) {
+                return Err(format!("player {index} is past the last of the dots"));
+            }
             let runner = &seat.runner;
             let (pos, vel) = (runner.pos, runner.vel);
             if !(pos.is_finite() && vel.is_finite()) {
@@ -1119,6 +1136,7 @@ impl Game for World {
         goals.reach("at_the_computer", at(home::Thing::Computer));
         goals.reach("with_the_phone_out", seat.phone.is_some());
         goals.reach("in_a_race", seat.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.since.is_some()));
+        goals.reach("led_to_a_race", seat.guide.as_ref().is_some_and(|guide| guide.at > 0));
         goals.reach("with_a_race_planted", !self.races.planted.is_empty());
         goals.reach("by_a_middle_flag", seat.racing.as_ref().is_some_and(|racing| racing.been != 0));
         goals.reach("with_a_middle_flag_planted", self.races.planted.iter().any(|race| !race.rules.by.is_empty()));

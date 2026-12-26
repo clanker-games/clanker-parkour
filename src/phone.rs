@@ -7,7 +7,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::menu::{self, ASKS, pointed, turned_to};
-use crate::race::Races;
+use crate::race::{Course, Races};
 use crate::radio::{LOUDEST, STATIONS};
 use crate::tag::{self, Ask, MINUTES, Round, USUAL};
 use crate::{DROP, Event, HOME, HUD_INK, LEDGES, PHONE, Seat, USE, World, flags, tag_seen};
@@ -72,6 +72,9 @@ pub struct Phone {
     pub page: Page,
     #[serde(default)]
     pub row: u32,
+    /// Whether the way to that race is chosen, and not to be there at once.
+    #[serde(default)]
+    pub walks: bool,
     /// How long a round of tag is to be, by its place in [`MINUTES`], and which of what one may
     /// do about tag is chosen.
     #[serde(default)]
@@ -93,7 +96,7 @@ pub(crate) struct Sees<'a> {
 
 /// The first of the races' rows, how far one is from the next, and how many there is room for.
 const RACES: (f32, f32) = (SCREEN.y + 44.0, 25.0);
-const SHOWN: usize = 10;
+const SHOWN: usize = 9;
 
 /// The name of a page at the top, to click.
 fn page_at(k: usize) -> Rect {
@@ -113,6 +116,14 @@ fn race_row(k: usize) -> Rect {
     Rect::new(SCREEN.x + 6.0, RACES.0 + RACES.1 * k as f32, SCREEN.w - 12.0, RACES.1 - 3.0)
 }
 
+/// What one may do about the chosen race, under the rows: go there at once, on the whole of it
+/// where that is all there is, or have the way shown.
+fn go_at(walks: bool, alone: bool) -> Rect {
+    let wide = SCREEN.w - 8.0;
+    let own = if alone { wide } else if walks { 85.0 } else { wide - 88.0 };
+    Rect::new(SCREEN.x + 4.0 + if walks { wide - own } else { 0.0 }, SCREEN.y + 272.0, own, 20.0)
+}
+
 /// The first race that is shown, so that the chosen one is.
 fn first_shown(row: usize, count: usize) -> usize {
     row.saturating_sub(SHOWN / 2).min(count.saturating_sub(SHOWN))
@@ -130,9 +141,11 @@ impl Seat {
         let Some(phone) = &mut self.phone else {
             if pressed.held(PHONE) && self.menu.is_none() {
                 // While friends play tag, and for another round, that is what one takes it out for.
-                let page = if sees.tag.is_some() { Page::Tag } else { Page::Radio };
+                // One who follows dots has that race on it, to take them up.
+                let led = self.guide.as_ref().and_then(|guide| sees.races.all().iter().position(|course| *course == guide.to));
+                let page = if sees.tag.is_some() { Page::Tag } else if led.is_some() { Page::Races } else { Page::Radio };
                 let long = sees.tag.map_or(USUAL, Round::long);
-                self.phone = Some(Phone { since: 0, pointer: None, held: 0, changed: false, page, row: 0, long, ask: 0, sure: 0 });
+                self.phone = Some(Phone { since: 0, pointer: None, held: 0, changed: false, page, row: led.unwrap_or(0) as u32, walks: led.is_some(), long, ask: 0, sure: 0 });
                 events.push(Event::PhoneOut { seat: id });
                 return true;
             }
@@ -162,35 +175,53 @@ impl Seat {
             goes_by_a = ask.is_some();
             asked.extend(ask.map(|ask| (index, ask)));
         } else if phone.page == Page::Races {
-            let all = races.all();
-            let was = phone.row;
-            phone.row = (phone.row as i32 + y).rem_euclid(all.len() as i32) as u32;
-            let first = first_shown(phone.row as usize, all.len());
-            if let Some(at) = clicked && let Some(k) = (0..SHOWN).find(|k| race_row(*k).contains(at)) {
-                let row = (first + k).min(all.len() - 1) as u32;
-                if row == phone.row {
-                    goes = Some(all[row as usize]);
-                }
-                phone.row = row;
-            }
-            if pressed.a {
-                goes = Some(all[phone.row as usize]);
-            }
-            if phone.row != was {
-                events.push(Event::Dialed { seat: id, station: u32::from(self.radio.on) });
-            }
+            goes = self.picks(index, (x, y), clicked, pressed.a, races, events);
         } else {
             self.dials(index, (x, y), moved, input, pressed, events);
         }
         let away = [PHONE, USE, HOME, DROP].into_iter().any(|act| pressed.held(act));
         if goes_by_a || pressed.b || pressed.start || away || goes.is_some() {
             self.puts_away(index, events);
-            if let Some(course) = goes {
-                self.run = None;
-                self.on_the_mark(course, races, events, index);
+            match goes {
+                Some((course, true)) => self.asks_the_way(course, races, index, events),
+                Some((course, false)) => {
+                    self.run = None;
+                    self.on_the_mark(course, races, events, index);
+                }
+                None => {}
             }
         }
         true
+    }
+
+    /// A step of the page of races, and the one that was picked, with whether it is to be run to.
+    fn picks(&mut self, index: usize, (x, y): (i32, i32), clicked: Option<Vec2>, a: bool, races: &Races, events: &mut Vec<Event>) -> Option<(Course, bool)> {
+        let all = races.all();
+        let (row, walks) = self.phone.as_ref().map(|phone| (phone.row, phone.walks))?;
+        let (mut next, mut goes) = ((row as i32 + y).rem_euclid(all.len() as i32) as u32, a);
+        let first = first_shown(next as usize, all.len());
+        if let Some(at) = clicked && let Some(k) = (0..SHOWN).find(|k| race_row(*k).contains(at)) {
+            let on = (first + k).min(all.len() - 1) as u32;
+            goes |= on == next;
+            next = on;
+        }
+        // It stays on what it was from one race to the next, but where one has no choice.
+        let may = |row: u32| self.may_ask(races, all[row as usize]);
+        let mut to = if x == 0 { walks } else { x > 0 };
+        if let Some(at) = clicked {
+            let press = |walks: bool| go_at(walks, !may(next)).contains(at) && (!walks || may(next));
+            if let Some(walks) = [false, true].into_iter().find(|walks| press(*walks)) {
+                (to, goes) = (walks, true);
+            }
+        }
+        if (next, to && may(next)) != (row, walks && may(row)) {
+            events.push(Event::Dialed { seat: index as u32, station: u32::from(self.radio.on) });
+        }
+        let walks = to && may(next);
+        if let Some(phone) = &mut self.phone {
+            (phone.row, phone.walks) = (next, to);
+        }
+        goes.then(|| (all[next as usize], walks))
     }
 
     /// Puts the phone back in the pocket. What is held as it goes is no press for a move.
@@ -321,7 +352,15 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
             say(d, row.x + 7.0, row.y + 3.0, &title, if here { HUD_INK } else { DIM });
             say(d, row.x + 7.0, row.y + 13.0, &said, if here { GOLD } else { FAINT });
         }
-        say(d, SCREEN.x + 12.0, SCREEN.y + 299.0, &format!("{} of {}", phone.row + 1, all.len()), DIM);
+        let (may, led) = (seat.may_ask(&world.races, all[phone.row as usize]), seat.is_led_to(all[phone.row as usize]));
+        for (walks, word) in [(false, "Go there"), (true, if led { "Dots off" } else { "Directions" })].into_iter().filter(|(walks, _)| may || !walks) {
+            let (rect, here) = (go_at(walks, !may), walks == (phone.walks && may));
+            let over = phone.pointer.is_some_and(|at| rect.contains(at));
+            round(d, at(rect), 4.0, if here { GOLD } else if over { LIT } else { PANEL });
+            say(d, rect.x + (rect.w - word.len() as f32 * 8.0) / 2.0, rect.y + 6.0, word, if here { Color::hex(0x1a_1c_2c) } else { HUD_INK });
+        }
+        let count = format!("{} of {}", phone.row + 1, all.len());
+        say(d, SCREEN.x + (SCREEN.w - count.len() as f32 * 8.0) / 2.0, SCREEN.y + 299.0, &count, FAINT);
         if let Some(at) = phone.pointer {
             menu::pointer(d, at);
         }
@@ -382,7 +421,20 @@ pub fn draw(world: &World, index: usize, d: &mut DrawList) {
 pub fn hints(world: &World, index: usize) -> Vec<Hint> {
     let away = Hint::key("{phone}", "put it away");
     match world.seat(index).and_then(|seat| seat.phone.as_ref()).map(|phone| phone.page) {
-        Some(Page::Races) => vec![Hint::key("^v", "race"), Hint::key(crate::buttons::A, "go there"), Hint::key("{ledges}", "tag"), away],
+        Some(Page::Races) => {
+            let mut hints = vec![Hint::key("^v", "race")];
+            let chosen = world.seat(index).and_then(|seat| Some((seat, seat.phone.as_ref()?)));
+            if let Some((seat, phone)) = chosen {
+                let course = world.races.all()[phone.row as usize];
+                let (may, led) = (seat.may_ask(&world.races, course), seat.is_led_to(course));
+                let word = |walks: bool| if !walks { "go there" } else if led { "dots off" } else { "directions" };
+                let walks = phone.walks && may;
+                hints.push(Hint::key(crate::buttons::A, word(walks)));
+                hints.extend(may.then(|| Hint::key("<>", word(!walks))));
+            }
+            hints.extend([Hint::key("{ledges}", "tag"), away]);
+            hints
+        }
         Some(Page::Tag) => {
             let mut hints = tag_seen::hints(world, index);
             hints.extend([Hint::key("{ledges}", "radio"), away]);

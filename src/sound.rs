@@ -149,7 +149,9 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::SetOff { seat: whose } => own(whose, "set_off"),
         Event::WentBy { seat: whose } => own(whose, "went_by"),
         Event::Missed { seat: whose } | Event::Grounded { seat: whose } => own(whose, "missed"),
-        Event::GroundRuled { seat: whose } => own(whose, "mark"),
+        Event::GroundRuled { seat: whose } | Event::WayAsked { seat: whose } => own(whose, "mark"),
+        Event::WayEnded { seat: whose, there: true } => own(whose, "went_by"),
+        Event::WayEnded { seat: whose, there: false } => own(whose, "flags_up"),
         Event::FlagsUp { seat: whose } | Event::RaceLeft { seat: whose } => own(whose, "flags_up"),
         // A round of tag is heard by all who are in it, wherever they are.
         Event::TagBegan { players, .. } => plays(players, "tag_begins"),

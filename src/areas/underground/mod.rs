@@ -35,7 +35,7 @@ pub const BOTTOM: f32 = -420.0;
 /// How high the floor of the hall is, and where its middle is.
 pub const HALL: Vec3 = vec3(232.0, 209.0, -130.0);
 /// How far over a pool's bed its water is.
-const WADE: f32 = 7.0;
+pub const WADE: f32 = 7.0;
 
 /// What gives light, and the thing it is in.
 #[derive(Clone, Copy, Debug, PartialEq)]

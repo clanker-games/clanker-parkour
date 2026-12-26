@@ -36,6 +36,9 @@ fn whose(run: &Run, runs: &[Run], own: u32) -> String {
     if run.who == own || before == 0 { name.to_string() } else { format!("{name} {}", before + 1) }
 }
 
+/// How far over a flag's foot the mark is that shows where it is.
+pub(crate) const OVER_FLAG: f32 = POLE + 6.0;
+
 /// How far down the picture what is told at its top goes, with nothing much to tell.
 pub(crate) const UNDER_TOLD: f32 = 62.0;
 
@@ -420,7 +423,7 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         // The first one that they have not been by.
         let next = rules.by.iter().enumerate().find(|(k, _)| racing.been >> k & 1 == 0).map(|(_, at)| *at);
         let cloth = if next.is_some() { Cloth::Halved } else { Cloth::Checked };
-        pointer(d, seat, camera, (next.unwrap_or(finish), POLE + 6.0), color(races.top(course)), cloth, if racing.since.is_none() { 54.0 + 12.0 * lines.len() as f32 } else { UNDER_TOLD });
+        pointer(d, seat, camera, (next.unwrap_or(finish), OVER_FLAG), color(races.top(course)), cloth, if racing.since.is_none() { 54.0 + 12.0 * lines.len() as f32 } else { UNDER_TOLD });
     }
     // Whose run each pale one is.
     for (run, _, at) in pales(world, seat) {

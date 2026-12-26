@@ -504,6 +504,15 @@ fn gull(name: &'static str, up: f32) -> Shape {
     m.done()
 }
 
+/// A dot of the way somewhere, `src/guide.rs`: a flat stud with a dark rim, so that it is told
+/// from sand and from a road alike, a unit from its middle to its rim.
+fn dot() -> Shape {
+    let mut m = Maker::new("dot");
+    let round = |z: f32, wide: f32| -> Vec<Vec3> { (0..12).map(|k| (way(TAU * k as f32 / 12.0) * wide).at_height(z)).collect() };
+    m.stack(&[round(-0.3, 1.0), round(0.0, 1.0), round(0.08, 0.8)], |ring, _| key('3', if ring == 3 { 8 } else { -12 }));
+    m.done()
+}
+
 fn balloon() -> Shape {
     let mut m = Maker::new("balloon");
     let round = |z: f32, wide: f32| -> Vec<Vec3> { (0..12).map(|k| (way(TAU * k as f32 / 12.0) * wide).at_height(z)).collect() };
@@ -1220,6 +1229,7 @@ fn all() -> Vec<Shape> {
         manhole(),
         arrow("arrow", 'V'),
         arrow("arrow_pale", 'O'),
+        dot(),
     ]
 }
 
