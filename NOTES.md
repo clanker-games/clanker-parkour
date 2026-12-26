@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.6 · 2026-12-26
+
+## Gameplay
+
 - Races can have middle flags. After your first flag, press E, or X on a gamepad, to plant one on the way, up to three, and F for the last as before. Everyone who races has to go by all of them, in any order. Two flags alone are still a race.
 - No ground: run your own race without ever touching the ground, and Tab, or Y on a gamepad, makes that the rule for everyone. Touch the ground and you are back at the start.
 - All fourteen races on the painted lines have one or two middle flags now, up on the route, so running along the ground instead no longer wins. Five of them forbid the ground: Yellow ring, Building site, Park boxes, Flats to the sea and Red trail. Times from before are marked as an old version there.
@@ -30,8 +38,6 @@ v0.3, dated today, and commits nothing. -->
 - New here? The training computer is open before you the first time you come in, with Run and jump picked: one press starts it, and Just play closes it for good. It is only for whoever has nothing kept from before, and friends run on meanwhile.
 - Gold signs at home say where Training and Outfits are, from anywhere in the room. When one is behind you, its name is at the side to turn to. Each is gone once you have used what it is over.
 - The game opens faster on a computer with several cores, since they share the search of the city for everything you can hold on to.
-
-## Fixes
 
 # v0.5 · 2026-12-26
 
