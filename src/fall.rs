@@ -4,7 +4,7 @@
 //! button, pressed in the last third of a second before the feet are down, and the
 //! speed goes on. Harder than that, or with no press, the runner goes limp, tumbles on
 //! as the fall threw them, and is up again in about a second. Water is soft from any
-//! height.
+//! height. One who falls faster than a roll takes is seen to be `lost`.
 //!
 //! A fall is told by how hard it meets the ground and not by where it began, so a
 //! catch, a wall or a bar on the way down makes it a new one, and a slope that goes
@@ -16,7 +16,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{Body, cross, lerp, unit};
-use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, Want};
+use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, WATER, Want};
 
 /// The joints of a body, the left one of two first.
 pub const JOINTS: usize = 13;
@@ -277,6 +277,18 @@ impl Runner {
     pub fn falls_hard(&self, moves: &Moves) -> bool {
         let down = -self.vel.z;
         self.mode == Mode::Air && down > 0.0 && moves.fall_safe > 0.0 && down * down / (2.0 * moves.gravity) > moves.fall_safe
+    }
+
+    /// Whether it falls faster than a roll takes, over ground: from here on only a hold saves it.
+    /// It is so once it has come that far and never before, since one who will fall that far
+    /// may yet catch something.
+    pub(crate) fn is_lost(&self, place: Place<'_>, moves: &Moves) -> bool {
+        let down = -self.vel.z;
+        if !matches!(self.mode, Mode::Air | Mode::Dive { .. }) || down <= 0.0 || moves.fall_safe <= 0.0 || down * down / (2.0 * moves.gravity) <= moves.fall_roll {
+            return false;
+        }
+        // Water is soft from any height, and a raft on it is not.
+        !(place.wet)(self.pos.ground()) || place.solids.floor(self.pos, 400.0).is_some_and(|hit| hit.at.z >= WATER)
     }
 
     /// Over the shoulder and on, the way it went, for one who has just come down.

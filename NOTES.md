@@ -22,6 +22,9 @@ v0.3, dated today, and commits nothing. -->
 - Footsteps are quieter, and the same soft step on stone, wood, grass and metal.
 - Grabbing a ledge is a quiet thud and no longer a click, and pulling yourself up makes no rush of air, from ledge to ledge or over the top.
 - A slide is heard as you go down, with no scrape after it.
+- Fall further than any roll can save, and your runner goes flat in the air with arms and legs flailing. Only grabbing something helps from there, and the hint no longer tells you to roll.
+- A few very long falls used to end on your feet without a scratch. They don't any more.
+- Landing is a soft, low thud on every kind of ground, and a foot on a wall or a hand on a bar no longer clicks.
 
 ## Interface
 

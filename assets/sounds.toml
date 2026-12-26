@@ -21,10 +21,8 @@ flags_up = { preset = "whoosh", pitch = 1.2, stretch = 0.4, energy = -40 }      
 
 flag = { preset = "knock", pitch = 1.1, stretch = 0.5, energy = -32 }              # a pole goes into the ground
 
-land_wood = { preset = "knock", pitch = 0.62, stretch = 0.8, energy = -33, vary = 1.0 }  # both feet on boards, hollow
 fly = { preset = "whoosh", pitch = 1.0, stretch = 0.8, energy = -34, vary = 1.0 }        # let go of a bar at speed
 dive = { preset = "whoosh", pitch = 0.8, stretch = 1.1, energy = -39, vary = 1.0 }       # head first through the air
-tumble = { preset = "body_hit", energy = -27, vary = 1.0 }                               # down hard, all of the body
 
 bird_song_1 = { vary = 0.5 }   # a robin in the wood, the park or by the white houses: a recording
 bird_song_2 = { vary = 0.5 }   # the same
@@ -45,8 +43,11 @@ step_water_4 = { vary = 1.0 }  # the same
 jump_1 = { vary = 1.0 }        # a sole pushes off, and a shirt goes with it
 jump_2 = { vary = 1.0 }        # the same
 jump_3 = { vary = 1.0 }        # the same
-land_soft_1 = { vary = 1.0 }   # down on both feet in grass or sand
-land_soft_2 = { vary = 1.0 }   # the same
+land_1 = { vary = 1.0 }        # down on both feet, on anything but water
+land_2 = { vary = 1.0 }        # the same
+land_heavy = { vary = 1.0 }    # the same, from far up
+tumble = { vary = 1.0 }        # down hard, all of the body
+on_wall = { vary = 1.0 }       # a sole on a wall that is run on
 catch = { vary = 1.0 }         # hands take an edge: a low thud, no slap
 leap = { vary = 1.0 }          # from one hold to the next: a sole off the wall, no air
 splash = { vary = 0.5 }        # into the sea
@@ -56,82 +57,6 @@ slide_in = { vary = 1.0 }      # down on a hip, in cloth
 roll = { vary = 1.0 }          # a back, a shoulder and the feet
 get_up = { vary = 0.5 }        # up off the ground
 under_bar = { vary = 1.0 }     # hands on a pipe, and the body under it
-
-# Both feet down on stone: two soles, not quite together, and the weight behind them.
-[land]
-energy = -34
-vary = 1.0
-
-[[land.layer]]
-kind = "noise"
-filter = "band"
-hz = 640
-q = 0.7
-decay = 0.022
-
-[[land.layer]]
-kind = "noise"
-filter = "band"
-hz = 900
-decay = 0.014
-at = 0.028
-level = 0.6
-
-[[land.layer]]
-kind = "thump"
-hz = [150, 70]
-decay = 0.045
-level = 0.12
-
-# Both feet down on a steel box: a boom inside it.
-[land_metal]
-energy = -31
-vary = 1.0
-
-[[land_metal.layer]]
-kind = "noise"
-filter = "band"
-hz = 800
-decay = 0.014
-
-[[land_metal.layer]]
-kind = "modes"
-hz = 104
-modes = [[1.0, 0.6, 0.2], [1.63, 0.7, 0.17], [2.37, 0.6, 0.13], [3.71, 0.4, 0.09], [5.6, 0.2, 0.05]]
-level = 0.3
-
-# A far fall taken by the feet: the ground answers, and grit after it.
-[land_heavy]
-energy = -27
-vary = 1.0
-
-[[land_heavy.layer]]
-kind = "noise"
-filter = "low"
-hz = [900, 260]
-sweep = 0.06
-decay = 0.055
-
-[[land_heavy.layer]]
-kind = "noise"
-filter = "band"
-hz = 1300
-decay = 0.012
-level = 0.7
-
-[[land_heavy.layer]]
-kind = "thump"
-hz = [130, 52]
-decay = 0.09
-level = 0.16
-
-[[land_heavy.layer]]
-kind = "grains"
-at = 0.05
-over = 0.2
-hz = [1200, 3600]
-count = 12
-level = 0.3
 
 # Hands let go: fingers slide off.
 [let_go]
@@ -146,39 +71,16 @@ sweep = 0.06
 rise = 0.015
 decay = 0.03
 
-# The first foot on a wall: a slap, flat on.
-[on_wall]
-energy = -37
-vary = 1.0
-
-[[on_wall.layer]]
-kind = "noise"
-filter = "band"
-hz = 1150
-q = 0.8
-decay = 0.016
-
-[[on_wall.layer]]
-kind = "thump"
-hz = [200, 110]
-decay = 0.025
-level = 0.07
-
-# Hands close round a steel bar: a smack, and the pipe hums for a moment.
+# Hands close round a steel bar: the pipe hums for a moment, with no smack.
 [grab_bar]
-energy = -33
+energy = -38
 vary = 1.0
-
-[[grab_bar.layer]]
-kind = "noise"
-filter = "band"
-hz = 1400
-decay = 0.01
 
 [[grab_bar.layer]]
 kind = "modes"
 hz = 310
 modes = [[1.0, 0.5, 0.12], [2.32, 0.55, 0.1], [4.25, 0.35, 0.06], [6.63, 0.15, 0.03]]
+attack = 0.008
 level = 0.16
 
 [[grab_bar.layer]]

@@ -1,12 +1,12 @@
 //! How a body is held near the ground: in a slide, rolled up, limp and on its way up
-//! again. [`crate::pose::target`] asks for them, and [`crate::gait`] blends them in and
+//! again, and in a fall that is past saving. [`crate::pose::target`] asks for them, and [`crate::gait`] blends them in and
 //! out like the rest.
 
 use engine::prelude::*;
 
 use crate::fall::{ELBOWS, FEET, HANDS, HEAD, HIPS, KNEES, Limp, SHOULDERS};
 use crate::geom::{cross, lerp, unit};
-use crate::pose::{BALL, Frame, Pose, SHOULDER_DOWN, ease, foot, standing};
+use crate::pose::{BALL, Frame, Pose, SHOULDER_DOWN, SPINE, ease, foot, standing};
 use crate::runner::{Mode, Runner};
 
 const SIDES: [f32; 2] = [-1.0, 1.0];
@@ -25,6 +25,28 @@ fn sliding(shake: f32) -> Pose {
     pose.reach(1, vec3(-1.2, 4.6, 5.6 + shake * 1.5), vec3(-0.2, 1.0, -0.3));
     pose
 }
+
+/// Past saving: flat on the air with the face to the ground, arms and legs out and beating it,
+/// which no fall that can be saved looks like.
+pub(crate) fn lost(time: u32) -> Pose {
+    let mut pose = Pose::trunk(vec3(-2.4, 0.0, LOST_HIGH), 1.5, 0.0, 0.0, 0.0);
+    // The back is hollow, and the head up to see it come.
+    pose.neck = pose.hips + unit(vec3(1.0, 0.0, 0.16)) * SPINE;
+    pose.crown = unit(vec3(0.75, 0.0, 0.7));
+    pose.face = unit(vec3(0.75, 0.0, -0.65));
+    for (side, sign) in SIDES.into_iter().enumerate() {
+        let (beat, sway) = trig::sin_cos(time as f32 * 0.6 + std::f32::consts::PI * side as f32);
+        let shoulder = pose.shoulder(side);
+        pose.reach(side, shoulder + vec3(2.0 + sway * 0.7, sign * 3.8, 1.5 + beat * 1.2), vec3(-0.6, sign * 0.5, -0.5));
+        pose.step(side, pose.hips + vec3(-5.2, sign * (2.9 + sway * 0.4), 1.7 - beat * 1.2), 0.0);
+        pose.feet[side] = unit(vec3(-0.9, 0.3 * sign, 0.35));
+        // Ahead as well, as the knees of one who stands: a body goes limp from here.
+        pose.knees[side] = unit(vec3(0.9, sign * 0.45, -0.7));
+    }
+    pose
+}
+/// How high over where feet would be that is: as low as a body lies as it hits the ground.
+const LOST_HIGH: f32 = 4.4;
 
 /// Rolled up small, about the place it turns round.
 fn ball() -> Pose {
@@ -92,7 +114,10 @@ fn limp(limp: &Limp, frame: &Frame) -> Pose {
         // Where a limb is bent, that way, and else as it is made to.
         let bent = |a: Vec3, b: Vec3, c: Vec3, or: Vec3| {
             let by = b - (a + c) * 0.5;
-            unit(by + or * (0.4 - by.length()).max(0.02))
+            let way = by + or * (0.4 - by.length()).max(0.02);
+            // Square to the limb: one that points along it turns it right over at a touch.
+            let limb = unit(c - a);
+            unit(way - limb * way.dot(limb))
         };
         pose.elbows[side] = bent(shoulders[side], elbows[side], hands[side], fore * -1.0);
         pose.knees[side] = bent(hips[side], knees[side], feet[side], fore);

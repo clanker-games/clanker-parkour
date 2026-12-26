@@ -567,3 +567,26 @@ fn a_way_under_anything_on_the_island_ends_with_room_to_stand() {
     println!("{unders} ways under a bar");
     assert!(unders > 300);
 }
+
+#[test]
+fn past_what_a_roll_takes_the_hints_say_to_reach_and_not_to_roll() {
+    let mut world = World::new(1, Tuning { start: parkour::Start::Street, ..Tuning::default() });
+    world.seats[0].as_mut().expect("a player").runner.pos.z += 150.0;
+    let (mut rolls, mut reaches) = (0, 0);
+    for _ in 0..120 {
+        world.step(&Input::default(), &mut Vec::new());
+        let mut d = DrawList::new();
+        world.draw(&mut d);
+        let text = format!("{d:?}");
+        let runner = &world.seat(0).expect("a player").runner;
+        assert_eq!(text.contains("reach for a ledge"), runner.lost);
+        if runner.lost {
+            reaches += 1;
+            assert!(!text.contains("before you land"), "told to roll where no roll helps");
+        } else if text.contains("before you land: roll") {
+            rolls += 1;
+            assert_eq!(reaches, 0);
+        }
+    }
+    assert!(rolls > 5 && reaches > 5, "{rolls} {reaches}");
+}

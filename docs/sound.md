@@ -47,7 +47,7 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 All are in the public domain, CC0 1.0, and `CREDITS.txt` has where each is from.
 
 - The birds and the gull are from the owner's other games.
-- What was made of filtered noise and heard as raspy or windy is now cut from recordings: steps in grass and water, the jump, landing soft, the splash, the vault, the kick, the slide, the roll, getting up, the way under a bar, the wind and the sea. `scripts/foley.py` has every cut, from which recording and how loud, and makes them anew: `scripts/foley.py vault` makes one. The recordings are from FSD50K, a published set of Freesound's clips with a licence for each, and only those of CC0 were looked at.
+- What was made of filtered noise and heard as raspy or windy is now cut from recordings: steps in grass and water, the jump, landings, the splash, the vault, the kick, a foot on a wall, the slide, the roll, the tumble, getting up, the way under a bar, the wind and the sea. `scripts/foley.py` has every cut, from which recording and how loud, and makes them anew: `scripts/foley.py vault` makes one. The recordings are from FSD50K, a published set of Freesound's clips with a licence for each, and only those of CC0 were looked at.
 - What is heard over and over has a few of it, `step_soft_1` to `_4` say, and `one_of` in `src/sound.rs` picks by where it happened.
 - Freesound, BigSoundBank, Kenney and OpenGameArt ask that no AI or script fetch from them. Take nothing there but by hand.
 
@@ -71,8 +71,10 @@ On 2026-12-25, in the game: "the concrete running sounds bad in game, the grass 
 
 The owner's picks later that day, of six slides and four winds: of the slide "only the drop, then nothing", so `slide_in` and no sound that lasts, and of the wind "silent, but for a long fall". And of the climb: "can we remove the wind noise (or turn it down a lot), for lifting over a ledge?". It has no sound now but the catch before it and the steps after. "Pulling up from a ledge still makes a "wind" noise" was the hop from one ledge to the next, `leap`, which had air made of noise in it: it is now a sole off the wall from a recording, 12 decibels down.
 
+And then: "the drop onto the ground sound is still a "click" noise we changed". A landing on stone, wood or metal, the heavy one, the tumble and a foot on a wall were still of the noise the steps had been, which is at its loudest within 2 ms. So there is one landing for all that is dry, as there is one step, `land_1` and `land_2`, the weight of a body from a recording with nothing left over 600 Hz, 6 decibels under the one on stone. `land_heavy` and `tumble` are the same two and three at once, 4 and 6 decibels down, and `on_wall` is a sole, 11 down. The bar keeps its hum, 5 down, and has no smack before it. `steep` in `tests/sound.rs` measures a click and holds all that a body meets to having none. No one has heard them in the game yet.
+
 ## Open
 
-- **One step for all grounds is "for now"**: steps for stone, wood and metal are to be cut from recordings, not made of noise.
+- **One step for all grounds is "for now"**, and so is one landing: those for stone, wood and metal are to be cut from recordings, not made of noise.
 
 - The engine's menu has one volume for all sound. The radio has its own on the phone.

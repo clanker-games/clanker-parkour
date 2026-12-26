@@ -562,6 +562,8 @@ impl World {
         let town = seat.town();
         let mut hints = Vec::new();
         match seat.runner.mode {
+            // Past what a roll takes, hands are all there is.
+            _ if seat.runner.lost => hints.push(Hint::key("^v<>", "too far to roll: reach for a ledge")),
             Mode::Hang { ledge, .. } => {
                 let up = town.ledges.get(ledge).is_some_and(|ledge| ledge.stand);
                 hints.push(Hint::key(buttons::A, if up { "climb" } else { "hop up" }));
@@ -677,8 +679,11 @@ impl Game for World {
         AssetFile { name: "jump_2.wav", bytes: include_bytes!("../assets/jump_2.wav") },
         AssetFile { name: "jump_3.wav", bytes: include_bytes!("../assets/jump_3.wav") },
         AssetFile { name: "kick.wav", bytes: include_bytes!("../assets/kick.wav") },
-        AssetFile { name: "land_soft_1.wav", bytes: include_bytes!("../assets/land_soft_1.wav") },
-        AssetFile { name: "land_soft_2.wav", bytes: include_bytes!("../assets/land_soft_2.wav") },
+        AssetFile { name: "land_1.wav", bytes: include_bytes!("../assets/land_1.wav") },
+        AssetFile { name: "land_2.wav", bytes: include_bytes!("../assets/land_2.wav") },
+        AssetFile { name: "land_heavy.wav", bytes: include_bytes!("../assets/land_heavy.wav") },
+        AssetFile { name: "on_wall.wav", bytes: include_bytes!("../assets/on_wall.wav") },
+        AssetFile { name: "tumble.wav", bytes: include_bytes!("../assets/tumble.wav") },
         AssetFile { name: "roll.wav", bytes: include_bytes!("../assets/roll.wav") },
         AssetFile { name: "sea.wav", bytes: include_bytes!("../assets/sea.wav") },
         AssetFile { name: "slide_in.wav", bytes: include_bytes!("../assets/slide_in.wav") },

@@ -287,6 +287,76 @@ fn a_landing_costs_by_how_far_the_fall_was() {
     assert!(matches!(off(10.0, Some(6), 2, 0.0).0[..], [Did::Landed { .. }]));
 }
 
+/// Flat on the air is what one is seen to be only where no press helps: never on the way to such a
+/// fall, and never in one that ends well.
+#[test]
+fn one_is_seen_to_be_lost_only_once_no_roll_saves_it() {
+    let yard = blocks(&[]);
+    let moves = &yard.moves;
+    let mut seen = 0;
+    for high in (20..400).step_by(3) {
+        for press in [None, Some(3), Some(8), Some(14)] {
+            for dives in [false, true] {
+                let mut runner = falling(vec3(0.0, 300.0, high as f32), (NORTH * 50.0).at_height(0.0));
+                let (mut lost, mut before) = (false, 0.0_f32);
+                let mut did = Vec::new();
+                for step in 0..400 {
+                    let soon = -runner.vel.z * DT * press.map_or(-1.0, |press: i32| press as f32);
+                    let want = Want { go: NORTH, jump: false, drop: runner.pos.z < soon, sprint: dives && step > 12 };
+                    did = yard.step(&mut runner, want);
+                    if did.iter().any(|did| matches!(did, Did::Landed { .. } | Did::Fell)) {
+                        break;
+                    }
+                    let down = -runner.vel.z;
+                    let fell = down * down / (2.0 * moves.gravity);
+                    assert_eq!(runner.lost, fell > moves.fall_roll, "off {high}, step {step}: it has fallen as from {fell}");
+                    assert!(runner.lost || !lost, "off {high}: lost, and then not");
+                    (lost, before) = (runner.lost, fell);
+                }
+                assert!(before > 0.0 && !runner.lost, "off {high}: still lost on the ground");
+                if lost {
+                    seen += 1;
+                    assert!(did.contains(&Did::Fell), "off {high}, a press {press:?} before: lost, and {did:?}");
+                }
+            }
+        }
+    }
+    assert!(seen > 300, "{seen}");
+}
+
+#[test]
+fn hands_that_catch_something_and_water_below_are_no_lost_fall() {
+    // Lost, and past a wall with an edge to hold.
+    let yard = blocks(&[(vec3(0.0, -20.0, 60.0), vec3(200.0, 40.0, 120.0))]);
+    let mut runner = falling(vec3(0.0, 5.0, 320.0), vec3(0.0, 0.0, -150.0));
+    let (mut lost, mut held) = (false, false);
+    for _ in 0..200 {
+        // At the wall only once its top is overhead, and else they come down on it.
+        let want = if runner.pos.z < 112.0 { go(NORTH) } else { STILL };
+        yard.step(&mut runner, want);
+        lost |= runner.lost;
+        if matches!(runner.mode, Mode::Hang { .. }) {
+            held = true;
+            assert!(!runner.lost);
+            break;
+        }
+    }
+    assert!(lost && held, "lost {lost}, held {held}");
+    // Over water it is no such fall, however far, and over a raft on it it is.
+    let mut solids = Solids::new();
+    solids.add_block(vec3(0.0, 0.0, -21.0), vec3(1200.0, 900.0, 10.0), 0.0);
+    solids.add_block(vec3(500.0, 0.0, -4.0), vec3(40.0, 40.0, 8.0), 0.0);
+    let yard = Yard::with(solids);
+    for (x, falls) in [(450.0, false), (500.0, true), (300.0, true)] {
+        let mut runner = falling(vec3(x, 0.0, 250.0), Vec3::ZERO);
+        let lost = (0..200).filter(|_| {
+            yard.step(&mut runner, STILL);
+            runner.lost
+        });
+        assert_eq!(lost.count() > 0, falls, "at {x}");
+    }
+}
+
 #[test]
 fn water_is_soft_from_any_height() {
     // In the yard it is water past x = 400, and its bed is as deep as the sea's.
@@ -477,4 +547,22 @@ fn a_fall_of_0_in_the_tuning_takes_the_falls_out() {
     let mut runner = falling(vec3(0.0, 0.0, 250.0), Vec3::ZERO);
     let did = yard.hold(&mut runner, STILL, 200);
     assert!(matches!(did[..], [Did::Landed { .. }]), "{did:?}");
+}
+
+#[test]
+fn no_fall_past_saving_ends_well_from_any_height() {
+    let yard = blocks(&[]);
+    // By a tenth of a unit, since what a step ends in depends on how deep it goes.
+    for tenth in 1160..4000 {
+        let mut runner = falling(vec3(0.0, 300.0, tenth as f32 * 0.1), (NORTH * 50.0).at_height(0.0));
+        for _ in 0..400 {
+            let did = yard.step(&mut runner, go(NORTH));
+            assert!(runner.pos.z > -0.01, "off {tenth} tenths: into the ground, {}", runner.pos.z);
+            if !did.is_empty() {
+                assert!(did.contains(&Did::Fell), "off {tenth} tenths: {did:?}");
+                break;
+            }
+        }
+        assert!(runner.mode != Mode::Air, "off {tenth} tenths: it never came down");
+    }
 }

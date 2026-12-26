@@ -77,8 +77,15 @@ SOUNDS = {
     "jump_1": (-42, [piece(170505, 2.49, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.04, 90, 2000, 0.03, 0.15)]),
     "jump_2": (-42, [piece(170505, 1.69, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.05, 90, 2000, 0.03, 0.15, 0.93)]),
     "jump_3": (-42, [piece(170501, 1.67, 0.16, 1.0, 0.0, 80, 2600), piece(389170, 0.12, 0.34, 0.4, 0.04, 90, 2000, 0.03, 0.15, 1.08)]),
-    "land_soft_1": (-38, [piece(346692, 0.46, 0.30, 1.0, 0.0, 130, 2500, 0.004, 0.12), *grass(8.44, 0.40, 1.71, 0.35)]),
-    "land_soft_2": (-38, [piece(346695, 0.60, 0.30, 1.0, 0.0, 130, 2500, 0.004, 0.12), *grass(1.74, 0.26, 2.36, 0.35)]),
+    # Down on both feet, on anything dry: the weight of a body, low, and no slap of a sole.
+    "land_1": (-42, [piece(346692, 0.46, 0.28, 1.0, 0.0, 110, 600, 0.014, 0.17)]),
+    "land_2": (-42, [piece(346695, 0.60, 0.28, 1.0, 0.0, 110, 600, 0.014, 0.17)]),
+    # The same from far up: two of them, one after the other, and deeper.
+    "land_heavy": (-37, [piece(346692, 0.46, 0.34, 1.0, 0.0, 80, 600, 0.014, 0.2, 0.8), piece(346695, 0.60, 0.30, 0.6, 0.05, 90, 600, 0.014, 0.2, 0.9)]),
+    # All of a body down hard: a hip, a shoulder, and what comes after.
+    "tumble": (-37, [piece(346694, 0.46, 0.34, 1.0, 0.0, 90, 800, 0.014, 0.2, 0.85), piece(346692, 0.46, 0.30, 0.6, 0.13, 90, 700, 0.014, 0.2), piece(346695, 0.60, 0.28, 0.35, 0.3, 90, 600, 0.014, 0.18)]),
+    # A sole that meets a wall.
+    "on_wall": (-48, [piece(170505, 1.69, 0.16, 1.0, 0.0, 110, 700, 0.01, 0.1)]),
     # Hands take an edge: the weight that comes on them, low and with no slap in it.
     "catch": (-50, [piece(346694, 0.46, 0.26, 1.0, 0.0, 140, 500, 0.012, 0.17)]),
     # From one hold to the next: a sole pushes off the wall, with no air in it.

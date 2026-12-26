@@ -288,6 +288,10 @@ pub struct Runner {
     /// How much faster than a run it goes, from 0 to 1 at a full sprint, for the camera.
     #[serde(default)]
     pub rush: f32,
+    /// Whether it has fallen so far that no roll saves it, which is only shown: hands and feet
+    /// that find something on the way still do.
+    #[serde(default)]
+    pub lost: bool,
     /// The body of one who is down, as it lies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limp: Option<Box<Limp>>,
@@ -401,6 +405,7 @@ impl Runner {
             under_kept: 0,
             low: 0.0,
             rush: 0.0,
+            lost: false,
             limp: None,
         }
     }
@@ -503,6 +508,7 @@ impl Runner {
         if self.low < 0.01 {
             self.low = 0.0;
         }
+        self.lost = self.is_lost(place, moves);
         let over = self.vel.ground().length() - moves.run_speed;
         let rush = (over / (moves.sprint_speed - moves.run_speed).max(1.0)).clamp(0.0, 1.0);
         self.rush += (rush - self.rush) * 0.07;
@@ -665,7 +671,9 @@ impl Runner {
         self.carry(came);
         let going = self.going(came);
         self.face(self.wall.unwrap_or(want.go), 0.12);
-        if self.vel.z <= 0.0 && self.land(place, moves, want, before, falls, did) {
+        // One who came down fast enough to be pushed out of the ground goes up by a rounding
+        // error, and has landed all the same.
+        if self.vel.z <= 0.01 && self.land(place, moves, want, before, falls, did) {
             return;
         }
         if self.under_kept > 0 && self.under(place, moves, want, going, did) {

@@ -58,7 +58,8 @@ impl Pale {
             }
             (_, limp) => *limp = None,
         }
-        if let Some(runner) = self.runner(track, step, place) {
+        if let Some(mut runner) = self.runner(track, step, place) {
+            runner.lost = runner.is_lost(place, moves);
             self.gait.step(&runner, place);
         }
     }

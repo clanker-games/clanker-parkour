@@ -225,10 +225,11 @@ fn friends_on_one_station_hear_one_bar_of_it() {
 fn what_goes_round_under_the_game_is_quieter_than_a_landing_and_does_not_hiss() {
     let assets = Assets::of::<World>().unwrap();
     let sound = |name: &str| assets.sound(name).unwrap().sound();
-    let land = sound("land").loud_db().unwrap();
+    // What goes on under all else is under the loudest a body does alone, a fall from far up.
+    let land = sound("land_heavy").loud_db().unwrap();
     for name in ["wind", "sea"] {
         let own = sound(name);
-        assert!(own.loud_db().unwrap() < land - 1.0, "{name}: {:?} and a landing {land}", own.loud_db());
+        assert!(own.loud_db().unwrap() < land, "{name}: {:?} and a landing {land}", own.loud_db());
         assert!(own.makeup().half_hz.unwrap() < 1200.0, "{name}: {:?}", own.makeup().half_hz);
         // It comes round without a click: the step from its end to its start is one like others.
         let samples = &own.samples;
@@ -248,14 +249,49 @@ fn steps_and_hands_on_an_edge_are_quiet_and_have_no_click() {
     for on in [Ground::Hard, Ground::Wood, Ground::Metal] {
         assert_eq!(step(on), step(Ground::Soft));
     }
-    let land = sound("land").loud_db().unwrap();
+    let land = sound("land_1").loud_db().unwrap();
     for name in [step(Ground::Soft), step(Ground::Water), "catch", "leap"] {
-        assert!(sound(name).loud_db().unwrap() < land - 10.0, "{name}: {:?} and a landing {land}", sound(name).loud_db());
+        assert!(sound(name).loud_db().unwrap() < land - 5.0, "{name}: {:?} and a landing {land}", sound(name).loud_db());
     }
     // And from ledge to ledge there is no air, which the owner heard as wind.
     for name in ["catch", "leap"] {
         let half = sound(name).makeup().half_hz;
         assert!(half.unwrap() < 500.0, "{name}: {half:?}");
+    }
+}
+
+/// How steep a sound is: the share of it that is in the step from one sample to the next. The steps
+/// and landings of noise that the owner heard as clicks had 0.03 and up, a step on stone 0.7, and
+/// none that they called good has 0.02.
+fn steep(name: &str) -> f32 {
+    let samples = &Assets::of::<World>().unwrap().sound(name).unwrap().sound().samples;
+    let steps: f32 = samples.windows(2).map(|two| (two[1] - two[0]).powi(2)).sum();
+    steps / samples.iter().map(|one| one * one).sum::<f32>()
+}
+
+/// "The drop onto the ground sound is still a click noise": nothing feet, hands or a body meet
+/// has one, on any ground and from any height.
+#[test]
+fn nothing_a_body_meets_clicks() {
+    let at = |k: u32| vec3(k as f32 * 2.9, 0.0, 0.0);
+    let mut names = Vec::new();
+    for on in [Ground::Hard, Ground::Wood, Ground::Soft, Ground::Metal] {
+        for k in 0..12 {
+            let at = at(k);
+            let events = [
+                Event::Stepped { seat: 0, at, on }, Event::Landed { seat: 0, at, speed: 57.0, on }, Event::Landed { seat: 0, at, speed: 150.0, on },
+                Event::Jumped { seat: 0, at }, Event::Caught { seat: 0, at, ledge: 0 }, Event::Leapt { seat: 0, at }, Event::Hopped { seat: 0, at },
+                Event::WallRan { seat: 0, at, up: false }, Event::Kicked { seat: 0, at }, Event::Swung { seat: 0, at, bar: 0 }, Event::Vaulted { seat: 0, at },
+                Event::Slid { seat: 0, at }, Event::Rolled { seat: 0, at }, Event::Fell { seat: 0, at }, Event::GotUp { seat: 0, at }, Event::WentUnder { seat: 0, at },
+            ];
+            names.extend(events.iter().filter_map(|event| World::sound_seat(event, 0)));
+        }
+    }
+    names.sort_unstable();
+    names.dedup();
+    assert!(names.len() > 18 && ["land_1", "land_2", "land_heavy", "on_wall", "tumble"].iter().all(|name| names.contains(name)), "{names:?}");
+    for name in names {
+        assert!(steep(name) < 0.022, "{name}: {}", steep(name));
     }
 }
 

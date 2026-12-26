@@ -6,6 +6,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::geom::{cross, unit};
 use crate::pose::{self, FOOT, Frame, Pose, ease};
 use crate::runner::{Mode, Place, Runner, wrapped};
 
@@ -37,11 +38,14 @@ enum Kind {
     Dive,
     Crawl,
     Under,
+    /// In the air, and past saving.
+    Lost,
 }
 
 impl Kind {
-    fn of(mode: &Mode) -> Kind {
-        match mode {
+    fn of(runner: &Runner) -> Kind {
+        match runner.mode {
+            _ if runner.lost => Kind::Lost,
             Mode::Ground => Kind::Ground,
             Mode::Air => Kind::Air,
             Mode::Hang { .. } => Kind::Hang,
@@ -64,6 +68,10 @@ impl Kind {
         match self {
             // Laid out flat, there is the furthest to go.
             Kind::Roll if from == Kind::Dive => 9.0,
+            // Flat as it comes down, and flat a while as it lies there.
+            Kind::Down if from == Kind::Lost => 12.0,
+            // There is little left of such a fall to show it in.
+            Kind::Lost => 5.0,
             Kind::Vault | Kind::Hang | Kind::Roll | Kind::Down => 5.0,
             Kind::Way | Kind::Wall | Kind::Under => 6.0,
             Kind::Ground | Kind::Air | Kind::Slide | Kind::Dive | Kind::Crawl => 8.0,
@@ -113,6 +121,37 @@ pub struct Gait {
     coming: [bool; 2],
 }
 
+/// Keeps a body that goes limp over the ground on its way there: head and hips, and then hands
+/// and feet.
+fn lies_over(pose: &mut Pose, place: Place<'_>, frame: &Frame) {
+    const THICK: f32 = 1.5;
+    let short = |p: Vec3| {
+        let at = frame.place(p);
+        let floor = place.solids.floor(at + vec3(0.0, 0.0, 6.0), 6.0 + THICK);
+        floor.map_or(0.0, |floor| (floor.at.z + THICK - at.z).max(0.0))
+    };
+    pose.hips.z += short(pose.hips);
+    pose.neck.z += short(pose.neck).max(short(pose.neck + pose.crown * 2.0));
+    crate::pose_dive::stays_over(pose, place, frame, 6.0);
+}
+
+/// Where a knee points that pointed `from` and is to point `to`: it goes round the leg, and no
+/// further than it can in a step, where half way between two opposite ways is none.
+fn round_the_leg(from: Vec3, to: Vec3, leg: Vec3) -> Vec3 {
+    const MOST: f32 = 0.55;
+    let leg = unit(leg);
+    let square = |way: Vec3| way - leg * way.dot(leg);
+    let (from, to) = (square(from), square(to));
+    if from.length() < 0.05 || to.length() < 0.05 {
+        return if to.length() < 0.05 { from } else { to };
+    }
+    let (from, to) = (unit(from), unit(to));
+    let aside = cross(leg, from);
+    let turn = vec2(to.dot(from), to.dot(aside)).angle();
+    let (sin, cos) = trig::sin_cos(turn.clamp(-MOST, MOST));
+    from * cos + aside * sin
+}
+
 impl Gait {
     pub fn new(runner: &Runner, place: Place<'_>) -> Gait {
         let shown = pose::standing(0.0);
@@ -124,7 +163,7 @@ impl Gait {
             bank: 0.0,
             time: 0.0,
             since: 0,
-            kind: Kind::of(&runner.mode),
+            kind: Kind::of(runner),
             at: runner.shown(),
             shown,
             from: None,
@@ -173,7 +212,7 @@ impl Gait {
         let was = Frame { at: self.at, ..before };
         self.at = runner.shown();
         let were = [0, 1].map(|side| was.place(self.shown.ankles[side] + self.shown.feet[side] * FOOT));
-        let kind = Kind::of(&runner.mode);
+        let kind = Kind::of(runner);
         let turned = wrapped(runner.heading - self.facing);
         self.facing = wrapped(self.facing + turned.clamp(-TURN, TURN));
         self.time = (self.time + DT) % 3600.0;
@@ -202,6 +241,12 @@ impl Gait {
         if let Some(from) = &self.from {
             let share = ease(0.0, 1.0, self.left);
             pose = pose.with(from, |a, b| a + b * share);
+            if matches!(self.kind, Kind::Down | Kind::Rise) {
+                lies_over(&mut pose, place, &frame);
+                for side in 0..2 {
+                    pose.knees[side] = round_the_leg(shown.knees[side], pose.knees[side], pose.ankles[side] - pose.hips);
+                }
+            }
         }
         self.feet(&mut pose, down, &frame, place, were);
         self.shown = pose.fine();
@@ -244,13 +289,13 @@ impl Gait {
 
     /// Another move has begun.
     fn changes(&mut self, runner: &Runner, kind: Kind) {
-        let landed = kind == Kind::Ground && matches!(self.kind, Kind::Air | Kind::Vault);
+        let landed = kind == Kind::Ground && matches!(self.kind, Kind::Air | Kind::Vault | Kind::Lost);
         if landed {
             if self.speed > 8.0 {
                 // The leg that went first comes down first.
                 self.phase = if self.lead() == 0 { 0.02 } else { 0.52 };
             }
-            if self.kind == Kind::Air {
+            if self.kind != Kind::Vault {
                 self.dipping += (self.fell * 0.75).min(105.0);
             }
         }

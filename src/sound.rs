@@ -91,7 +91,7 @@ fn one_of(sounds: &[&'static str], at: Vec3) -> &'static str {
 
 const STEPS_SOFT: [&str; 4] = ["step_soft_1", "step_soft_2", "step_soft_3", "step_soft_4"];
 const STEPS_WATER: [&str; 4] = ["step_water_1", "step_water_2", "step_water_3", "step_water_4"];
-const LANDS_SOFT: [&str; 2] = ["land_soft_1", "land_soft_2"];
+const LANDS: [&str; 2] = ["land_1", "land_2"];
 const JUMPS: [&str; 3] = ["jump_1", "jump_2", "jump_3"];
 
 /// The sound of an event for seat `seat`. What a body does all hear, from where it is; what one
@@ -103,12 +103,8 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::Stepped { on, at, .. } => Some(one_of(if on == Ground::Water { &STEPS_WATER } else { &STEPS_SOFT }, at)),
         Event::Landed { on: Ground::Water, .. } => Some("splash"),
         Event::Landed { speed, .. } if speed > HEAVY => Some("land_heavy"),
-        Event::Landed { on, at, .. } => Some(match on {
-            Ground::Wood => "land_wood",
-            Ground::Soft => one_of(&LANDS_SOFT, at),
-            Ground::Metal => "land_metal",
-            _ => "land",
-        }),
+        // And one landing.
+        Event::Landed { at, .. } => Some(one_of(&LANDS, at)),
         Event::Jumped { at, .. } => Some(one_of(&JUMPS, at)),
         Event::Caught { .. } => Some("catch"),
         // The feet that come down after it are enough: the owner wants none of its own.

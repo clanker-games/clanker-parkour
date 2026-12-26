@@ -103,18 +103,22 @@ fn shooting(hands: [Vec3; 2], under: f32) -> Pose {
     pose
 }
 
+/// Hands and feet that are no more than `deep` in what is there come to it and not through it.
+pub(crate) fn stays_over(pose: &mut Pose, place: Place<'_>, frame: &Frame, deep: f32) {
+    for p in pose.hands.iter_mut().chain(&mut pose.ankles) {
+        let at = frame.place(*p);
+        if let Some(floor) = place.solids.floor(at + vec3(0.0, 0.0, deep), deep + 0.5) {
+            p.z += (floor.at.z + 0.5 - at.z).max(0.0);
+        }
+    }
+}
+
 /// How one who goes through something is held, in the level frame it is drawn in.
 pub(crate) fn target(runner: &Runner, place: Place<'_>, frame: &Frame) -> Pose {
     match runner.mode {
         Mode::Dive { step, .. } => {
             let mut pose = diving(runner.vel.ground().length(), runner.vel.z, 160.0, step);
-            // Hands and feet come to what is there and not through it.
-            for p in pose.hands.iter_mut().chain(&mut pose.ankles) {
-                let at = frame.place(*p);
-                if let Some(floor) = place.solids.floor(at + vec3(0.0, 0.0, 3.5), 4.0) {
-                    p.z += (floor.at.z + 0.5 - at.z).max(0.0);
-                }
-            }
+            stays_over(&mut pose, place, frame, 3.5);
             pose
         }
         Mode::Crawl { .. } => crawling(runner.stride),

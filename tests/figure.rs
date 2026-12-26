@@ -159,6 +159,10 @@ fn a_body_that_slides_rolls_or_falls_is_drawn_whole_and_over_the_ground() {
         (90.0, "up:56 up+drop:6 up:70", "roll"),
         (90.0, "up:62 wait:20 up:120", "down"),
         (150.0, "wait:200 up:20", "down"),
+        // Flat on the air first, from the least height for it and from the most.
+        (118.0, "up:56 up:120", "down"),
+        (128.0, "up:60 wait:20 up:120", "down"),
+        (260.0, "wait:200 up:20", "down"),
         (0.0, "up:60 up+a:3 up:7 up+sprint:3 up:16 up+drop:4 up:60", "dive"),
         (0.0, "up:60 up+a:3 up:7 up+sprint:3 up:120", "dive"),
     ] {

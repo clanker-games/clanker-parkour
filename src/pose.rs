@@ -642,6 +642,7 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
         Some(hit.share * 5.5)
     };
     match runner.mode {
+        _ if runner.lost => (pose_low::lost(gait.since), air),
         Mode::Ground => {
             let moves = ease(3.0, 15.0, gait.speed);
             let stood = standing(gait.time);
