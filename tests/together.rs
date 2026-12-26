@@ -461,7 +461,7 @@ fn four_and_eight_friends_play_tag_on_one_world() {
 /// What a seat has at home: an outfit like no other's but for the top, which has the color of
 /// the last one's, and two places learnt.
 fn at_their_home(seat: u32) -> Kept {
-    let look = Look { shoes: 1 + seat as u8, hat: 1 + seat as u8, top: 4, top_color: [6, 6, 9, 9][seat as usize], ..FIRST[0] };
+    let look = Look { shoes: 1 + seat as u8, hat: 1 + seat as u8, top: 4, top_color: [6, 6, 9, 9][seat as usize], run: seat as u8 % 2, ..FIRST[0] };
     Kept { look, learnt: drill::names(0b11 << (2 * seat)), radio: KeptRadio::default() }
 }
 

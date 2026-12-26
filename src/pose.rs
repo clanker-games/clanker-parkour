@@ -331,10 +331,116 @@ fn through(keys: &[[f32; 4]], ends: [[f32; 3]; 2], at: f32) -> [f32; 3] {
     })
 }
 
+/// How one runs, which each player chooses at the mirror. It is only seen: steps are as long,
+/// as many and as far off the ground's in both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// Feet under their own hips, elbows clear of the ribs, arms straight ahead and back, and a
+    /// trunk that hardly turns.
+    #[default]
+    Athletic,
+    /// Feet nearly on one line, elbows in, hands to the middle of the chest, and hips and
+    /// shoulders that turn against each other.
+    Light,
+}
+
+/// What a [`Style`] is made of. Three numbers are for a walk, a run and what a sprint adds or
+/// has, and angles are in radians.
+struct Carriage {
+    /// How far each foot is out from the middle, and its toes turned out.
+    feet: [f32; 2],
+    toes: f32,
+    /// How far hips turn after the leg that goes ahead, and shoulders against them.
+    hips_turn: [f32; 2],
+    chest_turn: [f32; 3],
+    /// How far the hip of the leg in the air is over the other, and hips go aside over the
+    /// foot that is down, and how much of that the shoulders take back.
+    hips_tilt: f32,
+    sway: [f32; 2],
+    against: f32,
+    /// How high hips are, and how far they go up and down.
+    hips: [f32; 3],
+    bob: [f32; 3],
+    lean: [f32; 3],
+    /// How far an upper arm goes each way, and how far back from hanging its middle is.
+    swing: [f32; 3],
+    back: [f32; 3],
+    /// How far an elbow is off the ribs, and how much further on its way back.
+    elbow: [f32; 3],
+    elbow_back: f32,
+    /// How far it is bent, how much more ahead than behind, and how much less half way.
+    bent: [f32; 3],
+    bent_ahead: [f32; 2],
+    opens: f32,
+    /// How far a forearm is turned in from the way its elbow is out, always and as it goes
+    /// ahead.
+    over: [f32; 2],
+    over_ahead: [f32; 3],
+    /// Where the ankle of a foot on its way is at a run, ahead and up, as the heel comes up, as it
+    /// goes by the other leg, and with the knee at its highest.
+    through: [[f32; 2]; 3],
+}
+
+const LIGHT: Carriage = Carriage {
+    feet: [0.95, 0.55],
+    toes: 0.0,
+    hips_turn: [0.1, 0.2],
+    chest_turn: [0.12, 0.34, 0.1],
+    hips_tilt: 0.07,
+    sway: [0.35, 0.15],
+    against: 0.12,
+    hips: [7.15, 6.95, 0.05],
+    bob: [-0.14, 0.42, 0.32],
+    lean: [0.05, 0.2, 0.16],
+    swing: [0.4, 0.92, 0.33],
+    back: [0.0, 0.12, -0.05],
+    elbow: [0.16, 0.16, 0.0],
+    elbow_back: 0.06,
+    bent: [0.45, 1.6, 0.1],
+    bent_ahead: [0.15, 0.4],
+    opens: 0.0,
+    over: [0.1, 0.1],
+    over_ahead: [0.0, 0.45, -0.2475],
+    through: [[-4.5, 4.3], [-1.5, 4.7], [1.7, 4.1]],
+};
+
+const ATHLETIC: Carriage = Carriage {
+    feet: [1.15, 1.0],
+    toes: 0.1,
+    hips_turn: [0.05, 0.08],
+    chest_turn: [0.07, 0.15, 0.03],
+    hips_tilt: 0.0,
+    sway: [0.25, 0.12],
+    against: 0.0,
+    hips: [7.1, 6.85, 0.05],
+    bob: [-0.12, 0.34, 0.28],
+    lean: [0.05, 0.19, 0.15],
+    swing: [0.42, 0.95, 0.27],
+    back: [0.0, 0.1, -0.05],
+    elbow: [0.22, 0.33, 0.0],
+    elbow_back: 0.08,
+    bent: [0.45, 1.66, 0.04],
+    bent_ahead: [0.12, 0.12],
+    opens: 0.16,
+    over: [0.18, 0.44],
+    over_ahead: [0.0, 0.1, 0.0],
+    through: [[-4.3, 4.2], [-1.1, 4.9], [2.1, 4.4]],
+};
+
+impl Style {
+    fn carriage(self) -> &'static Carriage {
+        match self {
+            Style::Athletic => &ATHLETIC,
+            Style::Light => &LIGHT,
+        }
+    }
+}
+
 /// Where the ankle of a foot is that has gone `at` of its own cycle, ahead and up, and
 /// how far its toes point down. While it is down its ball stays where it is and the body
 /// goes over it: heel up last, off the toes.
-fn footfall(at: f32, speed: f32) -> [f32; 3] {
+fn footfall(own: &Carriage, at: f32, speed: f32) -> [f32; 3] {
     let run = ease(12.0, 44.0, speed);
     let fast = sprint(speed);
     let down = down_for(speed);
@@ -355,11 +461,12 @@ fn footfall(at: f32, speed: f32) -> [f32; 3] {
     // Heel up behind, knee through, shin out and the foot going back again as it lands.
     // At a sprint the heel is up at the seat, the knee over the hip and the shin far out.
     let key = |walks: f32, runs: f32, sprints: f32| mix(mix(walks, runs, run), sprints, fast);
+    let [heel, by, knee] = own.through;
     let keys = [
         [0.0, off[0], off[1], off[2]],
-        [0.24, key(-2.4, -4.5, -4.7), key(2.3, 4.3, 5.0), key(0.75, 1.35, 1.6)],
-        [0.46, key(0.2, -1.5, -0.6), key(1.7, 4.7, 5.3), key(0.25, 0.9, 0.9)],
-        [0.66, key(2.0, 1.7, 2.8), key(1.4, 4.1, 4.7), key(-0.05, 0.3, 0.3)],
+        [0.24, key(-2.4, heel[0], -4.7), key(2.3, heel[1], 5.0), key(0.75, 1.35, 1.6)],
+        [0.46, key(0.2, by[0], -0.6), key(1.7, by[1], 5.3), key(0.25, 0.9, 0.9)],
+        [0.66, key(2.0, knee[0], 2.8), key(1.4, knee[1], 4.7), key(-0.05, 0.3, 0.3)],
         [0.86, key(3.0, 4.0, 4.8), key(1.3, 2.3, 2.7), key(-0.25, -0.15, 0.05)],
         [1.0, on[0], on[1], on[2]],
     ];
@@ -369,31 +476,40 @@ fn footfall(at: f32, speed: f32) -> [f32; 3] {
 
 /// Going at `speed`, `phase` through the cycle. `drive` is the lean of one who gathers
 /// speed or stops, and `bank` of one who turns, in radians.
-pub fn going(speed: f32, phase: f32, drive: f32, bank: f32) -> Pose {
+pub fn going(style: Style, speed: f32, phase: f32, drive: f32, bank: f32) -> Pose {
     use std::f32::consts::TAU;
     let run = ease(12.0, 44.0, speed);
     let fast = sprint(speed);
     let down = down_for(speed);
+    let own = style.carriage();
     let wave = |at: f32| trig::sin_cos(TAU * at).1;
+    // Of a walk's and a run's, and with what a sprint adds.
+    let of = |[walks, runs]: [f32; 2]| mix(walks, runs, run);
+    let all = |[walks, runs, more]: [f32; 3]| mix(walks, runs, run) + more * fast;
     // Lowest as a foot is under the body at a run and highest between steps, and the
     // other way about at a walk.
-    let bob = wave(2.0 * (phase - down * 0.48)) * mix(mix(-0.14, 0.42, run), 0.32, fast);
-    let sway = wave(phase - down * 0.5) * mix(0.35, 0.15, run);
-    let hips = vec3(-0.35 * drive, -sway + bank * 1.5, mix(7.15, 6.95, run) + 0.05 * fast - bob);
+    let bob = wave(2.0 * (phase - down * 0.48)) * mix(of([own.bob[0], own.bob[1]]), own.bob[2], fast);
+    let sway = wave(phase - down * 0.5) * of(own.sway);
+    let hips = vec3(-0.35 * drive, -sway + bank * 1.5, all(own.hips) - bob);
     // Hips turn after the leg that goes ahead, and shoulders against them.
     let leads = wave(phase + 0.09);
-    let lean = mix(0.05, 0.2, run) + 0.16 * fast + drive;
-    let mut pose = Pose::trunk(hips, lean, bank + sway * 0.12, leads * mix(0.1, 0.2, run), -leads * (mix(0.12, 0.34, run) + 0.1 * fast));
-    pose.hip_right.z += wave(phase - down * 0.5) * 0.07;
+    let lean = all(own.lean) + drive;
+    let mut pose = Pose::trunk(hips, lean, bank + sway * own.against, leads * of(own.hips_turn), -leads * all(own.chest_turn));
+    pose.hip_right.z += wave(phase - down * 0.5) * own.hips_tilt;
     for side in 0..2 {
-        let [x, z, pitch] = footfall(own_phase(phase, side), speed);
-        pose.step(side, vec3(x, SIDES[side] * mix(0.95, 0.55, run) + bank * 0.8, z), pitch);
+        let sign = SIDES[side];
+        let [x, z, pitch] = footfall(own, own_phase(phase, side), speed);
+        pose.step(side, vec3(x, sign * of(own.feet) + bank * 0.8, z), pitch);
+        let (sin, cos) = trig::sin_cos(own.toes * sign);
+        let foot = pose.feet[side];
+        pose.feet[side] = vec3(foot.x * cos, foot.x * sin, foot.z);
         // An arm goes with the leg of the other side, its elbow bent.
         let ahead = -SIDES[1 - side] * leads;
         // At a sprint the hands go from the hip to the chin.
-        let raised = ahead * (mix(0.4, 0.92, run) + 0.33 * fast) - mix(0.0, 0.12, run) - lean * 0.6 + 0.05 * fast;
-        let bent = mix(0.45, 1.6, run) + 0.1 * fast + ahead * mix(0.15, 0.4, run);
-        pose.arm(side, raised, 0.16 - ahead * 0.06, bent, ahead.max(0.0) * 0.45 * (run - 0.55 * fast) + 0.1);
+        let raised = ahead * all(own.swing) - all(own.back) - lean * 0.6;
+        let bent = all(own.bent) + ahead * of(own.bent_ahead) - own.opens * run * (1.0 - ahead * ahead);
+        let over = of(own.over) + ahead.max(0.0) * all(own.over_ahead);
+        pose.arm(side, raised, all(own.elbow) - ahead * own.elbow_back, bent, over);
     }
     pose
 }
@@ -578,9 +694,9 @@ fn up_wall(phase: f32, wall: f32) -> Pose {
 }
 
 /// Along a wall that is on the side `near` is of, in a frame that leans away from it.
-fn along_wall(speed: f32, phase: f32, near: usize) -> Pose {
+fn along_wall(style: Style, speed: f32, phase: f32, near: usize) -> Pose {
     let sign = SIDES[near];
-    let mut pose = going(speed, phase, 0.0, 0.0);
+    let mut pose = going(style, speed, phase, 0.0, 0.0);
     for side in 0..2 {
         pose.ankles[side].y += sign * 0.8;
         pose.feet[side].y += sign * 0.25;
@@ -649,7 +765,7 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
             if moves == 0.0 {
                 return (stood, [true; 2]);
             }
-            let goes = going(gait.speed, gait.phase, gait.drive, gait.bank);
+            let goes = going(gait.style, gait.speed, gait.phase, gait.drive, gait.bank);
             let down = if moves < 0.4 {
                 [true; 2]
             } else {
@@ -709,7 +825,7 @@ pub fn target(runner: &Runner, place: Place<'_>, gait: &Gait, frame: &Frame) -> 
         Mode::Wall { out, .. } => {
             let tipped = Frame { at: frame.at - (out * 1.7).at_height(0.0), ..*frame }.tipped(out, 0.42);
             let near = usize::from(out.dot(ahead.perpendicular()) < 0.0);
-            (along_wall(runner.vel.length(), gait.phase, near).seen_from(&tipped, frame), air)
+            (along_wall(gait.style, runner.vel.length(), gait.phase, near).seen_from(&tipped, frame), air)
         }
         Mode::Swing { bar, along, side, angle, speed } => {
             let Some(bar) = place.ledges.bar(bar) else {

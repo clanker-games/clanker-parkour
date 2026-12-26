@@ -7,7 +7,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{cross, unit};
-use crate::pose::{self, FOOT, Frame, Pose, ease};
+use crate::pose::{self, FOOT, Frame, Pose, Style, ease};
 use crate::runner::{Mode, Place, Runner, wrapped};
 
 /// How far a body turns in a step to face where the runner does, in radians.
@@ -84,6 +84,9 @@ impl Kind {
 /// How a body is held now, and what it takes to go on from there.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Gait {
+    /// How it runs, which whoever has it sets before a step.
+    #[serde(default)]
+    pub style: Style,
     /// The way the body faces: the runner's own, or on its way there.
     pub facing: f32,
     /// How fast it goes over the ground, a little smoothed, and how far through a cycle
@@ -156,6 +159,7 @@ impl Gait {
     pub fn new(runner: &Runner, place: Place<'_>) -> Gait {
         let shown = pose::standing(0.0);
         let mut gait = Gait {
+            style: Style::default(),
             facing: runner.heading,
             speed: 0.0,
             phase: 0.12,

@@ -559,6 +559,7 @@ impl World {
             if let Some((_, turn)) = menu::before_the_mirror(player).filter(|_| other == index) {
                 let (mut runner, mut gait) = (player.runner.clone(), player.gait.clone());
                 (runner.heading, gait.facing) = (turn, turn);
+                gait.shown = menu::held_before_the_mirror(player, &gait.shown);
                 figure::draw(d, &runner, &gait, &player.look, other, true);
                 continue;
             }
@@ -843,6 +844,7 @@ impl Game for World {
             seat.races(index, want, &self.tuning.moves, &mut self.races, self.tick, events);
             seat.drills(index, &went, events);
             let foot = seat.gait.foot();
+            seat.gait.style = seat.look.style();
             seat.gait.step(&seat.runner, seat.place());
             // Friends hear no one they do not see, and a landing is heard as one.
             let landed = went.iter().any(|did| matches!(did, Did::Landed { .. }));

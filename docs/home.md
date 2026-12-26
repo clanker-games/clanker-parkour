@@ -29,6 +29,7 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
 | Hats | none and 5, in 12 colors |
 | Hair | 6, in 8 colors |
 | Skin | 6 |
+| Run | 2, below |
 
 - Everything goes with everything. The eight of `FIRST` are what each seat begins in, the first four of them the friends as they were.
 - **No two friends who are in have a top of one color**, so that they can be told apart from across the island. A color a friend has on is crossed out, and one who comes in with it is given the next free one.
@@ -39,6 +40,19 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
   - `Seat::chosen` is what they put on themself, which is what is kept. `Seat::look` is what they have on, which differs only where a friend has their top's color: a color given by the game is never kept in place of theirs.
   - What comes in with a friend is held to what there is to wear, `Look::mended`, and what is no outfit is dropped.
   - A place's half-done steps are not kept, nor is anything else: a match begins at home as before.
+
+## Two ways to run
+
+The mirror's last row, `Row::Run`, for anybody in any outfit. The owner was told that the one run there was did not suit every body, and asked for one that looks more normal for parkour, or a choice of both (2026-12-26). `Style` in `src/pose.rs` is which it is, and each is a `Carriage`, a list of numbers, so a third is one more list.
+
+- **Athletic** is new and what everyone begins with. **Light** is the run there was, to the pixel. The names say how they look and not who they are for.
+- What read as off in the old one, frame by frame, most from behind, where the player's own camera is: feet that came down 14 cm apart under hips 28 cm apart, so nearly on one line with the thighs together; elbows held in to the ribs, at a run inside the shoulder; hands that came in to the middle of the chest; hips and shoulders that turned 11 and 19 degrees each way against each other, with hips that tipped at each step; and forearms that opened and shut by 53 degrees. Bounce, stride, lean and the way feet land were not it.
+- The new one has feet 25 cm apart or more, elbows clear of the ribs, hands that stay on their own side from hip to chest, elbows bent at about a right angle all the way, hips and shoulders that turn 4 and 8 degrees, no tipping, a knee that comes a little higher and a little less bounce. The walk is wider and stiller in the same way.
+- **It is only seen.** Steps are as long and as quick in both and are heard at the same moments, and no move reads it, so no speed, distance or time is another and no race's time becomes old: `how_one_runs_is_only_seen` in `tests/figure.rs` plays the same buttons in both.
+- It is `run` in `Look`, so it is kept, goes along into every match and is seen by friends as an outfit is. An outfit kept by v0.5 or before does not say, and gets Athletic: that is a change for whoever liked the old one, who picks Light once.
+- On that row one runs on the spot before the mirror, before one's own eyes alone. Friends see one stand there.
+- A run along a wall is held as one runs on the ground. Jumps, vaults and the rest are the same for both. The pale one who shows a lesson runs Athletic.
+- `cargo run -q --release --example gaits` draws both side by side, from behind, the side and the front, with those numbers, and `-- clip` a film of them.
 
 ## The menus
 
@@ -71,10 +85,12 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
 ## Checked, and not
 
 - `tests/drills.rs`: each step is done as it is shown, by a press up to 0.25 m early and 0.4 m late, at a sprint, and all twelve one after another by a player's own buttons from the computer on. Running on alone does only the five steps that want no press. From each place one falls, is back, and goes home.
+- `tests/figure.rs`: both runs, that feet which are down stay, that the foot which is up is the one that goes ahead at every speed from a walk to over a sprint, bones, and no jump from pose to pose.
 - `tests/home.rs`: the mirror and the computer by keys and by the mouse, friends who run on meanwhile and see the change, tops apart, what is kept, and everything there is to wear.
 - `tests/together.rs`: four who dress, train and go home over a late link that loses packets end on one world. Three with things of their own at home, and a fourth who comes in with the match on, all have them on every one of the four, and each keeps theirs alone.
 - Random play, 14 million steps from home and 7 million in the training places: no body is ever in a wall there. The few squeezes left are at spots of the island where they were before.
 - `cargo run -q --release --example seen` draws what a player sees of all of it to `out/seen/`, `--example looks` the outfits, and `--example drills -- 3` what the one who shows the fourth place does.
+- **No person has seen the two runs move in the game.** They were judged from pictures and a film.
 - **No person has played it**, nor was it opened in a window, on a graphics card, in a browser, with a gamepad or on two computers here. Whether the steps are clear, whether the pointer feels right and whether being put back is fair are for hands to say.
 - The hints name jump by the first key of the engine's `a`, Z, though the space bar does it too. The first jump says so in words.
 - `tests/explore` picked the ways it tries by a count that places out of the area had a part in, so a change to home could lose it a mark far off, the crane's cab. The count is now of the places it goes on from.

@@ -73,6 +73,12 @@ fn main() {
             }
             holds(&mut world, [Input { look: (-1, 1), ..Input::NONE }; SEATS], 60);
             save("mirror-dressed", &world);
+            // How one runs is the last row, and they run on the spot there.
+            press(&mut world, Input { b: true, ..Input::NONE });
+            press(&mut world, uses());
+            press(&mut world, Input { up: true, ..Input::NONE });
+            holds(&mut world, [Input::NONE; SEATS], 50);
+            save("mirror-run", &world);
         }
     }
     let mut tiles = Vec::new();
