@@ -87,6 +87,8 @@ pub(super) fn build(works: &mut Works) {
         b.turned((Vec2::from_angle(angle) * (FAR - 5.0)).at_height(0.0), vec3(5.0, 19.0, 5.6), angle, paint::WOOD);
     }
     gallery(&mut b);
+    // Over the heads of those who leap out of the walls.
+    b.clock(vec3(0.0, 0.0, 80.0), 9.0, 16.0);
     GATE.build(works);
     light(works);
 }

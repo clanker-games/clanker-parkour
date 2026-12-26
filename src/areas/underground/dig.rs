@@ -82,7 +82,7 @@ pub struct Dig<'a> {
     pub(super) legs: Vec<(Go, Vec3)>,
     /// How far it is since the last lamp, and since something was pasted on a wall.
     dark: f32,
-    bare: f32,
+    pub(super) bare: f32,
     pasted: usize,
 }
 
@@ -572,43 +572,6 @@ impl Dig<'_> {
         // What was once pasted there.
         for (k, paint) in [color, paint::TEAL, paint::BRICK, paint::BLUE].into_iter().enumerate().take((long / 26.0) as usize) {
             b.seen(vec3(from + 13.0 + 26.0 * k as f32, side * (OUT - 0.1), 4.0), vec3(20.0, 0.4, 22.0), paint);
-        }
-    }
-
-    /// The end of a station: a wall with a way through in the middle, as wide and high as a gate's.
-    pub fn end(&mut self) {
-        const DOOR: (f32, f32) = (13.0, 25.0);
-        let Size { half, high, .. } = self.size;
-        let color = self.look.paint;
-        let mut b = self.b();
-        for side in [-1.0, 1.0] {
-            b.block(vec3(-2.0, side * (half + DOOR.0 + 0.2) / 2.0, -4.0), vec3(5.0, half - DOOR.0 - 0.2, high + 6.0), paint::WHITE);
-            b.block(vec3(-5.0, side * (DOOR.0 + 1.5), 0.0), vec3(3.0, 3.0, DOOR.1), color);
-        }
-        b.block(vec3(-2.0, 0.0, DOOR.1), vec3(5.0, DOOR.0 * 2.0, high - DOOR.1 + 2.0), paint::WHITE);
-        b.block(vec3(-5.0, 0.0, DOOR.1), vec3(3.0, DOOR.0 * 2.0 + 6.0, 3.0), color);
-    }
-
-    /// Platforms to both sides of the track for so far ahead, and what stands on them.
-    pub fn station(&mut self, long: f32) {
-        const TRACK: f32 = 17.0;
-        // Its own boards are on the walls.
-        self.bare = -long;
-        let half = self.size.half;
-        let color = self.look.paint;
-        let mut b = self.b();
-        for side in [-1.0, 1.0] {
-            let wide = half - TRACK;
-            let y = side * (TRACK + wide / 2.0);
-            b.block(vec3(long / 2.0, y, 0.0), vec3(long, wide, 8.0), paint::PLASTER);
-            b.seen(vec3(long / 2.0, side * (TRACK + 1.4), 8.0), vec3(long, 1.6, 0.25), color);
-            for k in 0..(long / 58.0) as usize {
-                let x = 29.0 + 58.0 * k as f32;
-                b.block(vec3(x, side * (TRACK + 8.0), 8.0), vec3(4.0, 4.0, 46.0), color);
-                b.block(vec3(x + 29.0, side * (half - 4.0), 8.0), vec3(18.0, 5.0, 5.8), paint::WOOD);
-                b.seen(vec3(x + 29.0, side * (half - 0.2), 22.0), vec3(26.0, 0.6, 9.0), paint::WHITE);
-                b.seen(vec3(x + 29.0, side * (half - 0.4), 25.0), vec3(26.0, 0.6, 3.0), color);
-            }
         }
     }
 }

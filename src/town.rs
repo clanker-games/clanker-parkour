@@ -588,7 +588,7 @@ fn face_of(part: &Part) -> Option<&'static str> {
         _ if dress::is_box(size) => return Some("ribs"),
         paint::TEAL if part.tag.0 == "prop" => return Some("ribs"),
         paint::GOLD if part.tag.0 == "prop" => return Some("boards"),
-        paint::WHITE if part.tag.0 == Area::Underground.tag() && size.z > 12.0 => return Some("bricks"),
+        paint::WHITE if part.tag.0 == Area::Underground.tag() && part.hard && size.z > 12.0 => return Some("bricks"),
         _ => {}
     }
     const MADE_OF: [(Color, &str); 13] = [

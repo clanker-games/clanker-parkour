@@ -24,6 +24,7 @@ mod hall;
 mod night;
 mod orange;
 mod red;
+mod station;
 mod teal;
 
 /// All that is lower than this is the underground, and nothing else is.
