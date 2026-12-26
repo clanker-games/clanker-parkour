@@ -14,7 +14,7 @@ The owner asked for a home in the city to start at, where one changes outfit and
 
 Someone played and found neither the computer nor the mirror: both are behind one who starts, and the prompt shows only right before them. So the owner asked (2026-12-26) that the computer is open for whoever has never used it.
 
-- **The computer is open** half a second after they come in, with the first place picked. `a`, Enter or a click starts it. "Just play" closes it: `b`, which every device has, a touch screen too, or `use`, a click, or its own row, which is the one over the first and under the last. `Menu::greets` is this one, and `Seat::welcomes` opens it.
+- **The computer is open** half a second after they come in, with the first place picked. `a`, Enter or a click starts it. "Just play" closes it: `b`, or `use`, a click, or its own row, which is the one over the first and under the last. `Menu::greets` is this one, and `Seat::welcomes` opens it.
 - What is held as it opens chooses nothing until it is let go of, and nothing at all does for a quarter of a second, since who is new runs and jumps at once.
 - It is in their own seat, as any menu: friends run on, and do not see them until they move. A round of tag begins without them.
 - **The signs**, `sign` in `src/menu.rs`, TRAINING and OUTFITS, are over what they have not used, before their eyes alone and only in the house. One that is out of the picture has its name at the side to turn to, as both are at the start. Each is gone once they have used the thing, `Used`; a training place from the open computer counts as used, and Just play does not. They took the place of the small names that were over both things for everyone, always.

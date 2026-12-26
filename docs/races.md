@@ -25,7 +25,6 @@ The owner, 2026-12-25, of the trials: "some should have "don't" touch the ground
 - A race that begins on the ground forbids it **from its first middle flag on**. One that ends on the ground is over in the ring round its second flag, before feet are down.
 - **To plant one**: `use`, E or a gamepad's X, on the way from the first flag to the second. Up to three, 2.5 m from any other flag, and `use` again beside one takes it up. Whoever wants two flags alone presses `flag` twice, as before.
 - **To forbid the ground** in a race of one's own: run it with no touch of the ground, the first time or later, and the card at the end says that `ledges`, Tab or a gamepad's Y, makes that the rule, and takes it back. It can be done for as long as no friend has a time in it. So no one can ask for what they have not done.
-- On a touch screen there is none of this, as there are no flags at all: no action has a button there yet (the engine's guide, "Actions").
 
 ### What each trial asks
 

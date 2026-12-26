@@ -792,6 +792,8 @@ impl Game for World {
     const GPU_SCENE: bool = true;
     /// The mouse turns the view.
     const LOOK: bool = true;
+    /// Not by touch, on the owner's word: `docs/touch.md`.
+    const TOUCH: Touch = Touch::NoPhones;
 
     const PLAYERS: u32 = SEATS as u32;
     /// Each player's own moves answer at once (the engine's A128).

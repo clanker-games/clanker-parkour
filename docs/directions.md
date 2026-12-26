@@ -20,7 +20,6 @@ The owner's idea, 2026-12-26: "on the phone for a track, if you are not near it 
 - **A way is easy before it is short.** A climb costs as much as 16 m of running and more the higher it is, so a stair a little way round is better. So does a jump over a gap or a drop. Nothing on a way wants a sprint, a wall run, a swing or a roll: no drop is over 49 units, 6 m, and one only wades where there is no dry way that is not three times as long.
 - **A flag no way was found up to**, on a crane or in the old tree, has dots to the place right under it, and there it says "The flag is close. Find your own way to it!". Of the 67 places to get to on the island there are nine, and `--example ways` names them. None of the island's own 22 races is one.
 - **From up high** where no way was found down, the dots begin right below.
-- There is no phone on a touch screen yet, as no action has a button there (the engine's guide, "Actions"), so there are no directions either.
 
 ## How it is made
 

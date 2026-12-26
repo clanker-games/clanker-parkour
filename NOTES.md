@@ -15,6 +15,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- On a phone or a tablet, the page says that Parkour is for computers and does not start it. A laptop with a touch screen plays as ever, by its keys and mouse or a gamepad.
+
 ## Fixes
 
 # v0.6 · 2026-12-26
