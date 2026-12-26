@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Directions: pick a race on your phone, and beside Go there is Directions. Gold dots on the ground lead you to its start from wherever you are, along the streets, down the stairs to the underground or up onto a roof, with arrows where you climb or jump. Go your own way and they find a new one. They end at the flag, or take them up on your phone, and only you see yours.
+
 ## Interface
 
 ## Fixes
