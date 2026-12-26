@@ -14,6 +14,7 @@ use camera::Eye;
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use guide::Guide;
+use home::Used;
 use look::Look;
 use menu::Menu;
 use phone::{Page, Phone, Sees};
@@ -245,6 +246,16 @@ impl Start {
     }
 }
 
+/// Who finds the computer at home open as they come in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Welcome {
+    /// Whoever has nothing kept from before.
+    New,
+    Always,
+    Never,
+}
+
 /// The numbers a person tunes while watching. `tuning.toml` is the only place the
 /// values live, and says what each does.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -252,6 +263,8 @@ impl Start {
 pub struct Tuning {
     pub bg_color: Color,
     pub start: Start,
+    #[serde(default = "no_welcome")]
+    pub welcome: Welcome,
     pub view: View,
     pub show_ledges: bool,
     pub camera_back: f32,
@@ -269,6 +282,10 @@ pub struct Tuning {
 }
 
 // What a world has that was made before there were these.
+fn no_welcome() -> Welcome {
+    Welcome::Never
+}
+
 fn camera_vault() -> f32 {
     0.4
 }
@@ -324,8 +341,10 @@ pub enum Event {
     Returned { seat: u32 },
     Joined { seat: u32 },
     Left { seat: u32 },
-    /// The mirror or the computer is on.
-    Opened { seat: u32 },
+    /// The mirror or the computer is on, for the `first` time since they began to play, or not.
+    Opened { seat: u32, first: bool },
+    /// One who is new has closed the computer that was open as they came in.
+    Welcomed { seat: u32 },
     /// What they have on is not what it was.
     Dressed { seat: u32 },
     WentTo { seat: u32, drill: u32 },
@@ -403,6 +422,19 @@ pub struct Seat {
     pub run: Option<Drill>,
     /// The training places they have been through, a bit for each.
     pub learnt: u16,
+    /// Steps since they came in with nothing kept for them that says they have played, until they
+    /// are shown the computer: none for one who is not new here, `src/menu.rs`.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub fresh: Option<u32>,
+    /// What at home they have used, whose signs are gone.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub used: Used,
+    /// Whether what they have on was ever chosen, and is not what their place begins in.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub dressed: bool,
+    /// Whether they have been shown the computer and closed it, or found things here by themselves.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub met: bool,
     /// What they kept from before, as it comes into the match.
     #[serde(default)]
     pub own: OwnIn,
@@ -432,6 +464,32 @@ pub struct Kept {
     pub learnt: Vec<String>,
     #[serde(default)]
     pub radio: KeptRadio,
+    #[serde(default)]
+    pub used: Used,
+    /// Whether `look` is one they chose. All that was kept before this was asked counts as chosen.
+    #[serde(default = "yes")]
+    pub dressed: bool,
+    /// Whether they have closed the computer that is open for one who is new.
+    #[serde(default)]
+    pub met: bool,
+}
+
+impl Kept {
+    /// Whether it is of one who has found something here, so that they are not new. What a friend
+    /// does in a match keeps something for all who are in it, so there may be nothing in it.
+    fn is_of_one_who_played(&self) -> bool {
+        let dressed = self.dressed && !look::FIRST.contains(&self.look);
+        self.met || self.used != Used::default() || dressed || !self.learnt.is_empty() || self.radio != KeptRadio::default()
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+/// Whether a field is as in a state with nothing in it, and is left out of one that is sent.
+pub(crate) fn is_usual<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 /// The whole state of the game. The town is no part of it.
@@ -474,6 +532,10 @@ impl Seat {
             hush: false,
             run: None,
             learnt: 0,
+            fresh: (tuning.start == Start::Home && tuning.welcome != Welcome::Never).then_some(0),
+            used: Used::default(),
+            dressed: false,
+            met: false,
             own: OwnIn::default(),
             who: 0,
             racing: None,
@@ -486,17 +548,34 @@ impl Seat {
 
     /// What is kept for them.
     fn kept(&self) -> Kept {
-        Kept { look: self.chosen, learnt: drill::names(self.learnt), radio: self.radio.into() }
+        let kept = Kept {
+            // What a place begins in is not theirs, and is not to be on them in another.
+            look: if self.dressed { self.chosen } else { look::FIRST[0] },
+            learnt: drill::names(self.learnt),
+            radio: self.radio.into(),
+            used: self.used,
+            dressed: self.dressed,
+            met: self.met,
+        };
+        Kept { met: kept.is_of_one_who_played(), ..kept }
     }
 
     /// Has on and knows what was kept for them, with nothing a friend's client made up and no
     /// top of one of `others`' colors.
-    fn has(&mut self, kept: &Kept, others: &[Look]) {
-        self.chosen = kept.look.mended();
-        self.look = self.chosen.apart(others);
+    fn has(&mut self, kept: &Kept, others: &[Look], welcome: Welcome) {
+        if kept.dressed {
+            self.chosen = kept.look.mended();
+            self.look = self.chosen.apart(others);
+            self.dressed = true;
+        }
         // What they learnt in the moment before it came stays.
         self.learnt |= drill::learnt(&kept.learnt);
         self.radio = Radio::from(&kept.radio);
+        self.used = self.used.or(kept.used);
+        self.met |= kept.is_of_one_who_played();
+        if self.met && welcome == Welcome::New {
+            self.is_known();
+        }
     }
 
     /// Is somewhere else at once, facing and looking a way.
@@ -843,7 +922,7 @@ impl Game for World {
             let id = index as u32;
             seat.flash = seat.flash.saturating_sub(1);
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
-                seat.has(&kept, &others);
+                seat.has(&kept, &others, self.tuning.welcome);
             }
             let phone = seat.phones(index, input, &pressed, &Sees { races: &self.races, tag: self.tag.as_ref(), friends }, &mut asked, events);
             if seat.menu.is_none() && !phone {
@@ -972,7 +1051,7 @@ impl Game for World {
             match own.menu {
                 Some(_) => menu::draw(self, index, d),
                 None => {
-                    menu::told(own, &camera, d);
+                    menu::told(own, &camera, self.tick, d);
                     if own.phone.is_none() {
                         flags::told(self, index, &camera, d);
                         guide::told(self, index, &camera, d);
@@ -992,7 +1071,7 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. });
+        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. } | Event::Welcomed { .. } | Event::Opened { first: true, .. });
         own || matches!(event, Event::RacePlanted { .. } | Event::GroundRuled { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
     }
 
@@ -1014,13 +1093,16 @@ impl Game for World {
         Some(self.races.summary())
     }
 
-    /// Of two devices' the newer look and radio, and what was learnt on either.
+    /// Of two devices' the newer look and radio, and what was learnt and used on either.
     fn own_of_two(newer: &Save, older: &Save) -> Save {
-        let (Ok(newer_kept), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
+        let (Ok(newer), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
             return newer.clone();
         };
-        let learnt = drill::learnt(&newer_kept.learnt) | drill::learnt(&older.learnt);
-        Save::of(&Kept { learnt: drill::names(learnt), ..newer_kept })
+        let learnt = drill::learnt(&newer.learnt) | drill::learnt(&older.learnt);
+        // What no one chose on a new device is not in place of what they did on the other.
+        let look = if newer.dressed { newer.look } else { older.look };
+        let radio = if newer.radio == KeptRadio::default() { older.radio } else { newer.radio };
+        Save::of(&Kept { look, learnt: drill::names(learnt), radio, used: newer.used.or(older.used), dressed: newer.dressed || older.dressed, met: newer.met || older.met })
     }
 
     /// From a shared world's save or a player's own. A world was made with the tuning of its
@@ -1035,7 +1117,7 @@ impl Game for World {
         let kept: Kept = save.read()?;
         let mut world = World::new(seed, tuning);
         if let Some(seat) = &mut world.seats[0] {
-            seat.has(&kept, &[]);
+            seat.has(&kept, &[], world.tuning.welcome);
         }
         Ok(world)
     }
@@ -1134,6 +1216,7 @@ impl Game for World {
         let at = |thing| seat.menu.as_ref().is_some_and(|menu| menu.thing == thing);
         goals.reach("at_the_mirror", at(home::Thing::Mirror));
         goals.reach("at_the_computer", at(home::Thing::Computer));
+        goals.reach("met_as_one_who_is_new", seat.menu.as_ref().is_some_and(|menu| menu.greets));
         goals.reach("with_the_phone_out", seat.phone.is_some());
         goals.reach("in_a_race", seat.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.since.is_some()));
         goals.reach("led_to_a_race", seat.guide.as_ref().is_some_and(|guide| guide.at > 0));

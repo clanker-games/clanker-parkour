@@ -10,6 +10,7 @@
 
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Relay, Rollback, RollbackLink};
+use parkour::home::Used;
 use parkour::look::{FIRST, Look};
 use parkour::race::{Course, KEPT, KeptRaces, MOST, Race, Races, Rules, Run, trials};
 use parkour::pose::Style;
@@ -86,7 +87,7 @@ fn evening(left: Option<&Save>, friends: &[(u8, Holds)], end: u64) -> (World, Ve
             friends.iter().enumerate().for_each(|(seat, (member, _))| rollback.member(seat as u32, *member));
             let mut link = RollbackLink::new(rollback, relay, start.clone());
             link.keep_saves();
-            link.bring(&Save::of(&Kept { look: outfit(*member), learnt: drill::names(1 << member), radio: KeptRadio::default() }));
+            link.bring(&Save::of(&Kept { look: outfit(*member), learnt: drill::names(1 << member), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true }));
             (link, Vec::new())
         })
         .collect();
@@ -135,7 +136,7 @@ fn eight_play_at_once_and_two_come_in_as_two_go() {
             _ => input,
         }
     };
-    let own = |member: u8| Save::of(&Kept { look: outfit(member), learnt: Vec::new(), radio: KeptRadio::default() });
+    let own = |member: u8| Save::of(&Kept { look: outfit(member), learnt: Vec::new(), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true });
     let hub = PacketHub::new(SEATS as u32, 5, (2, 6), 100);
     let start = World::new(1, Tuning { start: Start::Park, ..Tuning::default() });
     type Link = RollbackLink<World, DirectRelay<net::MemoryPackets>>;

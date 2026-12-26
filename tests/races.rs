@@ -285,7 +285,7 @@ fn going_home_or_away_to_train_is_out_of_a_race_and_things_at_home_come_first() 
     holds(&mut world, 0, Input::NONE, 2);
     press(&mut world, 0, FLAG);
     assert_eq!(seat(&world, 0).hand.no.map(|no| no.0), Some(No::NotHere));
-    assert_eq!(press(&mut world, 0, USE), [Event::Opened { seat: 0 }]);
+    assert_eq!(press(&mut world, 0, USE), [Event::Opened { seat: 0, first: true }]);
 }
 
 #[test]

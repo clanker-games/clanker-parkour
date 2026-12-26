@@ -10,6 +10,19 @@ The owner asked for a home in the city to start at, where one changes outfit and
 - Beds for four, two sofas for the rest, a kitchen, clothes on a rail. What feet and hands meet is in `build` and is a part of the town, so `tests/areas.rs` climbs it with the street. What is only seen is in `dress`, and what gives light in `draw`.
 - `Thing` is what can be used: the mirror and the computer, each with the place one stands at. Within 13 units the prompt shows and `use` opens it.
 
+## One who is new
+
+Someone played and found neither the computer nor the mirror: both are behind one who starts, and the prompt shows only right before them. So the owner asked (2026-12-26) that the computer is open for whoever has never used it.
+
+- **The computer is open** half a second after they come in, with the first place picked. `a`, Enter or a click starts it. "Just play" closes it: `b`, which every device has, a touch screen too, or `use`, a click, or its own row, which is the one over the first and under the last. `Menu::greets` is this one, and `Seat::welcomes` opens it.
+- What is held as it opens chooses nothing until it is let go of, and nothing at all does for a quarter of a second, since who is new runs and jumps at once.
+- It is in their own seat, as any menu: friends run on, and do not see them until they move. A round of tag begins without them.
+- **The signs**, `sign` in `src/menu.rs`, TRAINING and OUTFITS, are over what they have not used, before their eyes alone and only in the house. One that is out of the picture has its name at the side to turn to, as both are at the start. Each is gone once they have used the thing, `Used`; a training place from the open computer counts as used, and Just play does not. They took the place of the small names that were over both things for everyone, always.
+- **Who is new** is whoever has nothing kept that says they have played: no place learnt, no outfit chosen, no radio tuned, and the computer not closed before, `Kept::is_of_one_who_played`. A save with nothing in it is no proof: in a match v0.5 kept one for everybody in it as soon as anybody did a thing worth keeping. Old saves open as before; who learnt a place or changed an outfit has no sign over that thing, and another sees its sign until they use it once.
+- **What is kept comes in a moment after its owner**, with their first steps in a match. A save that is on its way is waited for, `OwnIn::is_coming`, and with none begun in half a second there is none on the device, signed in or out, on a computer or in a browser. One case is left: signed in on a new device, whose save is still in the cloud. The front reads the cloud before most are through it; when it comes later, the open computer shuts by itself, unless they have begun to choose. That needed nothing of the engine.
+- `met`, `used` and `dressed` in `Kept` are this. `dressed` is whether they ever chose what they have on: "Just play" keeps something for everyone now, and without it all who never dressed would come into a match in one and the same outfit. Of two devices, one where no outfit was chosen does not take the place of one where it was.
+- Only for `start = "home"`. `welcome` in `tuning.toml` is `new`, or `always`, to see what a new player does, or `never`, for a script. `cargo play --out out/new` is new as well, as a save is in that folder.
+
 ## Buttons
 
 Two actions, both named in the game by whatever the player has bound: `use`, E or a gamepad's X, and `home`, H or LB.
@@ -39,7 +52,7 @@ Two actions, both named in the game by whatever the player has bound: `use`, E o
   - Of two devices that changed it apart, the newer outfit stays and the places learnt on either.
   - `Seat::chosen` is what they put on themself, which is what is kept. `Seat::look` is what they have on, which differs only where a friend has their top's color: a color given by the game is never kept in place of theirs.
   - What comes in with a friend is held to what there is to wear, `Look::mended`, and what is no outfit is dropped.
-  - A place's half-done steps are not kept, nor is anything else: a match begins at home as before.
+  - A place's half-done steps are not kept. What is, beside this, is "One who is new" above.
 
 ## Two ways to run
 
@@ -86,6 +99,8 @@ The mirror's last row, `Row::Run`, for anybody in any outfit. The owner was told
 
 - `tests/drills.rs`: each step is done as it is shown, by a press up to 0.25 m early and 0.4 m late, at a sprint, and all twelve one after another by a player's own buttons from the computer on. Running on alone does only the five steps that want no press. From each place one falls, is back, and goes home.
 - `tests/figure.rs`: both runs, that feet which are down stay, that the foot which is up is the one that goes ahead at every speed from a walk to over a sprint, bones, and no jump from pose to pose.
+- `tests/newcomer.rs`: the open computer by keys, by the mouse and by what is held as it opens, that it comes once, the signs from the start and from the door, saves of v0.5, two devices, a cloud that is late, and a match of two who are new and two who are not, over a late link.
+- The open computer, Just play, a second start without it and Start training were done once by keys in the window of `cargo play` on Linux, with no graphics card. Not in a browser, by touch, with a gamepad, or signed in, and no person who is new has seen it: whether they read it, and whether 12 names at once are too many, is for them to show.
 - `tests/home.rs`: the mirror and the computer by keys and by the mouse, friends who run on meanwhile and see the change, tops apart, what is kept, and everything there is to wear.
 - `tests/together.rs`: four who dress, train and go home over a late link that loses packets end on one world. Three with things of their own at home, and a fourth who comes in with the match on, all have them on every one of the four, and each keeps theirs alone.
 - Random play, 14 million steps from home and 7 million in the training places: no body is ever in a wall there. The few squeezes left are at spots of the island where they were before.

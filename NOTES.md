@@ -27,6 +27,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- New here? The training computer is open before you the first time you come in, with Run and jump picked: one press starts it, and Just play closes it for good. It is only for whoever has nothing kept from before, and friends run on meanwhile.
+- Gold signs at home say where Training and Outfits are, from anywhere in the room. When one is behind you, its name is at the side to turn to. Each is gone once you have used what it is over.
 - The game opens faster on a computer with several cores, since they share the search of the city for everything you can hold on to.
 
 ## Fixes

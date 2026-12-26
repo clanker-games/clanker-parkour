@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::drill::{self, ABOUT, COUNT, buttons_named, rows};
 use crate::home::{self, Thing};
-use crate::look::{Look, Row};
+use crate::look::{FIRST, Look, Row};
 use crate::pose::{self, Pose};
 use crate::runner::Mode;
 use crate::{DROP, Event, FLASH, HOME, HUD_INK, SEATS, Seat, USE, World};
@@ -21,6 +21,11 @@ const POINTER: f32 = 0.42;
 /// How long a way is held before it goes on by itself, and how often then.
 const HOLDS: u32 = 20;
 const AGAIN: u32 = 5;
+/// How long one who comes in has nothing kept for them before they are new here, in steps: what
+/// is kept begins to come in with the first step they send. It is a look at the room as well.
+const WAITS: u32 = 30;
+/// And for how long what they press does nothing once the computer is open before them.
+const READS: u32 = 15;
 /// For how long the question whether to go home stands.
 pub(crate) const ASKS: u32 = 150;
 
@@ -45,6 +50,11 @@ const DESK: Rect = Rect::new(40.0, 22.0, 560.0, 308.0);
 const LIST: (f32, f32) = (66.0, 20.0);
 const LIST_WIDE: f32 = 236.0;
 const GO: Rect = Rect::new(324.0, 268.0, 248.0, 30.0);
+/// For one who is new, whose choice it is to train or not: a button for each.
+const TRAIN: Rect = Rect::new(324.0, 230.0, 248.0, 30.0);
+const PLAY: Rect = GO;
+/// The row of the second of them, after the list.
+const PLAYS: u32 = COUNT as u32;
 
 /// A menu that is open.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -61,6 +71,12 @@ pub struct Menu {
     /// How far one at the mirror has got from standing to running on the spot, which they do
     /// while they choose how they run.
     pub pace: f32,
+    /// Whether it is the computer that was open as they came in, as they are new here, and
+    /// whether what was held then is still to be let go of.
+    #[serde(default, skip_serializing_if = "crate::is_usual")]
+    pub greets: bool,
+    #[serde(default, skip_serializing_if = "crate::is_usual")]
+    pub waits: bool,
 }
 
 /// What the pointer is on.
@@ -70,6 +86,7 @@ enum Hit {
     Turn(usize, i32),
     Color(usize, usize),
     Go,
+    Play,
 }
 
 /// What came of a step of a menu.
@@ -122,13 +139,25 @@ pub(crate) fn turned_to(held: &mut u32, input: &Input, pressed: &Input) -> (i32,
 
 impl Menu {
     fn new(thing: Thing, row: usize) -> Menu {
-        Menu { thing, row: row as u32, pointer: None, held: 0, since: 0, changed: false, pace: 0.0 }
+        Menu { thing, row: row as u32, pointer: None, held: 0, since: 0, changed: false, pace: 0.0, greets: false, waits: false }
+    }
+
+    /// The computer as it is for one who is new.
+    fn greeting(row: usize) -> Menu {
+        Menu { greets: true, waits: true, ..Menu::new(Thing::Computer, row) }
+    }
+
+    /// Whether what one presses is meant for it: one who ran or jumped as it opened lets go first.
+    fn is_read(&mut self, input: &Input) -> bool {
+        let holds = input.up || input.down || input.left || input.right || input.a || input.b || input.start || input.mouse_left || input.actions != 0;
+        self.waits &= holds || self.since < READS;
+        !self.waits
     }
 
     fn count(&self) -> usize {
         match self.thing {
             Thing::Mirror => Row::ALL.len(),
-            Thing::Computer => COUNT,
+            Thing::Computer => COUNT + usize::from(self.greets),
         }
     }
 
@@ -143,7 +172,9 @@ impl Menu {
                 }
                 .or(on.then_some(Hit::Row(k)))
             }),
-            Thing::Computer if GO.contains(at) => Some(Hit::Go),
+            Thing::Computer if self.greets && TRAIN.contains(at) => Some(Hit::Go),
+            Thing::Computer if self.greets && PLAY.contains(at) => Some(Hit::Play),
+            Thing::Computer if !self.greets && GO.contains(at) => Some(Hit::Go),
             Thing::Computer => (0..COUNT).find(|&k| listed(k).contains(at)).map(Hit::Row),
         }
     }
@@ -151,6 +182,9 @@ impl Menu {
     fn step(&mut self, look: &mut Look, others: &[Look], input: &Input, pressed: &Input) -> Chose {
         self.since = self.since.saturating_add(1);
         let moved = pointed(&mut self.pointer, input);
+        if !self.is_read(input) {
+            return Chose::Nothing;
+        }
         let (x, y) = turned_to(&mut self.held, input, pressed);
         if (x, y) != (0, 0) {
             self.pointer = None;
@@ -193,8 +227,12 @@ impl Menu {
                 if let Some(Hit::Row(k)) = hit.filter(|_| click) {
                     self.row = k as u32;
                 }
+                let plays = hit == Some(Hit::Play);
+                if click && plays || press && self.row == PLAYS {
+                    return Chose::Leave;
+                }
                 if press || click && (same || hit == Some(Hit::Go)) {
-                    chose = Chose::Drill(self.row as u8);
+                    chose = Chose::Drill(if self.row == PLAYS { 0 } else { self.row as u8 });
                 }
             }
         }
@@ -211,22 +249,31 @@ impl Seat {
     pub(crate) fn chooses(&mut self, index: usize, input: &Input, pressed: &Input, others: &[Look], events: &mut Vec<Event>) {
         let id = index as u32;
         self.asks = self.asks.saturating_sub(1);
+        self.welcomes(id, events);
         if let Some(menu) = &mut self.menu {
             let was = self.look;
             let chose = menu.step(&mut self.look, others, input, pressed);
             for row in Row::ALL.into_iter().filter(|row| self.look.get(*row) != was.get(*row)) {
                 self.chosen.set(row, self.look.get(row));
+                self.dressed = true;
             }
             match chose {
                 Chose::Nothing => return,
                 Chose::Leave => {}
                 Chose::Drill(drill) => {
+                    self.used.uses(Thing::Computer);
                     self.go_to(drill, index);
                     events.push(Event::WentTo { seat: id, drill: u32::from(drill) });
                 }
             }
-            if self.menu.take().is_some_and(|menu| menu.changed) {
-                events.push(Event::Dressed { seat: id });
+            if let Some(menu) = self.menu.take() {
+                if menu.changed {
+                    events.push(Event::Dressed { seat: id });
+                }
+                if menu.greets {
+                    self.met = true;
+                    events.push(Event::Welcomed { seat: id });
+                }
             }
             self.hush = true;
             return;
@@ -242,10 +289,8 @@ impl Seat {
                 Some((_, false)) => self.once_more(index, 0),
                 None => {
                     if let Some(thing) = self.near() {
-                        // At the first one not done yet.
-                        let next = (0..COUNT).find(|k| self.learnt >> k & 1 == 0).unwrap_or(0);
-                        self.menu = Some(Menu::new(thing, if thing == Thing::Computer { next } else { 0 }));
-                        events.push(Event::Opened { seat: id });
+                        self.menu = Some(Menu::new(thing, if thing == Thing::Computer { self.next() } else { 0 }));
+                        events.push(Event::Opened { seat: id, first: self.used.uses(thing) });
                     }
                 }
             }
@@ -257,6 +302,48 @@ impl Seat {
                 self.asks = ASKS;
             }
         }
+    }
+
+    /// The first training place they have not been through yet.
+    fn next(&self) -> usize {
+        (0..COUNT).find(|k| self.learnt >> k & 1 == 0).unwrap_or(0)
+    }
+
+    /// Opens the computer before one who has just come in and has nothing kept for them. One who
+    /// is out of the door by then, or found a menu, needs none.
+    fn welcomes(&mut self, id: u32, events: &mut Vec<Event>) {
+        let Some(steps) = self.fresh else {
+            return;
+        };
+        if self.menu.is_some() || self.run.is_some() || !home::inside(self.runner.pos) {
+            self.fresh = None;
+        } else if !self.own.is_coming() {
+            self.fresh = Some(steps + 1).filter(|steps| *steps < WAITS);
+            if self.fresh.is_none() {
+                self.menu = Some(Menu::greeting(self.next()));
+                events.push(Event::Opened { seat: id, first: false });
+            }
+        }
+    }
+
+    /// What was kept for them says that they have been here before. It may have come from the
+    /// cloud a while after they did: a computer that is open and that they have not touched shuts.
+    pub(crate) fn is_known(&mut self) {
+        self.fresh = None;
+        if self.menu.as_ref().is_some_and(|menu| menu.greets && menu.row == 0 && menu.pointer.is_none()) {
+            self.menu = None;
+            self.hush = true;
+        }
+    }
+
+    /// Whether they know what this is, so that it needs no sign: they used it, or have what one
+    /// gets there from before that was kept.
+    pub fn knows(&self, thing: Thing) -> bool {
+        self.used.has(thing)
+            || match thing {
+                Thing::Mirror => self.dressed && !FIRST.contains(&self.chosen),
+                Thing::Computer => self.learnt != 0,
+            }
     }
 
     /// What at home is in reach of one who stands.
@@ -396,7 +483,7 @@ fn mirror(world: &World, seat: &Seat, index: usize, menu: &Menu, d: &mut DrawLis
 fn computer(world: &World, seat: &Seat, menu: &Menu, d: &mut DrawList) {
     frame(d, DESK, SCREEN);
     d.rect(Rect::new(DESK.x, DESK.y, DESK.w, 26.0), Color::rgba(67, 134, 152, 150)).tag("menu", 0);
-    say(d, DESK.x + 14.0, DESK.y + 9.0, "TRAINING", HUD_INK);
+    say(d, DESK.x + 14.0, DESK.y + 9.0, if menu.greets { "WELCOME! LEARN THE MOVES HERE, OR JUST PLAY" } else { "TRAINING" }, HUD_INK);
     let done = seat.learnt.count_ones() as usize;
     let said = if done == COUNT { "all of them done".to_string() } else { format!("{done} of {COUNT} done") };
     say(d, DESK.x + DESK.w - 14.0 - said.len() as f32 * 8.0, DESK.y + 9.0, &said, if done > 0 { GREEN } else { DIM });
@@ -423,6 +510,18 @@ fn computer(world: &World, seat: &Seat, menu: &Menu, d: &mut DrawList) {
     let k = menu.row as usize;
     let x = GO.x;
     d.rect(Rect::new(x - 14.0, DESK.y + 38.0, 1.0, DESK.h - 52.0), LINE).tag("menu", 0);
+    if menu.greets {
+        let plays = menu.row == PLAYS;
+        button(d, TRAIN, if plays { "" } else { "{a}" }, "START TRAINING", !plays, menu.hit() == Some(Hit::Go));
+        button(d, PLAY, "{b}", "JUST PLAY", plays, menu.hit() == Some(Hit::Play));
+        if plays {
+            d.text_scaled(vec2(x, DESK.y + 42.0), "Just play", 2, HUD_INK).tag("menu", 0);
+            for (n, line) in rows(OUT_THERE, 30).iter().enumerate() {
+                say(d, x, DESK.y + 72.0 + 12.0 * n as f32, line, HUD_INK);
+            }
+            return;
+        }
+    }
     d.text_scaled(vec2(x, DESK.y + 42.0), ABOUT[k].0, 2, HUD_INK).tag("menu", 0);
     let mut y = DESK.y + 72.0;
     for line in rows(ABOUT[k].1, 30) {
@@ -439,15 +538,42 @@ fn computer(world: &World, seat: &Seat, menu: &Menu, d: &mut DrawList) {
     } else if seat.learnt >> k & 1 == 1 {
         say(d, x, y + 14.0, "Done, and there to do again", GREEN);
     }
+    if menu.greets {
+        return;
+    }
     let lit = menu.hit() == Some(Hit::Go);
     d.rect(GO, if lit { Color::hex(0xf4_c0_48) } else { GOLD }).tag("menu", 1);
     let word = "GO THERE";
     d.text(vec2(GO.x + (GO.w - word.len() as f32 * 8.0) / 2.0, GO.y + 11.0), word, Color::hex(0x1a_1c_2c)).tag("menu", 1);
 }
 
+/// What is said of going straight out.
+const OUT_THERE: &str = "The whole city is out of the door. This computer stays here at home, under the beds, for whenever you want it, and the mirror across the room is for outfits.";
+
+/// A button with what to press for it at its left, if anything is, filled for the one that is picked.
+fn button(d: &mut DrawList, rect: Rect, key: &str, word: &str, picked: bool, lit: bool) {
+    let ink = if picked || lit { Color::hex(0x1a_1c_2c) } else { HUD_INK };
+    d.rect(rect, if lit { Color::hex(0xf4_c0_48) } else if picked { GOLD } else { Color::rgba(255, 244, 216, 26) }).tag("menu", 1);
+    d.rect_outline(rect, if picked || lit { GOLD } else { DIM }).tag("menu", 1);
+    d.text(vec2(rect.x + (rect.w - word.len() as f32 * 8.0) / 2.0, rect.y + 11.0), word, ink).tag("menu", 1);
+    if key.is_empty() {
+        return;
+    }
+    let cap = Rect::new(rect.x + 8.0, rect.y + 6.0, 10.0 + buttons_named().shown_len(key) as f32 * 8.0, rect.h - 12.0);
+    d.rect(cap, Color::rgba(24, 28, 40, 226)).tag("menu", 1);
+    d.text(vec2(cap.x + 5.0, rect.y + 11.0), key, HUD_INK).tag("menu", 1);
+}
+
 /// What the buttons do in a menu.
 pub fn hints(menu: &Menu) -> Vec<Hint> {
     let mut hints = vec![Hint::key("^v", "choose")];
+    if menu.greets {
+        if menu.row != PLAYS {
+            hints.push(Hint::key(buttons::A, "start training"));
+        }
+        hints.extend([Hint::key(buttons::B, "just play"), Hint::note("or point and click")]);
+        return hints;
+    }
     match menu.thing {
         Thing::Mirror => hints.push(Hint::key("<>", "change")),
         Thing::Computer => hints.push(Hint::key(buttons::A, "go there")),
@@ -457,9 +583,46 @@ pub fn hints(menu: &Menu) -> Vec<Hint> {
     hints
 }
 
-/// What is said over the picture of one who is in no menu: the names of what can be used at
-/// home, what to do at a drill, and whether to go home.
-pub fn told(seat: &Seat, camera: &Camera3, d: &mut DrawList) {
+/// A sign over what one has not used yet at home, for their eyes alone, from anywhere in the
+/// room: at `tick` of the game it goes up and down a little. Where it is out of the picture its
+/// name is at the side one turns to for it, `row` of them down.
+fn sign(d: &mut DrawList, thing: Thing, camera: &Camera3, tick: u32, row: usize) {
+    const HIGH: f32 = 17.0;
+    let word = match thing {
+        Thing::Mirror => "OUTFITS",
+        Thing::Computer => "TRAINING",
+    };
+    let wide = word.len() as f32 * 8.0 + 14.0;
+    let plate = |d: &mut DrawList, x: f32, y: f32, wide: f32| {
+        d.rect(Rect::new(x - 1.0, y - 1.0, wide + 2.0, HIGH + 2.0), DARK).tag("sign", thing as u32);
+        d.rect(Rect::new(x, y, wide, HIGH), GOLD).tag("sign", thing as u32);
+    };
+    let points = |d: &mut DrawList, at: Vec2, to: Vec2| {
+        let aside = to.perpendicular() * 5.0;
+        d.triangle(at + aside, at - aside, at + to * 7.0, GOLD).tag("sign", thing as u32);
+    };
+    let ink = Color::hex(0x1a_1c_2c);
+    let half = wide / 2.0;
+    let seen = camera.project(thing.middle(), crate::CANVAS_SIZE).filter(|at| (half + 8.0..632.0 - half).contains(&at.x) && (34.0..322.0).contains(&at.y));
+    if let Some(at) = seen {
+        let y = at.y - 26.0 + 2.0 * trig::sin(tick as f32 * 0.07);
+        plate(d, at.x - half, y, wide);
+        points(d, vec2(at.x, y + HIGH), vec2(0.0, 1.0));
+        d.text(vec2(at.x - half + 7.0, y + 5.0), word, ink).tag("sign", thing as u32);
+        return;
+    }
+    let (ahead, to) = ((camera.at - camera.from).ground(), (thing.middle() - camera.from).ground());
+    let side = if ahead.perpendicular().dot(to) < 0.0 { -1.0 } else { 1.0 };
+    let (long, y) = (wide + 8.0, 150.0 + 26.0 * row as f32);
+    let x = if side < 0.0 { 14.0 } else { 626.0 - long };
+    plate(d, x, y, long);
+    points(d, vec2(if side < 0.0 { x } else { x + long }, y + HIGH / 2.0), vec2(side, 0.0));
+    d.text(vec2(x + 11.0, y + 5.0), word, ink).tag("sign", thing as u32);
+}
+
+/// What is said over the picture of one who is in no menu: the signs over what they have not
+/// used yet at home, what to do at a drill, and whether to go home.
+pub fn told(seat: &Seat, camera: &Camera3, tick: u32, d: &mut DrawList) {
     let middle = |d: &mut DrawList, y: f32, text: &str, color: Color| {
         let wide = buttons_named().shown_len(text) as f32 * 8.0;
         d.rect(Rect::new(320.0 - wide / 2.0 - 8.0, y - 5.0, wide + 16.0, 18.0), DARK).tag("told", 0);
@@ -476,20 +639,10 @@ pub fn told(seat: &Seat, camera: &Camera3, d: &mut DrawList) {
         return;
     }
     let near = seat.near();
-    for thing in Thing::ALL {
-        let Some(at) = camera.project(thing.middle(), crate::CANVAS_SIZE) else {
-            continue;
-        };
-        let word = match thing {
-            Thing::Mirror => "MIRROR",
-            Thing::Computer => "TRAINING",
-        };
-        let wide = word.len() as f32 * 8.0;
-        if at.x < wide || at.x > 640.0 - wide || at.y < 16.0 || at.y > 330.0 || near == Some(thing) {
-            continue;
+    for (row, thing) in Thing::ALL.into_iter().enumerate() {
+        if near != Some(thing) && seat.phone.is_none() && !seat.knows(thing) {
+            sign(d, thing, camera, tick, row);
         }
-        d.rect(Rect::new(at.x - wide / 2.0 - 5.0, at.y - 10.0, wide + 10.0, 14.0), DARK).tag("told", 1);
-        d.text(vec2(at.x - wide / 2.0, at.y - 7.0), word, HUD_INK).tag("told", 1);
     }
     match near {
         Some(Thing::Mirror) => middle(d, 300.0, "{use} to change what you wear", GOLD),

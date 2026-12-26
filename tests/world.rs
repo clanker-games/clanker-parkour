@@ -8,14 +8,14 @@ use engine::parts::check_gpu;
 use engine::prelude::*;
 use engine::seen;
 use parkour::runner::Mode;
-use parkour::{Event, Start, Tuning, View, World};
+use parkour::{Event, Start, Tuning, View, Welcome, World};
 
 /// Up a facade, along, round to a sill, back down and off.
 const CLIMB: &str = "up:30 up+a:4 wait:50 a wait:55 a wait:55 right:20 drop:3 wait:40 left:30 down+a:4 wait:60";
 
 fn run(start: Start, script: &str) -> Run<World> {
     let script = Script::parse_for::<World>(script).expect("a valid script");
-    Run::new(1, Tuning { start, ..Tuning::default() }, script)
+    Run::new(1, Tuning { start, welcome: Welcome::Never, ..Tuning::default() }, script)
 }
 
 #[test]

@@ -10,7 +10,7 @@ use parkour::runner::Runner;
 use parkour::tag::{FREE, HELD};
 
 use parkour::town::town;
-use parkour::{Event, LEDGES, PHONE, SEATS, SPRINT, Start, Tuning, World};
+use parkour::{Event, LEDGES, PHONE, SEATS, SPRINT, Start, Tuning, Welcome, World};
 
 const UP: Input = Input { up: true, ..Input::NONE };
 
@@ -35,7 +35,7 @@ fn act(act: Act) -> Input {
 }
 
 fn is_in(start: Start, players: usize) -> World {
-    let mut world = World::new(3, Tuning { start, ..Tuning::default() });
+    let mut world = World::new(3, Tuning { start, welcome: Welcome::Never, ..Tuning::default() });
     for index in 0..players {
         holds(&mut world, players, index, UP, 2);
     }
@@ -104,7 +104,7 @@ fn often() {
 /// One such round: the touches in it, the most steps one was it for without a break, and the
 /// steps after which the state was not whole.
 fn chased(start: Start, players: usize, seed: u64) -> (u32, u32, u32) {
-    let mut world = World::new(seed, Tuning { start, ..Tuning::default() });
+    let mut world = World::new(seed, Tuning { start, welcome: Welcome::Never, ..Tuning::default() });
     let mut rng = Rng::new(seed);
     for index in 0..players {
         let mut inputs = [Input::AWAY; SEATS];

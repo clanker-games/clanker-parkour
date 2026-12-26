@@ -70,6 +70,38 @@ impl Thing {
     }
 }
 
+/// Which of them one has used.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Used {
+    #[serde(default)]
+    pub mirror: bool,
+    #[serde(default)]
+    pub computer: bool,
+}
+
+impl Used {
+    pub fn has(self, thing: Thing) -> bool {
+        match thing {
+            Thing::Mirror => self.mirror,
+            Thing::Computer => self.computer,
+        }
+    }
+
+    /// Uses one, and says whether it is the first time.
+    pub(crate) fn uses(&mut self, thing: Thing) -> bool {
+        let used = match thing {
+            Thing::Mirror => &mut self.mirror,
+            Thing::Computer => &mut self.computer,
+        };
+        !std::mem::replace(used, true)
+    }
+
+    #[must_use]
+    pub fn or(self, other: Used) -> Used {
+        Used { mirror: self.mirror || other.mirror, computer: self.computer || other.computer }
+    }
+}
+
 /// A place in the home as one in the town.
 pub fn place(at: Vec3) -> Vec3 {
     AT + vec3(at.x, -at.y, at.z)
