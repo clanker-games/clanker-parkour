@@ -4,6 +4,7 @@
 use engine::prelude::*;
 use parkour::home::{self, Thing};
 use parkour::look::{COLORS, FIRST, Look, Piece, Row, name};
+use parkour::pose::Style;
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
 use parkour::{Event, HOME, SEATS, SPRINT, Seat, Start, Tuning, USE, World};
@@ -56,6 +57,7 @@ fn at(thing: Thing) -> World {
 const LEFT: Input = Input { left: true, ..Input::NONE };
 const RIGHT: Input = Input { right: true, ..Input::NONE };
 const DOWN: Input = Input { down: true, ..Input::NONE };
+const UP: Input = Input { up: true, ..Input::NONE };
 const A: Input = Input { a: true, ..Input::NONE };
 
 /// Moves the mouse until the pointer of the first is at a place of the canvas.
@@ -116,6 +118,52 @@ fn an_outfit_is_picked_with_keys_and_friends_see_it() {
     let events = press(&mut world, acts(USE), Input::NONE);
     assert_eq!(events, [Event::Dressed { seat: 0 }]);
     assert!(events.iter().all(World::saves) && seat(&world, 0).menu.is_none());
+}
+
+#[test]
+fn how_one_runs_is_picked_at_the_mirror_and_seen_there_and_by_friends() {
+    let mut world = at(Thing::Mirror);
+    assert_eq!(seat(&world, 0).look.style(), Style::Athletic);
+    press(&mut world, acts(USE), Input::NONE);
+    let drawn = |world: &World, by: u32| {
+        let mut d = DrawList::new();
+        world.draw_seat(by, &mut d);
+        d.commands().iter().filter(|one| format!("{one:?}").contains("\"runner\"")).map(|one| format!("{one:?}")).collect::<Vec<_>>()
+    };
+    // It is the last row. There they run on the spot, before their own eyes alone.
+    press(&mut world, UP, Input::NONE);
+    assert_eq!(Row::ALL[seat(&world, 0).menu.as_ref().unwrap().row as usize], Row::Run);
+    for _ in 0..30 {
+        step(&mut world, &one(0, Input::NONE, Input::NONE));
+    }
+    assert_eq!(seat(&world, 0).menu.as_ref().unwrap().pace, 1.0);
+    let (own, stood) = (drawn(&world, 0), seat(&world, 0).gait.shown);
+    press(&mut world, RIGHT, Input::NONE);
+    assert_eq!((seat(&world, 0).look.style(), seat(&world, 0).chosen.style()), (Style::Light, Style::Light));
+    assert_ne!(drawn(&world, 0), own);
+    let hips = (seat(&world, 0).gait.shown.hips - stood.hips).length();
+    assert!(hips < 0.1, "a friend sees them stand, and not go {hips}");
+    assert_eq!(press(&mut world, acts(USE), Input::NONE), [Event::Dressed { seat: 0 }]);
+    // Out of the door, and it is how they run in the state that every friend has.
+    for _ in 0..40 {
+        step(&mut world, &one(0, UP, Input::NONE));
+    }
+    assert_eq!((seat(&world, 0).gait.style, seat(&world, 1).gait.style), (Style::Light, Style::Athletic));
+}
+
+/// What v0.5 kept says nothing of how one runs.
+#[test]
+fn an_outfit_from_before_there_was_a_choice_of_runs_opens_with_the_first() {
+    let text = r#"{"look":{"skin":4,"hair":1,"dye":0,"hat":2,"hat_color":4,"top":1,"top_color":9,"legs":0,"legs_color":10,"shoes":3},"learnt":["run"]}"#;
+    let world = World::load(1, Tuning::default(), &serde_json::from_str(text).unwrap()).unwrap();
+    let look = seat(&world, 0).chosen;
+    assert_eq!((look.top_color, look.shoes, look.run, look.style()), (9, 3, 0, Style::Athletic));
+    // And what is kept now has it.
+    let own = Look { run: 1, ..look };
+    let mut world = world;
+    world.seats[0].as_mut().unwrap().chosen = own;
+    let again = World::load(1, Tuning::default(), &world.save().unwrap()).unwrap();
+    assert_eq!((seat(&again, 0).chosen, seat(&again, 0).look.style()), (own, Style::Light));
 }
 
 #[test]
@@ -232,7 +280,7 @@ fn home_takes_two_presses_out_in_the_town() {
 #[test]
 fn what_one_has_on_and_has_learnt_is_there_next_time() {
     let mut world = World::new(1, Tuning::default());
-    let look = Look { top: 3, top_color: 9, hat: 2, ..FIRST[2] };
+    let look = Look { top: 3, top_color: 9, hat: 2, run: 1, ..FIRST[2] };
     let own = world.seats[0].as_mut().unwrap();
     (own.look, own.chosen, own.learnt) = (look, look, 0b101);
     let save = world.save().unwrap();

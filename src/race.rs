@@ -22,6 +22,7 @@ use crate::home::{self, Thing};
 use crate::look::Row;
 use crate::older::{Ground, mix_place};
 use crate::pale::Pale;
+use crate::pose::Style;
 use crate::runner::{Mode, Moves, RUNNER, Runner, Want};
 use crate::town::town;
 use crate::track::Track;
@@ -147,6 +148,9 @@ pub struct Run {
     /// The number of the [`Rules`] it was run by.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub rules: u32,
+    /// How they ran, for the pale runner: only seen.
+    #[serde(default)]
+    pub style: Style,
 }
 
 // By reference, as serde calls it.
@@ -691,7 +695,7 @@ impl Seat {
         };
         self.put(start.at, start.heading);
         let place = self.place();
-        let pales = races.along(course, self.who).into_iter().filter_map(|run| Pale::new(run.who, run.steps, &run.track, place)).collect();
+        let pales = races.along(course, self.who).into_iter().filter_map(|run| Some(Pale::new(run.who, run.steps, &run.track, place)?.in_style(run.style))).collect();
         self.racing = Some(Racing { course: Some(course), pales, there: true, ..racing_of(start) });
         self.hand = Hand::default();
         self.flash = self.flash.max(FLASH / 2);
@@ -878,7 +882,7 @@ impl Seat {
             let mut track = racing.track;
             track.add(steps, &self.runner, true);
             let ground = Ground::of(&track, &town().solids, moves);
-            races.take(course, Run { who, top, steps, track, ground, old: false, rules: number });
+            races.take(course, Run { who, top, steps, track, ground, old: false, rules: number, style: self.look.style() });
             Done { steps, place: 0, own: None, best: None, since: 0 }
         });
         news.steps = steps;
@@ -987,7 +991,7 @@ impl Seat {
         let own = runs.iter().find(|run| run.who == who && !run.old).map(|run| run.steps);
         let best = runs.first().filter(|run| !run.old).map(|run| (run.steps, run.top));
         let ground = Ground::of(&track, &town().solids, moves);
-        let (at, kept) = races.take(course, Run { who, top, steps: since, track, ground, old: false, rules: races.rules(course).number() });
+        let (at, kept) = races.take(course, Run { who, top, steps: since, track, ground, old: false, rules: races.rules(course).number(), style: self.look.style() });
         let first = kept && at == 0;
         racing.done = Some(Done { steps: since, place: at as u32, own, best, since: 0 });
         racing.pales.clear();

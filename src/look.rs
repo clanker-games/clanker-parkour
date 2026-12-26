@@ -11,6 +11,8 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::pose::Style;
+
 /// The colors of all that is cloth, by name and as the menu shows them. The first eight are
 /// the tops the eight begin in, and `src/people.rs` has each as a color of the palette.
 pub const COLORS: [(&str, Color); 12] = [
@@ -49,6 +51,8 @@ pub const HAIRS: [&str; 6] = ["Short", "Cropped", "Tail", "Curls", "Bob", "Shave
 pub const HATS: [&str; 6] = ["None", "Band", "Cap", "Beanie", "Headphones", "Helmet"];
 pub const TOPS: [&str; 6] = ["Tee and pack", "Striped shirt", "Vest", "Hoodie", "Puffer", "Jersey"];
 pub const LEGS: [&str; 5] = ["Joggers", "Cargos", "Tights", "Shorts", "Track pants"];
+/// How one runs, a [`Style`] each.
+pub const RUNS: [&str; 2] = ["Athletic", "Light"];
 
 /// The tops and legs that something is asked of.
 pub const TEE: usize = 0;
@@ -78,11 +82,12 @@ pub enum Row {
     Legs,
     LegsColor,
     Shoes,
+    Run,
 }
 
 impl Row {
-    pub const ALL: [Row; 10] = [
-        Row::Top, Row::TopColor, Row::Legs, Row::LegsColor, Row::Shoes, Row::Hat, Row::HatColor, Row::Hair, Row::Dye, Row::Skin,
+    pub const ALL: [Row; 11] = [
+        Row::Top, Row::TopColor, Row::Legs, Row::LegsColor, Row::Shoes, Row::Hat, Row::HatColor, Row::Hair, Row::Dye, Row::Skin, Row::Run,
     ];
 
     pub fn title(self) -> &'static str {
@@ -93,6 +98,7 @@ impl Row {
             Row::Top => "TOP",
             Row::Legs => "LEGS",
             Row::Shoes => "SHOES",
+            Row::Run => "RUN",
             Row::Dye | Row::HatColor | Row::TopColor | Row::LegsColor => "",
         }
     }
@@ -109,6 +115,7 @@ impl Row {
             Row::Hat => &HATS,
             Row::Top => &TOPS,
             Row::Legs => &LEGS,
+            Row::Run => &RUNS,
             _ => &[],
         }
     }
@@ -136,18 +143,21 @@ pub struct Look {
     pub legs: u8,
     pub legs_color: u8,
     pub shoes: u8,
+    /// How they run, which a look from before there was a choice does not say: that is the first.
+    #[serde(default)]
+    pub run: u8,
 }
 
 /// What each seat has on to begin with.
 pub const FIRST: [Look; 8] = [
-    Look { skin: 2, hair: 0, dye: 1, hat: 1, hat_color: 7, top: 0, top_color: 0, legs: 0, legs_color: 8, shoes: 7 },
-    Look { skin: 4, hair: 1, dye: 0, hat: 2, hat_color: 4, top: 1, top_color: 1, legs: 0, legs_color: 10, shoes: 0 },
-    Look { skin: 1, hair: 2, dye: 2, hat: 0, hat_color: 7, top: 2, top_color: 2, legs: 2, legs_color: 9, shoes: 4 },
-    Look { skin: 3, hair: 1, dye: 0, hat: 3, hat_color: 5, top: 3, top_color: 3, legs: 3, legs_color: 11, shoes: 7 },
-    Look { skin: 0, hair: 3, dye: 3, hat: 0, hat_color: 2, top: 4, top_color: 4, legs: 4, legs_color: 9, shoes: 7 },
-    Look { skin: 5, hair: 3, dye: 0, hat: 4, hat_color: 4, top: 5, top_color: 5, legs: 1, legs_color: 10, shoes: 0 },
-    Look { skin: 1, hair: 4, dye: 0, hat: 1, hat_color: 7, top: 1, top_color: 6, legs: 3, legs_color: 8, shoes: 4 },
-    Look { skin: 4, hair: 5, dye: 0, hat: 2, hat_color: 6, top: 0, top_color: 7, legs: 0, legs_color: 11, shoes: 6 },
+    Look { skin: 2, hair: 0, dye: 1, hat: 1, hat_color: 7, top: 0, top_color: 0, legs: 0, legs_color: 8, shoes: 7, run: 0 },
+    Look { skin: 4, hair: 1, dye: 0, hat: 2, hat_color: 4, top: 1, top_color: 1, legs: 0, legs_color: 10, shoes: 0, run: 0 },
+    Look { skin: 1, hair: 2, dye: 2, hat: 0, hat_color: 7, top: 2, top_color: 2, legs: 2, legs_color: 9, shoes: 4, run: 0 },
+    Look { skin: 3, hair: 1, dye: 0, hat: 3, hat_color: 5, top: 3, top_color: 3, legs: 3, legs_color: 11, shoes: 7, run: 0 },
+    Look { skin: 0, hair: 3, dye: 3, hat: 0, hat_color: 2, top: 4, top_color: 4, legs: 4, legs_color: 9, shoes: 7, run: 0 },
+    Look { skin: 5, hair: 3, dye: 0, hat: 4, hat_color: 4, top: 5, top_color: 5, legs: 1, legs_color: 10, shoes: 0, run: 0 },
+    Look { skin: 1, hair: 4, dye: 0, hat: 1, hat_color: 7, top: 1, top_color: 6, legs: 3, legs_color: 8, shoes: 4, run: 0 },
+    Look { skin: 4, hair: 5, dye: 0, hat: 2, hat_color: 6, top: 0, top_color: 7, legs: 0, legs_color: 11, shoes: 6, run: 0 },
 ];
 
 impl Look {
@@ -168,6 +178,7 @@ impl Look {
             Row::Legs => &mut self.legs,
             Row::LegsColor => &mut self.legs_color,
             Row::Shoes => &mut self.shoes,
+            Row::Run => &mut self.run,
         }
     }
 
@@ -212,6 +223,10 @@ impl Look {
 
     pub fn is_whole(&self) -> bool {
         Row::ALL.into_iter().all(|row| self.get(row) < row.count())
+    }
+
+    pub fn style(&self) -> Style {
+        if self.run == 1 { Style::Light } else { Style::Athletic }
     }
 
     /// The solids it is drawn with, by the bone each is on.

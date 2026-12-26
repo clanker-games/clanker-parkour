@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::drill::{self, ABOUT, COUNT, buttons_named, rows};
 use crate::home::{self, Thing};
 use crate::look::{Look, Row};
+use crate::pose::{self, Pose};
 use crate::runner::Mode;
 use crate::{DROP, Event, FLASH, HOME, HUD_INK, SEATS, Seat, USE, World};
 
@@ -33,7 +34,7 @@ const SCREEN: Color = Color::rgba(18, 44, 54, 240);
 
 /// The panel of the mirror, its first row and how far one is from the next.
 const PANEL: Rect = Rect::new(12.0, 20.0, 264.0, 318.0);
-const ROWS: (f32, f32) = (56.0, 25.0);
+const ROWS: (f32, f32) = (56.0, 23.0);
 /// Where a row's choice begins, how wide a color is, and how wide what is chosen by name.
 const CHOICE: f32 = 72.0;
 const SWATCH: f32 = 15.6;
@@ -57,6 +58,9 @@ pub struct Menu {
     pub since: u32,
     /// Whether anything was changed.
     pub changed: bool,
+    /// How far one at the mirror has got from standing to running on the spot, which they do
+    /// while they choose how they run.
+    pub pace: f32,
 }
 
 /// What the pointer is on.
@@ -118,7 +122,7 @@ pub(crate) fn turned_to(held: &mut u32, input: &Input, pressed: &Input) -> (i32,
 
 impl Menu {
     fn new(thing: Thing, row: usize) -> Menu {
-        Menu { thing, row: row as u32, pointer: None, held: 0, since: 0, changed: false }
+        Menu { thing, row: row as u32, pointer: None, held: 0, since: 0, changed: false, pace: 0.0 }
     }
 
     fn count(&self) -> usize {
@@ -181,6 +185,8 @@ impl Menu {
                     }
                 }
                 self.changed |= *look != was;
+                let runs = Row::ALL[self.row as usize] == Row::Run;
+                self.pace = (self.pace + if runs { 0.06 } else { -0.06 }).clamp(0.0, 1.0);
             }
             Thing::Computer => {
                 let same = hit == Some(Hit::Row(self.row as usize));
@@ -286,6 +292,17 @@ pub fn before_the_mirror(seat: &Seat) -> Option<(Camera3, f32)> {
     let aim = (at.ground() + right * -5.6).at_height(at.z + 8.0);
     let turn = toward.angle() + 0.9 * trig::sin(menu.since as f32 * 0.016);
     Some((Camera3::look(eye, aim).angle(0.86), turn))
+}
+
+/// How one at the mirror is held before their own eyes: they run on the spot while they choose
+/// how, and stand as `stood` has them for the rest.
+pub fn held_before_the_mirror(seat: &Seat, stood: &Pose) -> Pose {
+    const SPEED: f32 = 50.0;
+    let Some(menu) = seat.menu.as_ref().filter(|menu| menu.pace > 0.0) else {
+        return *stood;
+    };
+    let phase = (menu.since as f32 * SPEED * DT / pose::stride(SPEED)).rem_euclid(1.0);
+    stood.toward(&pose::going(seat.look.style(), SPEED, phase, 0.0, 0.0), pose::ease(0.0, 1.0, menu.pace))
 }
 
 fn frame(d: &mut DrawList, rect: Rect, color: Color) {
