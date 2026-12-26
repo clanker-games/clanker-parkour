@@ -64,20 +64,22 @@ struct Ring {
     size: Size,
     under: Under,
     foot: f32,
+    parted: bool,
 }
 
 /// Something under way through the ground.
 pub struct Dig<'a> {
     works: &'a mut Works,
-    look: Look,
+    pub(super) look: Look,
     at: Vec3,
     turn: f32,
     pub(super) size: Size,
     under: Under,
     foot: f32,
+    parted: bool,
     rings: Vec<Ring>,
     from: Vec3,
-    legs: Vec<(Go, Vec3)>,
+    pub(super) legs: Vec<(Go, Vec3)>,
     /// How far it is since the last lamp, and since something was pasted on a wall.
     dark: f32,
     bare: f32,
@@ -86,13 +88,13 @@ pub struct Dig<'a> {
 
 impl<'a> Dig<'a> {
     pub fn new(works: &'a mut Works, look: Look, at: Vec3, turn: f32, size: Size) -> Dig<'a> {
-        let mut dig = Dig { works, look, at, turn, size, under: Under::Floor, foot: FOOT, rings: Vec::new(), from: at, legs: Vec::new(), dark: 40.0, bare: 60.0, pasted: 0 };
+        let mut dig = Dig { works, look, at, turn, size, under: Under::Floor, foot: FOOT, parted: false, rings: Vec::new(), from: at, legs: Vec::new(), dark: 40.0, bare: 60.0, pasted: 0 };
         dig.ring(1.0);
         dig
     }
 
     fn ring(&mut self, stretch: f32) {
-        self.rings.push(Ring { at: self.at, way: Vec2::from_angle(self.turn), stretch, size: self.size, under: self.under, foot: self.foot });
+        self.rings.push(Ring { at: self.at, way: Vec2::from_angle(self.turn), stretch, size: self.size, under: self.under, foot: self.foot, parted: self.parted });
     }
 
     /// Sets things from where it is.
@@ -104,6 +106,22 @@ impl<'a> Dig<'a> {
     pub fn place(&self, at: Vec3) -> Vec3 {
         let ahead = Vec2::from_angle(self.turn);
         (self.at.ground() + ahead * at.x + ahead.perpendicular() * at.y).at_height(self.at.z + at.z)
+    }
+
+    /// Where it is and the way it goes.
+    pub fn here(&self) -> (Vec3, f32) {
+        (self.at, self.turn)
+    }
+
+    /// Sets what comes next from another place and another way. Nothing is dug from there.
+    pub fn there(&mut self, (at, turn): (Vec3, f32)) {
+        (self.at, self.turn) = (at, turn);
+    }
+
+    /// From here on a low wall with posts on it goes along the middle, or no more.
+    pub fn parted(&mut self, parted: bool) {
+        self.parted = parted;
+        self.rings.last_mut().expect("it has begun").parted = parted;
     }
 
     /// Straight ahead, `rise` up over all of it.
@@ -285,6 +303,15 @@ impl<'a> Dig<'a> {
             works.mesh("tunnel", |name| tunnel(name, pieces, &look));
         }
         let floor = |ring: &Ring| ring.under;
+        for two in rings.windows(2).filter(|two| two[0].parted) {
+            let way = (two[1].at - two[0].at).ground();
+            let mut b = works.b((two[0].at + two[1].at) * 0.5, way.angle());
+            // Down into the trenches, and a little into the next.
+            b.block(vec3(0.0, 0.0, -MORE * 2.0), vec3(way.length() + 0.5, 4.0, PARTS + MORE * 2.0 - 1.4), paint::WHITE);
+            b.block(vec3(0.0, 0.0, PARTS - 1.4), vec3(way.length() + 0.7, 5.0, 1.4), look.paint);
+            // Posts on it to the vault, or its top would be the quickest way of all.
+            b.block(vec3(way.length() / 2.0 - 4.0, 0.0, PARTS), vec3(5.0, 6.6, two[1].size.high - PARTS), paint::WHITE);
+        }
         if look.rails {
             for pieces in split(&rings, 5, |a, b| floor(a) == floor(b)) {
                 if floor(&pieces[0]) == Under::Floor {
@@ -408,6 +435,9 @@ fn bed(name: &'static str, rings: &[Ring], up: f32, skin: Skin) -> Shape {
     }
     Shape { name, corners, faces, paints: Vec::new() }
 }
+
+/// How high the wall along the middle of a tunnel is, to look over at who comes the other way.
+pub const PARTS: f32 = 14.0;
 
 /// Rails and sleepers along some rings, only to look at, and none up or down a step.
 fn rails(name: &'static str, rings: &[Ring]) -> Shape {

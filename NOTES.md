@@ -18,7 +18,7 @@ v0.3, dated today, and commits nothing. -->
 - Bars swing half as fast again, and letting go throws you about half a meter further.
 - Let go of a bar late, and you catch the next one and swing on, where you often ended up on top of it.
 - The underground: an old station far below the street, with a tunnel to race your friends through at every arch. Look for the blue signs with an arrow down, by your home, at the west end of the street, on the harbor's quay and by the garage, or go there from your phone.
-- Four new races down there. Gold line is the easy one, over a train and through a closed station. Teal line is flooded, and Orange line is still being dug: both want a sprint. Night line is the wild one, over a black lake and up between two walls. The marks by each arch say how hard it is, and the map behind the stairs shows where it goes.
+- Six new races down there. Green line is the short one, out and back past your friends, and Gold line goes over a train and through a closed station: both are easy. Teal line is flooded, Orange line is still being dug, and Circle line goes right round under the city in more than a minute: those want a sprint. Night line is the wild one, over a black lake and up between two walls. The marks by each arch say how hard it is, and the map by the gold arch shows where they all go.
 
 ## Interface
 

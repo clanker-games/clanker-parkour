@@ -55,14 +55,17 @@ fn no_tunnel_runs_into_another_or_comes_near_the_day() {
     }
 }
 
-/// How far `at` is from the way a line goes, as seen from above.
+/// How far `at` is from the way a line goes, as seen from above, and more where it is far over
+/// or under that: another line may go there.
 fn off(flow: &Flow, at: Vec3) -> f32 {
     let places: Vec<Vec3> = std::iter::once(flow.from).chain(flow.legs.iter().map(|leg| leg.1)).collect();
-    let to = |a: Vec2, b: Vec2| {
+    let to = |from: Vec3, to: Vec3| {
+        let (a, b) = (from.ground(), to.ground());
         let share = ((at.ground() - a).dot(b - a) / (b - a).dot(b - a).max(1.0)).clamp(0.0, 1.0);
-        (at.ground() - a - (b - a) * share).length()
+        let over = at.z - from.z - (to.z - from.z) * share;
+        (at.ground() - a - (b - a) * share).length() + if (-84.0..84.0).contains(&over) { 0.0 } else { 200.0 }
     };
-    places.windows(2).map(|two| to(two[0].ground(), two[1].ground())).fold(f32::INFINITY, f32::min)
+    places.windows(2).map(|two| to(two[0], two[1])).fold(f32::INFINITY, f32::min)
 }
 
 /// Goes over all of a line by presses alone, and no further, and says who is held there.
@@ -109,6 +112,8 @@ all! {
     no_one_who_runs_is_held_on_the_teal_line no_one_who_sprints_is_held_on_the_teal_line "the teal line"
     no_one_who_runs_is_held_on_the_orange_line no_one_who_sprints_is_held_on_the_orange_line "the orange line"
     no_one_who_runs_is_held_on_the_night_line no_one_who_sprints_is_held_on_the_night_line "the night line"
+    no_one_who_runs_is_held_on_the_circle_line no_one_who_sprints_is_held_on_the_circle_line "the circle line"
+    no_one_who_runs_is_held_on_the_green_line no_one_who_sprints_is_held_on_the_green_line "the green line"
 }
 
 #[test]

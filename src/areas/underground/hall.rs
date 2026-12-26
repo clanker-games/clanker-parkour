@@ -13,7 +13,7 @@ const DOME: f32 = 102.0;
 /// How high the gallery is, how far in it comes and how far round it goes to each side.
 pub const GALLERY: f32 = 46.0;
 const IN: f32 = 82.0;
-const ROUND: f32 = 0.62;
+const ROUND: f32 = 0.42;
 /// How far from the middle an arch's wall is, and how thick it is.
 const ARCH: f32 = 107.0;
 const THICK: f32 = 8.0;
@@ -25,6 +25,10 @@ pub const GOLD: f32 = PI;
 pub const TEAL: f32 = PI / 3.0;
 pub const NIGHT: f32 = PI * 2.0 / 3.0;
 pub const WORKS: f32 = -FRAC_PI_2;
+pub const CIRCLE: f32 = -PI / 4.0;
+pub const GREEN: f32 = -PI * 3.0 / 4.0;
+/// The way to the hole high in the wall that the circle line comes back by.
+pub const HOLE: f32 = PI * 5.0 / 6.0;
 
 /// The stairs from the plaza by the home, whose landing is at the gallery.
 pub const GATE: Gate = Gate { at: vec2(366.0, 46.0), turn: 1, deep: -HALL.z - GALLERY, on: 366.0 - HALL.x - FAR, color: paint::GOLD };
@@ -34,14 +38,14 @@ pub const SIZE: Size = Size { half: 28.0, wall: 30.0, high: 58.0 };
 
 pub(super) fn build(works: &mut Works) {
     round(works);
-    let lines = [(GOLD, paint::GOLD), (TEAL, paint::TEAL), (NIGHT, paint::BLUE), (WORKS, paint::ORANGE)];
+    let lines = [(GOLD, paint::GOLD, 1), (TEAL, paint::TEAL, 2), (NIGHT, paint::BLUE, 3), (WORKS, paint::ORANGE, 2), (CIRCLE, paint::BRICK, 2), (GREEN, paint::LEAF, 1)];
     let mut b = works.b(HALL, 0.0);
     // The wall between the arches, and over the way in from the stairs.
     let wide = 2.0 * (FAR + THICK) * trig::tan(PI / SIDES as f32);
     for k in 0..SIDES {
         let angle = TAU * k as f32 / SIDES as f32;
         let off = |other: f32| crate::runner::wrapped(angle - other).abs();
-        if lines.iter().any(|(line, _)| off(*line) < 0.3) {
+        if lines.iter().any(|(line, ..)| off(*line) < 0.3) {
             continue;
         }
         let middle = (Vec2::from_angle(angle) * (FAR + THICK / 2.0)).at_height(0.0);
@@ -49,8 +53,8 @@ pub(super) fn build(works: &mut Works) {
             b.turned(middle + vec3(0.0, 0.0, low), vec3(THICK, wide, high - low), angle, paint);
         };
         panel(-6.0, 12.0, paint::BRICK);
-        if k == 0 || k == 6 {
-            // The way in from the stairs, and the one the night line comes back by.
+        if [0, 6, 10].contains(&k) {
+            // The way in from the stairs, and those the night and the circle line come back by.
             panel(12.0, GALLERY, paint::WHITE);
             panel(GALLERY + 28.0, WALLS + 6.0, paint::WHITE);
         } else {
@@ -61,12 +65,12 @@ pub(super) fn build(works: &mut Works) {
         b.turned((Vec2::from_angle(seam) * FAR).at_height(0.0), vec3(5.0, 5.0, WALLS + 4.0), seam, paint::PLASTER);
     }
     // The floor's lines, each to its arch.
-    for (angle, color) in lines {
+    for (angle, color, _) in lines {
         let way = Vec2::from_angle(angle);
         b.plank((way * 34.0).at_height(0.25), (way * OUT).at_height(0.25), 5.0, 0.5, color).hard = false;
     }
     // Beside each arch its color hangs, with a mark for how hard it is: one, two or three.
-    for ((angle, color), marks) in lines.into_iter().zip([1, 2, 3, 2]) {
+    for (angle, color, marks) in lines {
         let mut b = b.from(Vec3::ZERO, angle);
         for side in [-37.2, 37.2] {
             b.seen(vec3(ARCH - 0.5, side, 18.0), vec3(0.6, 12.0, 38.0), color);
@@ -78,7 +82,7 @@ pub(super) fn build(works: &mut Works) {
         }
     }
     // Where one waited.
-    for k in [1, 2, 10, 14, 16, 20, 21, 22] {
+    for k in [1, 2, 23] {
         let angle = TAU * k as f32 / SIDES as f32;
         b.turned((Vec2::from_angle(angle) * (FAR - 5.0)).at_height(0.0), vec3(5.0, 19.0, 5.6), angle, paint::WOOD);
     }
@@ -87,31 +91,31 @@ pub(super) fn build(works: &mut Works) {
     light(works);
 }
 
-/// The map of it all, on a board on the wall behind the stairs: every line as it goes, north up.
+/// The map of it all, on a board on the wall by the arch of the gold line: every line as it goes, north up.
 pub(super) fn map(works: &mut Works) {
-    const BOARD: f32 = 46.0;
+    const BOARD: f32 = 34.0;
     /// How far from the middle of the island the map goes.
-    const REACH: f32 = 830.0;
+    const REACH: f32 = 980.0;
     /// How far off the straight way from one place to another those between may be.
     const NEAR: f32 = 26.0;
-    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE]))
+    let flows: Vec<(Vec<Vec2>, Color)> = (works.named.flows.iter().zip([paint::GOLD, paint::TEAL, paint::ORANGE, paint::BLUE, paint::BRICK, paint::LEAF]))
         .map(|(flow, color)| {
             let all: Vec<Vec2> = std::iter::once(HALL.ground()).chain(flow.legs.iter().map(|leg| leg.1.ground())).collect();
             (straightened(&all, NEAR), color)
         })
         .collect();
-    let angle = TAU * 15.0 / SIDES as f32;
-    let mut b = works.b(HALL + (Vec2::from_angle(angle) * (FAR - 9.0)).at_height(0.0), angle);
-    b.block(vec3(0.0, 0.0, 8.0), vec3(2.0, BOARD + 4.0, BOARD + 4.0), paint::SLATE);
-    b.seen(vec3(-0.9, 0.0, 10.0), vec3(1.0, BOARD, BOARD), paint::WHITE);
+    let angle = HOLE;
+    let mut b = works.b(HALL + (Vec2::from_angle(angle) * (FAR - 6.0)).at_height(0.0), angle);
+    b.block(vec3(0.0, 0.0, 6.0), vec3(2.0, BOARD + 3.0, BOARD + 3.0), paint::SLATE);
+    b.seen(vec3(-0.9, 0.0, 7.5), vec3(1.0, BOARD, BOARD), paint::WHITE);
     for side in [-1.0, 1.0] {
-        b.block(vec3(0.0, side * BOARD * 0.4, 0.0), vec3(1.6, 3.0, 8.0), paint::SLATE);
+        b.block(vec3(0.0, side * BOARD * 0.4, 0.0), vec3(1.6, 3.0, 6.0), paint::SLATE);
     }
-    let on = |at: Vec2, over: f32| vec3(-1.5 - over, at.x / REACH * BOARD / 2.0, 10.0 + BOARD / 2.0 - at.y / REACH * BOARD / 2.0);
+    let on = |at: Vec2, over: f32| vec3(-1.5 - over, at.x / REACH * BOARD / 2.0, 7.5 + BOARD / 2.0 - at.y / REACH * BOARD / 2.0);
     for (k, (places, color)) in flows.iter().enumerate() {
         let over = 0.12 * k as f32;
         for two in places.windows(2) {
-            b.plank(on(two[0], over), on(two[1], over), 0.5, 1.7, *color).hard = false;
+            b.plank(on(two[0], over), on(two[1], over), 0.5, 1.3, *color).hard = false;
         }
         let end = on(*places.last().expect("it has some"), 0.7);
         b.seen(end - vec3(0.0, 0.0, 1.5), vec3(0.5, 3.0, 3.0), *color);
@@ -165,7 +169,7 @@ fn round(works: &mut Works) {
             _ => ('f', 0),
         })
     });
-    for angle in [GOLD, TEAL, NIGHT, WORKS] {
+    for angle in [GOLD, TEAL, NIGHT, WORKS, CIRCLE, GREEN] {
         works.mesh("hall_arch", |name| arch(name, angle));
     }
 }

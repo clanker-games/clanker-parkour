@@ -18,9 +18,11 @@ pub use gate::Gate;
 mod dig;
 mod gate;
 mod gold;
+mod green;
 mod hall;
 mod night;
 mod orange;
+mod red;
 mod teal;
 
 /// All that is lower than this is the underground, and nothing else is.
@@ -126,6 +128,8 @@ fn works() -> &'static Works {
         teal::build(&mut works);
         orange::build(&mut works);
         night::build(&mut works);
+        red::build(&mut works);
+        green::build(&mut works);
         hall::map(&mut works);
         works
     })
@@ -228,7 +232,7 @@ pub fn light(d: &mut DrawList, camera: &Camera3, horizon: Color, deep: f32) {
     let dark = Color::hex(0x1c_22_38);
     let far = mix(horizon, dark);
     let toward = crate::LIGHT + (vec3(0.25, 0.3, 1.1) - crate::LIGHT) * deep;
-    let (lit, shade) = (mix(crate::TINT.0, Color::rgba(30, 34, 70, 150)), mix(crate::TINT.1, Color::rgba(24, 26, 62, 190)));
+    let (lit, shade) = (mix(crate::TINT.0, Color::rgba(30, 34, 70, 150)), mix(crate::TINT.1, Color::rgba(30, 32, 70, 128)));
     let haze = (crate::HAZE.0 + (160.0 - crate::HAZE.0) * deep, crate::HAZE.1 + (820.0 - crate::HAZE.1) * deep);
     d.clear(far);
     d.scene(*camera)

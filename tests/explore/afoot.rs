@@ -156,10 +156,13 @@ fn walks(town: &Town, moves: &Moves, from: Vec3, way: Vec2, far: f32, jumps: boo
             more += 0.5 * 60.0 * (2.0 * fall / moves.gravity).sqrt();
         }
         let mut there = next.at_height(hit.at.z);
-        // In a tunnel what hangs over all of the way is slid under and dived through, as fast as
-        // one runs. On the island there is a way round.
-        let slips = there.z < underground::DEEP && town.solids.fits(&DIVE, there);
-        if !slips && !town.solids.fits(&RUNNER.body, there) {
+        // In a tunnel what hangs over all of the way is slid under and dived through, which costs
+        // a real one some ten steps. On the island there is a way round.
+        let stands = town.solids.fits(&RUNNER.body, there);
+        let slips = !stands && there.z < underground::DEEP && town.solids.fits(&DIVE, there);
+        if slips {
+            more += 2.0;
+        } else if !stands {
             // Up on what is low, whose side a body meets before its middle is over it.
             // Not on the island, where the trails of low boulders would then be gone along by feet
             // from top to top over gaps this looks no nearer at.
