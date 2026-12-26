@@ -31,8 +31,9 @@ None of it the owner's word.
 - **Hard means a sprint.** The first leap of the teal and the orange line is not made at a run, as with every hard line of the island. The way round it is through the trench.
 - **Options are few:** over a thing or through what is under it. The circle line has a second way at two places: a strip along the wall, where no one falls, with crates to get over that cost more than the leaps. The twin line is made of them: a quick and a sure side all the way, and one sees over the wall what the other way costs. The freight line has one at two places as well: the same beside its posts, and in the yard the two rows of roofs on the right, with shorter gaps and a low thing to go over on each.
 - **Two middle flags on each**, so that no one cuts a line short over the street or back through the hall. A search for the quickest way by the holes and trenches takes 8 to 13 hundredths longer than the line, `docs/races.md`, and that one is never slow and never wrong.
+- **The edge of every gap is yellow**, on both sides of it, as at a platform: on the floor's own color it was seen a third of a second before the leap, and now from the bend before it. It is only to be seen, `EDGE` in `dig.rs`, and `tests/underground.rs` looks for it at each trench.
 - **Light.** The sun does not come down. Lamps hang every 10 m or so, a color for each line, and the nearest 26 are lit.
-- **Sound.** One hears feet and the radio, and nothing of the sea or the birds. No sound of its own was made for it.
+- **Sound.** One hears nothing of the sea or the birds, but lamps that hum, water that drips, a train far off, and one's own steps given back by the walls: [sound.md](sound.md).
 
 ## How it is made
 
@@ -51,6 +52,6 @@ None of it the owner's word.
 
 `tests/underground.rs`: no tunnel runs into another or up into the sea, everything on each line, at a run and at a sprint, leads on to its end or back to the hall and holds no one, the stairs are run down and up with nothing pressed, eight start in the hall, each leg is lit, and every view along the lines is drawn as the graphics card would. `tests/areas.rs` runs each line as it does the island's: the easy one with a quarter of a second for each press and at a run too, the hard ones with an eighth, the wild one with a thirtieth, and all but the easy two fail at a run. `tests/races.rs` runs each as a race and plays it back.
 
-From the hall a frame has about a third of the parts of one from the street, and takes the same time to draw.
+From the hall a frame has about half the parts of one from the street. Drawn by one thread and no graphics card at 640x360, as a browser without one does it, 32 places along the lines take 23 ms in the middle and 36 at most, where the island takes 23 to 45. Of that the lamps are 6 ms, and nearly all of it is the nearest few: with the nearest 8 alone it is half a millisecond less, so all 26 stay. By a graphics card 32 lamps add 0.2 to 0.3 ms on a strong one, the engine's own numbers.
 
-**Not checked:** how it feels, whether a line is as hard as it says to a hand and an eye, whether it is too dark or too bright on a real screen, and what a web browser on a weak computer makes of 26 lamps.
+**Not checked:** how it feels, whether a line is as hard as it says to a hand and an eye, whether it is too dark or too bright on a real screen, and how it runs in a real browser or on a weak computer's own graphics: nothing here has a graphics card, and no browser was opened.

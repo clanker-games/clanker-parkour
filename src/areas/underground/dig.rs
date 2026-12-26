@@ -19,6 +19,8 @@ const FOOT: f32 = 40.0;
 const MORE: f32 = FOOT - FLOOR;
 /// Where the stripe in the line's color is on the walls.
 const STRIPE: (f32, f32) = (13.0, 18.0);
+/// How wide the strip along the edge of a trench is, which is to be seen in time by who sprints.
+const EDGE: f32 = 4.0;
 /// The most degrees two pieces of a bend are apart.
 const FACET: f32 = 9.0;
 /// How many rings one mesh has: it may have 256 corners, and a ring has 26.
@@ -322,6 +324,20 @@ impl<'a> Dig<'a> {
                     }
                 }
             }
+        }
+        for (k, ring) in rings.iter().enumerate().skip(1) {
+            // Where a trench begins and where it ends, a strip along the edge of the floor.
+            let way = match (floor(&rings[k - 1]), floor(ring)) {
+                (Under::Floor, Under::Trench(..)) => -1.0,
+                (Under::Trench(..), Under::Floor) if k + 1 < rings.len() => 1.0,
+                _ => continue,
+            };
+            let other = if way < 0.0 { &rings[k - 1] } else { &rings[k + 1] };
+            let along = other.at - ring.at;
+            // Up or down a slope it goes with the floor.
+            let rise = if along.ground().length() > EDGE { along.z / along.ground().length() } else { 0.0 };
+            let end = |by: f32| (ring.at.ground() + ring.way * (way * by)).at_height(ring.at.z + rise * by + 0.3);
+            works.b(Vec3::ZERO, 0.0).plank(end(0.0), end(EDGE), ring.size.half * 2.0 + 1.0, 0.8, paint::GOLD).hard = false;
         }
         for pieces in split(&rings, 60, |a, b| floor(a) == floor(b)) {
             match floor(&pieces[0]) {

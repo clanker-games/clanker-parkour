@@ -7,7 +7,7 @@ use engine::parts::check_gpu;
 use parkour::areas::underground::{self, Cut, DEEP, GATES, HALL};
 use parkour::areas::{Area, Flow, Go};
 use parkour::runner::{Mode, Moves, RUNNER, Runner, Want};
-use parkour::town::town;
+use parkour::town::{Form, Part, paint, town};
 use parkour::{SEATS, Start, Tuning, World};
 
 #[allow(dead_code)]
@@ -272,4 +272,24 @@ fn it_is_drawn_from_every_place_on_it() {
             from = at;
         }
     }
+}
+
+/// One who sprints sees where the floor ends in time: a strip lies along each edge of a trench, on
+/// the floor and only to be seen.
+#[test]
+fn a_strip_lies_along_the_edge_of_every_trench() {
+    let strips: Vec<_> = town().parts.iter().filter(|part| part.at.z < DEEP && !part.hard && part.paint == paint::GOLD).collect();
+    let mut edges = 0;
+    for cuts in underground::cuts() {
+        for two in cuts.windows(2).filter(|two| (two[0].deep > 0.0) != (two[1].deep > 0.0)) {
+            edges += 1;
+            let lies = |part: &&Part| {
+                let Form::Block { size } = part.form else { return false };
+                let high = part.at.z + size.z * 0.5 - two[1].at.z;
+                (part.at - two[1].at).ground().length() < 3.0 && size.y > two[1].half && (0.1..0.6).contains(&high)
+            };
+            assert!(strips.iter().any(lies), "none at {:?}", two[1].at);
+        }
+    }
+    assert!(edges > 40, "{edges}");
 }
