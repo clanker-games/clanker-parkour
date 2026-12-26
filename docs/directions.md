@@ -36,11 +36,11 @@ On the cloud machine it was made on, four cores and no graphics card:
 
 - To find a way: 3 ms in the middle, 24 at the most, from the cliffs to Freight line, once for each press and each time one leaves the dots. In a match every machine finds every player's way, each a single time.
 - Nothing when the game opens: the net is read when the first way is asked for.
-- MEASURED
+- The dots themselves: some 50 more things in a frame of nearly 5,000, 0.03 ms to list and under a millisecond to draw without a graphics card. A step and a copy of the state take as long as without them.
 
 ## What is checked
 
-- `tests/directions.rs`: that the net's file is what the code gives. That a simulated player who asks on the phone and follows the dots, by the buttons alone, gets to **each of the 22 races from each of the 18 starts**, at a run and at a sprint: 746 ways, 50 more being too near for any. The same to a flag on each of the places to get to, and from each of them, roofs and cranes too, and out of the sea. The keys and the mouse, who sees the dots, where they are not offered, the flag, another way, a race on the way, flags taken up, and that every dot lies on a floor.
+- `tests/directions.rs`: that the net's file is what the code gives. That a simulated player who asks on the phone and follows the dots, by the buttons alone, gets to **each of the 22 races from each of the 18 starts**, at a run and at a sprint: 746 ways, 50 more being too near for any. The same to a flag on each of the places to get to, and from each of them, roofs and cranes too, and out of the sea. The keys and the mouse, who sees the dots, where they are not offered, the flag, another way, a race on the way, flags taken up, that every dot lies on a floor, and eight who press anything from every start, which breaks nothing.
 - `tests/together.rs`, `eight_friends_are_led_each_to_a_race_of_their_own_on_one_world`: eight simulated players over a late link who all ask, wander off, take them up and ask again, and end on the same world.
 - `tests/worlds.rs` opens the worlds of older versions as before.
 - `cargo run -q --release --example guide -- street "Tall houses" 60` draws the phone and a run along the dots to `out/guide/`, and pictures of several were looked at.
@@ -49,4 +49,5 @@ On the cloud machine it was made on, four cores and no graphics card:
 
 - **No person has followed them.** Whether the dots are easy to see at a sprint, whether they are in the way of the view, and whether a way feels like the one a person would take, only playing says. A simulated player goes up any wall it is told to: whether a person sees where and how is another matter.
 - One of the 67 places, the tip of the sail by the sea, was not got to by the simulated player, who misses the leap onto it. From a few places up high, the cranes and the old tree, it did not find the way down either.
+- `sim fuzz` was not run, since that machine has no sound library to build it with: the eight who press anything stand in for it.
 - It was not seen in a window, in a browser, on a phone or on a graphics card, and not tried on a gamepad. How long a way takes to find in a browser on a slow computer was not measured. It is once for each press.

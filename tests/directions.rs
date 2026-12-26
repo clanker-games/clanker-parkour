@@ -397,3 +397,58 @@ fn a_way_is_found_from_where_no_one_stands() {
         assert!((way.last().unwrap().at - to).length() < 1.0);
     }
 }
+
+/// Eight who press anything, most of all what has to do with the phone, from every start.
+#[test]
+fn nothing_that_is_pressed_breaks_them() {
+    let asked = each(&Start::ALL, |(from, start)| {
+        let mut world = new(*start);
+        let mut seed = start.slot(0).0.x.to_bits() | 1;
+        let mut any = |below: u32| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed % below
+        };
+        let mut held = [(NONE, 0_u32); SEATS];
+        let mut events = Vec::new();
+        for frame in 0..3000 {
+            for (index, (input, left)) in held.iter_mut().enumerate() {
+                if *left == 0 {
+                    // Not the first all the time, so that some way is run along.
+                    let out = world.seat(index).unwrap().phone.is_some();
+                    let press = |act: Act| (acts(act), 2);
+                    (*input, *left) = match any(if out { 14 } else { 22 }) {
+                        0..=2 if out => (DOWN, 2),
+                        3..=6 if out => (RIGHT, 2),
+                        7..=9 if out => (A, 2),
+                        10..=12 if out => press(LEDGES),
+                        0 | 1 => press(PHONE),
+                        2 => press(USE),
+                        3 => press(FLAG),
+                        4 if frame % 5 == 0 => press(HOME),
+                        5 | 6 => (Input { look: (any(180) as i16 - 90, 0), up: true, ..NONE }, 4),
+                        7..=9 => (Input { a: true, up: true, ..NONE }, 3 + any(20)),
+                        10 => (LEFT, 10),
+                        _ => (UP, 20 + any(60)),
+                    };
+                } else {
+                    *left -= 1;
+                    if *left == 0 {
+                        *input = NONE;
+                    }
+                }
+            }
+            world.step_players(&held.map(|(input, _)| input), &mut events);
+            world.check_invariants().unwrap_or_else(|why| panic!("{from}, frame {frame}: {why}"));
+            if frame % 300 == 0 {
+                (0..SEATS as u32).for_each(|index| _ = seen(&world, index, "way"));
+                let text = serde_json::to_string(&world).unwrap();
+                assert!(serde_json::from_str::<World>(&text).unwrap() == world, "{from}, frame {frame}");
+            }
+        }
+        events.iter().filter(|event| matches!(event, Event::WayAsked { .. })).count()
+    });
+    println!("ways asked for: {asked:?}");
+    assert!(asked.iter().sum::<usize>() > 60, "{asked:?}");
+}

@@ -10,7 +10,7 @@ The owner's idea, 2026-12-25: "allowing someone to put a flag in 1 spot and then
 - **Another go** is `use`, at any time in a race, and after it for as long as one is within 11 m of its end. It is there at once, with nothing between.
 - **Beside whoever tries** go the best run and the run just ahead of their own, as pale runners. They touch nothing and are in no one's way.
 - `flag` in a race leaves it. `flag` twice at one's own flags takes them up. `home` leaves a race too.
-- **The phone** has a second page, `ledges`, Tab, with every race and its best time. A button on one goes to its mark, from anywhere.
+- **The phone** has a second page, `ledges`, Tab, with every race and its best time. `Go there` goes to its mark, from anywhere, and `Directions` lays gold dots on the ground that lead there: `docs/directions.md`.
 - **The twenty-two long lines** of the island, `b.flow` in its areas, fourteen that are painted on it and the eight of the underground, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
 
 ## Middle flags, and no ground
