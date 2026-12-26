@@ -17,6 +17,8 @@ v0.3, dated today, and commits nothing. -->
 - A new run, sprint and walk: feet under your hips, arms that drive straight ahead, and shoulders that stay square. Everyone has it from the start. The run from before is still there, as Light, on the last row of the mirror at home, and you see each as you choose. Friends see yours, it is kept with your outfit, your pale runner has it in races, and neither is any faster.
 - Bars swing half as fast again, and letting go throws you about half a meter further.
 - Let go of a bar late, and you catch the next one and swing on, where you often ended up on top of it.
+- The underground: an old station far below the street, with a tunnel to race your friends through at every arch. Look for the blue signs with an arrow down, by your home, at the west end of the street, on the harbor's quay and by the garage, or go there from your phone.
+- Four new races down there. Gold line is the easy one, over a train and through a closed station. Teal line is flooded, and Orange line is still being dug: both want a sprint. Night line is the wild one, over a black lake and up between two walls. The marks by each arch say how hard it is, and the map behind the stairs shows where it goes.
 
 ## Interface
 

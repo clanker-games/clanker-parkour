@@ -12,7 +12,7 @@ pub mod flows;
 use std::collections::BTreeMap;
 
 use engine::prelude::*;
-use parkour::areas::{By, Trick};
+use parkour::areas::{By, Trick, underground};
 use parkour::runner::{Did, Mode, Moves, RUNNER, Runner, Want};
 use parkour::town::Town;
 
@@ -109,7 +109,7 @@ fn tries(town: &Town, moves: &Moves, from: Vec3, way: Vec2, by: Try, held: &mut 
             }
         }
         runner.step(place, moves, want, &mut did);
-        if runner.pos.z < -60.0 || !falls && matches!(runner.mode, Mode::Down { .. }) {
+        if underground::is_lost(runner.pos, -60.0) || !falls && matches!(runner.mode, Mode::Down { .. }) {
             // Out of the island, and back at the start.
             return Ok(None);
         }
@@ -145,9 +145,16 @@ pub fn explore(town: &Town, moves: &Moves, start: Vec3, middle: Vec2, half: Vec2
 pub fn explore_over(
     town: &Town, moves: &Moves, start: Vec3, middle: Vec2, half: Vec2, low: f32, until: Option<Vec3>,
 ) -> Found {
-    let mut found = Found { places: vec![start], ways: vec![Vec::new()], stuck: Vec::new() };
-    let mut keys: BTreeMap<Key, u32> = BTreeMap::new();
-    keys.insert(key(start), 0);
+    explore_in(town, moves, &[start], until, |at| {
+        let off = at.ground() - middle;
+        off.x.abs() <= half.x && off.y.abs() <= half.y && at.z >= low
+    })
+}
+
+/// The same from some places, by those that are `within` alone.
+pub fn explore_in(town: &Town, moves: &Moves, starts: &[Vec3], until: Option<Vec3>, within: impl Fn(Vec3) -> bool) -> Found {
+    let mut found = Found { places: starts.to_vec(), ways: vec![Vec::new(); starts.len()], stuck: Vec::new() };
+    let mut keys: BTreeMap<Key, u32> = starts.iter().zip(0..).map(|(at, k)| (key(*at), k)).collect();
     // What is out of here is got to and not gone on from, and has no say in which ways are tried.
     let (mut next, mut gone_over) = (0, 0);
     // One who sprints can run as well, and gets to other places by it.
@@ -155,17 +162,18 @@ pub fn explore_over(
     let paces = if sprints(moves) { vec![&runs, moves] } else { vec![moves] };
     while next < found.places.len() {
         let from = found.places[next];
-        let off = from.ground() - middle;
         if until.is_some_and(|at| near(from, at)) {
             break;
         }
-        if off.x.abs() > half.x || off.y.abs() > half.y || from.z < low {
+        if !within(from) {
             next += 1;
             continue;
         }
         // The open ground is all alike, unless something stands near.
         let edge = !town.ledges.near(from.ground(), 24.0).is_empty();
         let (ways, list): (usize, &[Try]) = match (from.z.abs() < 1.0, edge) {
+            // Nor is there anything to get to on the bare floor of a tunnel.
+            (false, false) if from.z < underground::DEEP => (8, &[Try::Walk]),
             (true, false) => (8, &[Try::Walk]),
             (true, true) => (8, &[Try::Walk, Try::Jump, Try::Leap, Try::Feet]),
             (false, _) => (12, &[Try::Walk, Try::Leap, Try::Jump, Try::Back, Try::Feet]),
@@ -224,15 +232,25 @@ impl Found {
 
     /// The places there is no way back to the start from.
     pub fn no_way_back(&self, middle: Vec2, half: Vec2) -> Vec<Vec3> {
+        let back = self.lead_to(&[self.places[0]]);
+        // Open ground at the very edge leads only to more of it that is not gone over.
+        let within = |p: &Vec3| {
+            let edge = if p.z.abs() < 1.0 { 20.0 } else { 0.0 };
+            (p.x - middle.x).abs() < half.x - edge && (p.y - middle.y).abs() < half.y - edge
+        };
+        self.places.iter().zip(back).filter(|(p, back)| !back && within(p)).map(|(p, _)| *p).collect()
+    }
+
+    /// Of each place whether there is a way from it to one of `goals`.
+    pub fn lead_to(&self, goals: &[Vec3]) -> Vec<bool> {
         let mut into: Vec<Vec<u32>> = vec![Vec::new(); self.places.len()];
         for (from, ways) in self.ways.iter().enumerate() {
             for &to in ways {
                 into[to as usize].push(from as u32);
             }
         }
-        let mut back = vec![false; self.places.len()];
-        back[0] = true;
-        let mut open = vec![0];
+        let mut back: Vec<bool> = self.places.iter().map(|at| goals.iter().any(|goal| near(*at, *goal))).collect();
+        let mut open: Vec<u32> = (0..self.places.len() as u32).filter(|&at| back[at as usize]).collect();
         while let Some(at) = open.pop() {
             for &from in &into[at as usize] {
                 if !back[from as usize] {
@@ -241,12 +259,7 @@ impl Found {
                 }
             }
         }
-        // Open ground at the very edge leads only to more of it that is not gone over.
-        let within = |p: &Vec3| {
-            let edge = if p.z.abs() < 1.0 { 20.0 } else { 0.0 };
-            (p.x - middle.x).abs() < half.x - edge && (p.y - middle.y).abs() < half.y - edge
-        };
-        self.places.iter().zip(back).filter(|(p, back)| !back && within(p)).map(|(p, _)| *p).collect()
+        back
     }
 }
 

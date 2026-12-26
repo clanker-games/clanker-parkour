@@ -7,7 +7,7 @@
 
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at};
-use parkour::areas::Area;
+use parkour::areas::{Area, underground};
 use parkour::gait::Gait;
 use parkour::town::town;
 use parkour::runner::Runner;
@@ -36,6 +36,15 @@ fn main() {
     let far = (from - at).length() > 600.0;
     let horizon = Color::hex(0xcf_e0_ea);
     let mut d = DrawList::new();
+    if from.z < -20.0 {
+        // Down in the underground, by its own light.
+        let camera = Camera3::look(from, at).angle(angle);
+        underground::light(&mut d, &camera, horizon, underground::depth(from));
+        town().draw(&mut d, from, 0);
+        underground::draw(&mut d, from, (at - from).ground().normalized());
+        d.end_scene();
+        return save(&d, name);
+    }
     d.clear(horizon);
     let scene = d.scene(Camera3::look(from, at).angle(angle)).light(parkour::LIGHT).soft().tint(parkour::TINT.0, parkour::TINT.1);
     let scene = scene.sky(Color::hex(0x6f_a8_dc), horizon).shadows(if far { 1000.0 } else { 420.0 });
@@ -57,9 +66,13 @@ fn main() {
         marks::draw(&mut d, town(), at, None);
     }
     d.end_scene();
+    save(&d, name);
+}
+
+fn save(d: &DrawList, name: &str) {
     let assets = Assets::of::<World>().unwrap_or_else(|errors| panic!("{errors}"));
     std::fs::create_dir_all("out/look").expect("a folder");
     let path = format!("out/look/{name}.png");
-    rasterize_at(&d, assets, (1280, 720), Overlay::Off).write_png(&path, 1).expect("a picture");
+    rasterize_at(d, assets, (1280, 720), Overlay::Off).write_png(&path, 1).expect("a picture");
     println!("{path}");
 }

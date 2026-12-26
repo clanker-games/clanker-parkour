@@ -9,7 +9,8 @@ use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 
 use engine::prelude::*;
-use parkour::areas::is_ground;
+use parkour::areas::{is_ground, underground};
+use parkour::dive::DIVE;
 use parkour::race::{ROUND, Rules, is_by, is_there};
 use parkour::runner::{Mode, Moves, RUNNER, Runner, Want};
 use parkour::town::Town;
@@ -103,7 +104,10 @@ pub fn fastest(town: &Town, moves: &Moves, (from, rules, to): (Vec3, &Rules, Vec
                 goes(there, jumps, steps + took + 30, None);
             }
         }
-        if climbs && has_edge_over(town, at) {
+        // Over a line of the underground there is only the street to run along from stairs to
+        // stairs, and nothing to gain by its roofs.
+        let over = from.z < underground::DEEP && at.z > -1.0;
+        if climbs && !over && has_edge_over(town, at) {
             let ways = climbed.entry(key(at)).or_insert_with(|| climb(town, moves, at));
             for up in ways.iter() {
                 let mut been = been;
@@ -144,7 +148,7 @@ fn walks(town: &Town, moves: &Moves, from: Vec3, way: Vec2, far: f32, jumps: boo
             more += 8.0;
         }
         let fall = (at.z - hit.at.z).max(0.0);
-        if fall > 100.0 && !(town.place().wet)(next) {
+        if fall > 100.0 && !(town.place().wet)(hit.at) {
             return None;
         }
         if fall > 4.0 {
@@ -152,7 +156,20 @@ fn walks(town: &Town, moves: &Moves, from: Vec3, way: Vec2, far: f32, jumps: boo
             more += 0.5 * 60.0 * (2.0 * fall / moves.gravity).sqrt();
         }
         let mut there = next.at_height(hit.at.z);
-        if !town.solids.fits(&RUNNER.body, there) {
+        // In a tunnel what hangs over all of the way is slid under and dived through, as fast as
+        // one runs. On the island there is a way round.
+        let slips = there.z < underground::DEEP && town.solids.fits(&DIVE, there);
+        if !slips && !town.solids.fits(&RUNNER.body, there) {
+            // Up on what is low, whose side a body meets before its middle is over it.
+            // Not on the island, where the trails of low boulders would then be gone along by feet
+            // from top to top over gaps this looks no nearer at.
+            let deep = at.z < underground::DEEP;
+            let on = town.solids.floor((next + way * (RUNNER.body.radius + 0.4)).at_height(at.z + over + 0.1), 400.0);
+            if let Some(on) = on.filter(|on| deep && on.at.z > at.z + RUNNER.body.lift && (town.solids.fits(&RUNNER.body, on.at) || town.solids.fits(&DIVE, on.at))) {
+                more += 8.0;
+                at = on.at;
+                continue;
+            }
             // Right beside a wall or an edge a body is pushed off it.
             let push = town.solids.push(&RUNNER.body, there)?;
             there = there + (push.way.ground() * (push.depth + 0.05).min(3.0)).at_height(0.0);

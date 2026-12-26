@@ -16,7 +16,7 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{Body, cross, lerp, unit};
-use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, WATER, Want};
+use crate::runner::{Did, Mode, Moves, Place, RUNNER, Runner, Want};
 
 /// The joints of a body, the left one of two first.
 pub const JOINTS: usize = 13;
@@ -288,7 +288,7 @@ impl Runner {
             return false;
         }
         // Water is soft from any height, and a raft on it is not.
-        !(place.wet)(self.pos.ground()) || place.solids.floor(self.pos, 400.0).is_some_and(|hit| hit.at.z >= WATER)
+        !place.solids.floor(self.pos, 400.0).is_some_and(|hit| (place.wet)(hit.at))
     }
 
     /// Over the shoulder and on, the way it went, for one who has just come down.

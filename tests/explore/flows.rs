@@ -42,6 +42,8 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
     let to = flow.legs[0].1;
     let mut on = vec![One { runner: Runner::new(flow.from, (to - flow.from).ground().angle()), steps: 0, climbs: 0, held: Vec::new() }];
     let mut windows = Vec::new();
+    // Who is this far down is out of the island, or far under a line of the underground.
+    let low = flow.legs.iter().map(|leg| leg.1.z).fold(flow.from.z, f32::min).min(0.0) - 40.0;
     for (k, &(by, to)) in flow.legs.iter().enumerate() {
         let after = flow.legs.get(k + 1).map(|leg| leg.1);
         let mut there: Vec<One> = Vec::new();
@@ -53,11 +55,15 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
             Go::Along => &[999.0, 6.0, 14.0, 22.0, 30.0, 38.0],
             Go::Between => &[8.0, 12.0, 16.0, 20.0, 26.0, 34.0, -4.0, -9.0],
             Go::Swing => &[0.25, 0.5, 0.8, 1.1],
+            Go::Dive => &[8.0, 12.0, 17.0, 23.0],
+            Go::Bar => &[6.0, 9.0, 12.0, 16.0, 20.0],
             _ => &[0.0],
         };
         for (first, one) in on.iter().enumerate() {
+            // A dive has two presses, and the second goes by when the first was.
+            let mut any = [false; 100];
             for &second in more {
-                if free && let Some(done) = leg(town, moves, one, by, (to, after), None, second) {
+                if free && let Some(done) = leg(town, moves, one, by, (to, after, low), None, second) {
                     wants_none = true;
                     there.push(done);
                 }
@@ -66,8 +72,9 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
                 }
                 let mut long = 0;
                 for press in (0..100).step_by(if first == 0 { 1 } else { 3 }) {
-                    match leg(town, moves, one, by, (to, after), Some(press), second) {
+                    match leg(town, moves, one, by, (to, after, low), Some(press), second) {
                         Some(done) => {
+                            any[press as usize] = first == 0;
                             long += if first == 0 { 1 } else { 3 };
                             best = best.max(long);
                             there.push(done);
@@ -75,6 +82,9 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
                         None => long = 0,
                     }
                 }
+            }
+            if matches!(by, Go::Dive | Go::Bar) {
+                best = best.max(any.split(|made| !made).map(<[bool]>::len).max().unwrap_or(0) as u32);
             }
         }
         if there.is_empty() {
@@ -98,7 +108,7 @@ pub fn fly(town: &Town, moves: &Moves, flow: &Flow) -> Flown {
 
 /// One go at a leg, with the press at step `press` of it. `second` is what the move wants
 /// beside that: when a kick or a jump off a vault comes, or how far out a swing is let go of.
-fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Option<Vec3>), press: Option<u32>, second: f32) -> Option<One> {
+fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after, low): (Vec3, Option<Vec3>, f32), press: Option<u32>, second: f32) -> Option<One> {
     let mut one = from.clone();
     let place = town.place();
     let began = one.runner.pos;
@@ -107,6 +117,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
     let (mut pressed, mut moved, mut on, mut down) = (false, false, 0_u32, 0_u32);
     let (mut into, mut walls) = (Vec2::ZERO, 0);
     let mut stood = began.z;
+    let mut flown = 0_u32;
     for step in 0..420_u32 {
         let runner = &one.runner;
         let gap = (to - runner.pos).ground();
@@ -120,11 +131,11 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
         if stands && done && gap.dot(line) < 3.0 && gap.dot(line.perpendicular()).abs() < 9.0 && (runner.pos.z - to.z).abs() < 4.0 {
             return Some(one);
         }
-        if stands && gap.dot(line) < -10.0 || runner.pos.z < -40.0 || matches!(runner.mode, Mode::Down { .. }) {
+        if stands && gap.dot(line) < -10.0 || runner.pos.z < low || matches!(runner.mode, Mode::Down { .. }) {
             return None;
         }
         // Down on something between, that the move was to get them over.
-        if stands && moved && !matches!(by, Go::Run | Go::Vault | Go::Under) && (runner.pos.z - to.z).abs() > 3.0 {
+        if stands && moved && !matches!(by, Go::Run | Go::Vault | Go::Under | Go::Dive | Go::Bar) && (runner.pos.z - to.z).abs() > 3.0 {
             return None;
         }
         // From wall to wall no foot is on the ground until the last.
@@ -143,12 +154,13 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
         }
         let ahead = if gap.length() > 1.0 { gap.normalized() } else { line };
         let mut want = Want { go: ahead, jump: false, drop: false, sprint: true };
+        flown = if runner.mode == Mode::Air { flown + 1 } else { 0 };
         let now = press.is_some_and(|press| step >= press);
         let tap = press.is_some_and(|press| (press..press + 3).contains(&step));
         match runner.mode {
             Mode::Ground => match by {
                 Go::Run => {}
-                Go::Leap | Go::Vault | Go::Swing | Go::Off | Go::Roll => want.jump = tap,
+                Go::Leap | Go::Vault | Go::Swing | Go::Off | Go::Roll | Go::Dive | Go::Bar => want.jump = tap && !moved,
                 Go::Along | Go::Between => {
                     want.jump = now && !moved;
                     if tap && into == Vec2::ZERO {
@@ -164,7 +176,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
             Mode::Slide { .. } => {
                 moved = true;
                 let head = runner.pos + vec3(0.0, 0.0, 12.0);
-                want.drop = town.solids.ray(head, head + (line * 7.0).at_height(0.0)).is_some() || !town.solids.fits(&RUNNER.body, runner.pos) || step < press.unwrap_or(0) + 10;
+                want.drop = town.solids.ray(head, head + (line * 7.0).at_height(0.0)).is_some() || !town.solids.fits(&RUNNER.body, runner.pos) || step < press.unwrap_or(0) + 24;
             }
             Mode::Vault { from: start, edge, .. } => {
                 moved |= by == Go::Vault;
@@ -183,6 +195,9 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                     // Held on for the wall across, and at the end of them for what is there.
                     Go::Between if walls == 0 || gap.dot(line) > LAST => (want.go, want.jump) = (across(town, runner, line, into), true),
                     Go::Up if !moved => (want.go, want.jump) = (line, true),
+                    // Sprint is let go of, and pressed anew.
+                    Go::Dive if !moved => (want.go, want.sprint) = (line, flown as f32 > second),
+                    Go::Bar if !moved => (want.go, want.drop) = (line, (second..second + 4.0).contains(&(flown as f32))),
                     _ => {}
                 }
                 if by == Go::Roll && runner.vel.z < 0.0 {
@@ -215,6 +230,8 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                 want.go = line;
                 want.jump = angle > second && !runner.held_jump;
             }
+            // The roll, as the ground comes.
+            Mode::Dive { .. } => want.drop = runner.vel.z < 0.0 && town.solids.floor(runner.pos, 9.0).is_some(),
             Mode::Hang { .. } => {
                 want.jump = !runner.held_jump;
                 // Up on what was caught, unless that is no way on.
@@ -226,7 +243,7 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
                     }
                 }
             }
-            Mode::Way { .. } | Mode::Roll { .. } | Mode::Rise { .. } | Mode::Down { .. } | Mode::Dive { .. } | Mode::Crawl { .. } | Mode::Under { .. } => {}
+            Mode::Way { .. } | Mode::Roll { .. } | Mode::Rise { .. } | Mode::Down { .. } | Mode::Crawl { .. } | Mode::Under { .. } => {}
         }
         pressed |= now;
         did.clear();
@@ -238,6 +255,8 @@ fn leg(town: &Town, moves: &Moves, from: &One, by: Go, (to, after): (Vec3, Optio
             Go::Off => down > 0 && did.contains(&Did::Jumped),
             Go::Vault => did.contains(&Did::Vaulted),
             Go::Between => walls > 1 && did.contains(&Did::Kicked),
+            Go::Dive => did.contains(&Did::Rolled),
+            Go::Bar => did.contains(&Did::WentUnder),
             _ => false,
         };
         if by == Go::Between && did.contains(&Did::WallRan { up: false }) {

@@ -92,6 +92,7 @@ pub(crate) type Skin = (char, i32);
 pub(crate) type Paint = (char, char, i32, i32);
 
 /// A solid of a mesh file.
+#[derive(Clone)]
 pub(crate) struct Shape {
     pub name: &'static str,
     pub corners: Vec<Vec3>,

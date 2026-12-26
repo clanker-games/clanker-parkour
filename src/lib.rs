@@ -9,7 +9,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use areas::Area;
+use areas::{Area, underground};
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use look::Look;
@@ -134,11 +134,12 @@ pub enum Start {
     Wood,
     Canyon,
     Garage,
+    Underground,
 }
 
 impl Start {
     /// Every start, by its name in `tuning.toml`.
-    pub const ALL: [(&'static str, Start); 17] = [
+    pub const ALL: [(&'static str, Start); 18] = [
         ("home", Start::Home),
         ("street", Start::Street),
         ("wall", Start::Wall),
@@ -156,6 +157,7 @@ impl Start {
         ("wood", Start::Wood),
         ("canyon", Start::Canyon),
         ("garage", Start::Garage),
+        ("underground", Start::Underground),
     ];
 
     /// The area it is in, or none for the street's.
@@ -173,6 +175,7 @@ impl Start {
             Start::Wood => Area::Wood,
             Start::Canyon => Area::Canyon,
             Start::Garage => Area::Garage,
+            Start::Underground => Area::Underground,
         })
     }
 
@@ -207,7 +210,7 @@ impl Start {
             let (from, to) = area.start();
             let way = (to - from).normalized();
             let at = area.at() + from + way.perpendicular() * aside;
-            let floor = town.solids.floor(at.at_height(20.0), 40.0).expect("an area's start is on the ground");
+            let floor = town.solids.floor(at.at_height(area.ground() + 20.0), 40.0).expect("an area's start is on the ground");
             return (floor.at, way.angle());
         }
         let building = |kind: town::Kind| {
@@ -536,21 +539,17 @@ impl World {
         let own = self.seat(index);
         let drill = own.and_then(Seat::drill);
         let town = town_of(drill);
-        let horizon = self.tuning.bg_color;
-        d.clear(horizon);
-        d.scene(*camera)
-            .light(LIGHT)
-            .soft()
-            .tint(TINT.0, TINT.1)
-            .haze(horizon, HAZE.0, HAZE.1)
-            .sky(Color::hex(0x6f_a8_dc), horizon)
-            .shadows(SHADOW_REACH);
+        let deep = if drill.is_none() { underground::depth(camera.from) } else { 0.0 };
+        underground::light(d, camera, self.tuning.bg_color, deep);
         town.draw(d, camera.from, self.tick);
         match drill {
             Some(at) => drill::draw(d, at, own.and_then(|own| own.run.as_ref()), self.tick),
             None => {
-                dress::draw_far(d, self.tick);
-                home::draw(d, camera.from, self.tick);
+                if deep < 1.0 {
+                    dress::draw_far(d, self.tick);
+                    home::draw(d, camera.from, self.tick);
+                }
+                underground::draw(d, camera.from, (camera.at - camera.from).ground().normalized());
                 flags::draw(d, self, index, camera.from);
                 tag_seen::draw(d, self, index, camera.from);
             }
@@ -734,6 +733,7 @@ impl Game for World {
         AssetFile { name: "sounds.toml", bytes: include_bytes!("../assets/sounds.toml") },
         AssetFile { name: "surfaces.txt", bytes: include_bytes!("../assets/surfaces.txt") },
         AssetFile { name: "town.mesh", bytes: include_bytes!("../assets/town.mesh") },
+        AssetFile { name: "tunnels.mesh", bytes: include_bytes!("../assets/tunnels.mesh") },
     ];
 
     type Tuning = Tuning;
@@ -843,7 +843,7 @@ impl Game for World {
                 Did::Dived => Event::Dived { seat: id, at },
                 Did::WentUnder => Event::WentUnder { seat: id, at },
             }));
-            if seat.run.is_none() && seat.runner.pos.z < FALLEN {
+            if seat.run.is_none() && underground::is_lost(seat.runner.pos, FALLEN) {
                 let (pos, heading) = self.tuning.start.slot(index);
                 seat.put(pos, heading);
                 seat.no_race();

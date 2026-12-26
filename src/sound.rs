@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::areas::{LANDS, WATER, dug, garage, wet};
+use crate::areas::{LANDS, WATER, dug, garage, underground, wet};
 use crate::runner::Mode;
 use crate::town::{Form, Part, paint};
 use crate::{Event, Seat, World, dress};
@@ -75,7 +75,7 @@ impl Seat {
     /// What their feet are on, or come down on.
     pub(crate) fn treads(&self) -> Ground {
         let (pos, place) = (self.runner.pos, self.place());
-        if pos.z < WATER && (place.wet)(pos.ground()) {
+        if (place.wet)(pos) {
             return Ground::Water;
         }
         let town = self.town();
@@ -268,7 +268,8 @@ impl World {
         let (level, pitch) = wind(if held { 0.0 } else { -own.runner.vel.z });
         voices.play("wind").level(level).pitch(pitch);
 
-        if own.drill().is_none() {
+        // Far down under the street one hears nothing of the island.
+        if own.drill().is_none() && own.head().z > underground::DEEP {
             if let Some(at) = sea(own.head()) {
                 voices.play("sea").place(at.into());
             }

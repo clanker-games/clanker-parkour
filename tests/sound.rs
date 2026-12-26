@@ -193,6 +193,18 @@ fn the_sea_is_at_the_shore_and_not_in_the_middle_of_the_town() {
 }
 
 #[test]
+fn nothing_of_the_island_is_heard_down_in_the_underground() {
+    // The harbor's quay is right over a part of it.
+    let run = Run::<World>::new(1, Tuning { start: Start::Underground, ..Tuning::default() }, Script::parse_for::<World>("wait:900").unwrap());
+    let mut runner = run.runner();
+    for frame in (30..run.end()).step_by(30) {
+        runner.run_to(frame);
+        let heard = voices(runner.state(), 0);
+        assert!(heard.iter().all(|voice| !["sea", "gull"].contains(&voice.name) && !voice.name.starts_with("bird_song")), "{frame}: {heard:?}");
+    }
+}
+
+#[test]
 fn the_wind_is_heard_in_a_long_fall_alone_and_the_birds_sing_by_turns() {
     let mut world = World::new(1, Tuning { start: Start::Wood, ..Tuning::default() });
     let mut at = |vel: Vec3| {
