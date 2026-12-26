@@ -152,7 +152,9 @@ The finder has 69 bars on the island, and none had to be marked: `cargo run -q -
 | Do feet go on a wall by themselves? | No, jump is held | `wall_hold` |
 | How long is a wall run? | 60 steps at most, and it sinks | `wall_steps`, `wall_gravity` |
 | How high up a wall? | An edge at 35 | `wall_up` |
-| What does letting go of a bar add? | 18 units a second along the swing | `swing_kick` |
+| How fast is a swing? | There and back in 1.5 s at its widest, where it was 2.25 until 2026-12-25 and too slow for the owner. `swing_gravity`, `swing_pump` and `swing_rest` go with it: for one that is as strong and quicker, the first two go up as the length goes down | `swing_length` |
+| What does letting go of a bar add? | 24 units a second along the swing, 18 until 2026-12-25 | `swing_kick` |
+| How steeply does one leave a bar? | At 46 degrees at most, however late the press. Later is no further, and came so high at the next bar of a row that hands climbed on to it | `STEEP` in `src/bar.rs` |
 | How far is a fall that costs nothing? | 56, or 7 m. 0 takes falls out of the game | `fall_safe` |
 | And with a roll? | 112, or 14 m | `fall_roll` |
 | How well timed is a roll? | Within 18 steps, 0.3 s | `roll_early` |
@@ -200,6 +202,8 @@ How far each gets one, from edge to edge, at a sprint, at a full run, at nine te
 | A jump off a vault | 74 | 56 | 52 | 44 |
 | A swing on a bar half way | 96 | 72 | 68 | 58 |
 | A run along a wall | 126 (15.75 m) | 100 (12.5 m) | 92 | 74 |
+
+Those rows go by the jump to the bar too, which is what limits them. Off the bar alone, from under it to feet on the level they jumped from, it is 34 units (4.2 m) for a press a little after the lowest, 38 (4.7 m) half way up and 41 (5.1 m) at best: some half a meter more than until 2026-12-25. `cargo run -q --release --example swings` measures that, and how long a swing takes.
 
 **The areas are made for the sprint.** What is easy is for a run, and what is hard or wild wants the sprint and a press at the right step: `docs/places.md`, "The areas", and the sizes at the top of `src/areas/mod.rs`. What each move is for wants that move: no jump at a sprint does any of the 62 places in the table, but for the lanes that have a floor, which one can as well run through. `b.flow` names a long line of one move after another, and `tests/explore/flows.rs` runs it.
 

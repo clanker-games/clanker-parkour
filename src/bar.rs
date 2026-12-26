@@ -31,6 +31,9 @@ const ROOM: f32 = 0.6;
 const HAND: f32 = 1.4;
 /// A swing that goes less far than this either way, in radians, is hanging still.
 const STILL: f32 = 0.22;
+/// The steepest one leaves it, in radians, however late the press. Any steeper is no
+/// further, and comes so high at the next bar of a row that hands climb on to it.
+const STEEP: f32 = 0.8;
 
 /// One bar to swing on.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -244,7 +247,7 @@ impl Runner {
                 self.jump_kept = 0;
                 self.let_go(moves);
                 // Never down, and at the end of a swing as good as half way to it.
-                let up = (angle * way).clamp(0.1, 1.1);
+                let up = (angle * way).clamp(0.1, STEEP);
                 let fast = (speed * way).max(lowest * 0.6) + moves.swing_kick;
                 self.vel = tangent(ahead * way, up) * fast;
                 self.heading = (ahead * way).angle();

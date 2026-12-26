@@ -448,7 +448,29 @@ fn letting_go_with_the_stick_ahead_never_throws_them_back() {
     }
     // Some wait too long for the swing to come round, and those hang on.
     assert!(flew >= 105, "{flew} of 150");
-    assert!(far < -38.0, "{far}");
+    assert!(far < -40.0, "{far}");
+}
+
+#[test]
+fn a_swing_is_quick_and_leaves_as_fast_as_the_body_is_seen_to_go() {
+    let yard = bars(&[0.0]);
+    let mut runner = under_bar(&yard);
+    let mut lowest = Vec::new();
+    for step in 0..600 {
+        let Mode::Swing { angle: before, speed, .. } = runner.mode else { panic!("{runner:?}") };
+        let from = runner.pos;
+        yard.step(&mut runner, go(if speed < 0.0 { SOUTH } else { NORTH }));
+        let Mode::Swing { angle, speed, .. } = runner.mode else { panic!("{runner:?}") };
+        // On the arc and no faster or slower than the speed a leap off it is made from.
+        let seen = (runner.pos - from).length() / DT;
+        assert!((seen - speed.abs()).abs() < 1.5, "at {angle} it is seen to go at {seen}, and has {speed}");
+        if before < 0.0 && angle >= 0.0 {
+            lowest.push(step);
+        }
+    }
+    // There and back in a second and a half, as high as it gets.
+    let took: Vec<i32> = lowest.windows(2).map(|two| two[1] - two[0]).collect();
+    assert!(took.len() >= 5 && took.iter().all(|steps| (80..=95).contains(steps)), "{took:?}");
 }
 
 #[test]
@@ -534,6 +556,26 @@ fn a_row_of_bars_is_crossed_without_a_foot_on_the_ground() {
         let swung = did.iter().filter(|did| matches!(did, Did::Swung { .. })).count();
         assert!(swung >= 3, "{apart} apart: {did:?}");
         assert!(runner.pos.y < ys[4], "{apart} apart, got to {}", runner.pos.y);
+    }
+}
+
+#[test]
+fn hands_hold_the_next_bar_of_a_row_however_late_they_let_go() {
+    for apart in [16.0, 20.0, 24.0, 28.0, 32.0, 36.0] {
+        let yard = bars(&[0.0, -apart]);
+        for out in [0.65, 0.8, 0.95, 1.1] {
+            let mut runner = under_bar(&yard);
+            let mut did = Vec::new();
+            for _ in 0..200 {
+                let press = !did.contains(&Did::Flew) && matches!(runner.mode, Mode::Swing { angle, speed, .. } if angle > out && speed > 0.0);
+                did.extend(yard.step(&mut runner, Want { go: NORTH, jump: press, drop: false, sprint: false }));
+                if did.len() > 1 {
+                    break;
+                }
+            }
+            // On top of it they would stand still.
+            assert!(matches!(did[..], [Did::Flew, Did::Swung { .. }]), "{apart} apart, let go at {out}: {did:?}");
+        }
     }
 }
 

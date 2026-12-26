@@ -33,7 +33,20 @@ A runner who knows every way ran each along the ground instead of its line: at a
 
 | Race | Two flags alone | It asks now | And so |
 |---|---|---|---|
-BEATEN
+| White houses | 1.18 | one flag | 1.40 |
+| Over the market | 0.97 | two flags | over 1.5 |
+| Tall houses | 1.01 | two flags | 1.27 |
+| Building site | 0.67 | one flag, and no ground from there on | none found under 1.5 |
+| Boxes and boat | 0.38 | two flags | 1.14 |
+| Flats to the sea | 0.69 | one flag, no ground | none found under 1.5 |
+| Park boxes | 0.83 | one flag, and no ground from there on | none found under 1.5 |
+| Along the sea | 0.83 | two flags | 1.28 |
+| Yellow ring | 0.75, with the place half way round that it had | one flag, no ground | none found under 1.5 |
+| Red trail | 0.36 | one flag, and no ground from there on | none found under 1.5 |
+| Ruins to the wood | 0.88 | two flags | 1.26 |
+| Over the traffic | 1.09 | two flags | 1.19 |
+| Wall to wall | 0.25 | two flags, up the stair | over 1, by climbing its walls |
+| Up the garage | 0.31 | two flags | 0.43, by climbing its side: see below |
 
 - **The ground is out of bounds only where no two flags were enough**: low boxes and boulders cost one who runs beside them nothing to get up on.
 - **Up the garage** is itself a run on foot up a ramp, and its flags only see to it that one goes round. Hands get up its side in less than half the time, by its rails from floor to floor: that is no run along the ground, and it stays.
