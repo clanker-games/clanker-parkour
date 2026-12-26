@@ -7,7 +7,6 @@
 //! They hold sprint all the way: one who is only to run is given [`Moves`] whose sprint
 //! is no faster than the run.
 
-pub mod afoot;
 pub mod flows;
 
 use std::collections::BTreeMap;

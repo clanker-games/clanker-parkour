@@ -11,6 +11,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Races can have middle flags. After your first flag, press E, or X on a gamepad, to plant one on the way, up to three, and F for the last as before. Everyone who races has to go by all of them, in any order. Two flags alone are still a race.
+- No ground: run your own race without ever touching the ground, and Tab, or Y on a gamepad, makes that the rule for everyone. Touch the ground and you are back at the start.
+- All fourteen races on the painted lines have one or two middle flags now, up on the route, so running along the ground instead no longer wins. Five of them forbid the ground: Yellow ring, Building site, Park boxes, Flats to the sea and Red trail. Times from before are marked as an old version there.
 - A new run, sprint and walk: feet under your hips, arms that drive straight ahead, and shoulders that stay square. Everyone has it from the start. The run from before is still there, as Light, on the last row of the mirror at home, and you see each as you choose. Friends see yours, it is kept with your outfit, your pale runner has it in races, and neither is any faster.
 
 ## Interface

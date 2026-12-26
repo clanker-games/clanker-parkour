@@ -9,10 +9,12 @@ use parkour::race::{MIDDLES, Rules, Trial, is_by, is_there, trials};
 use parkour::runner::{Mode, Moves, RUNNER, Runner};
 use parkour::town::town;
 
+#[path = "explore/afoot.rs"]
+mod afoot;
 #[allow(dead_code)]
 mod explore;
 
-use explore::afoot::{Climbs, fastest};
+use afoot::{Climbs, fastest};
 
 /// The line of a race from its mark, as it is run: the runner at each step, as far as the second
 /// flag.

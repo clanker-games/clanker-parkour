@@ -1,5 +1,5 @@
 //! How fast the races of the island's own are gone by their line, and by one who runs along the
-//! ground instead: `cargo run -q --release --example beaten -- [TITLE ...]`.
+//! ground instead, with two flags alone and by what the race asks: `cargo run -q --release --example beaten -- [TITLE ...]`.
 
 use parkour::Tuning;
 use parkour::areas::is_ground;
@@ -10,6 +10,8 @@ use parkour::town::town;
 #[path = "../tests/explore/mod.rs"]
 #[allow(dead_code)]
 mod explore;
+#[path = "../tests/explore/afoot.rs"]
+mod afoot;
 
 fn main() {
     let only: Vec<String> = std::env::args().skip(1).collect();
@@ -31,8 +33,8 @@ fn main() {
         }
         let steps = over.unwrap_or(flown.steps);
         let plain = parkour::race::Rules::default();
-        let mut climbs = explore::afoot::Climbs::default();
-        let afoot = |rules: &parkour::race::Rules, climbs: Option<&mut explore::afoot::Climbs>| match explore::afoot::fastest(town, moves, (trial.start.at, rules, trial.finish), steps * 3 / 2, climbs) {
+        let mut climbs = afoot::Climbs::default();
+        let afoot = |rules: &parkour::race::Rules, climbs: Option<&mut afoot::Climbs>| match afoot::fastest(town, moves, (trial.start.at, rules, trial.finish), steps * 3 / 2, climbs) {
             Some(way) => format!("{} ({:.2})", clock(way.steps), way.steps as f32 / steps as f32),
             None => "over half as long again".to_string(),
         };

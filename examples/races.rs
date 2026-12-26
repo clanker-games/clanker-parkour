@@ -236,6 +236,21 @@ fn main() {
     world_again.races.planted.remove(0);
     at(&mut world_again, Course::Planted(2));
     save("lost-ground", &world_again, 0);
+    // Every race of the island's own from the air, with its flags.
+    for (k, trial) in trials().iter().enumerate() {
+        let mut world = World::new(1, Tuning::default());
+        (1..SEATS).for_each(|index| world.seats[index] = None);
+        holds(&mut world, 0, Input { up: true, ..Input::NONE }, 2);
+        to(&mut world, 0, Course::Trial(k as u8));
+        let places: Vec<Vec3> = trial.rules.by.iter().copied().chain([trial.start.at, trial.finish]).collect();
+        let (low, high) = places.iter().fold((places[0], places[0]), |(low, high), at| (vec3(low.x.min(at.x), low.y.min(at.y), low.z.min(at.z)), vec3(high.x.max(at.x), high.y.max(at.y), high.z.max(at.z))));
+        let (middle, wide) = ((low + high) * 0.5, (high - low).length().max(120.0));
+        let mut d = DrawList::new();
+        world.draw_scene(&Camera3::look(middle + vec3(0.12, 0.62, 0.68) * wide, middle).angle(0.95), 0, &mut d);
+        d.end_scene();
+        write(&format!("trial-{k:02}"), &d);
+    }
+
     let mut d = DrawList::new();
     let (from, at) = (vec3(-330.0, -140.0, 190.0), vec3(-120.0, -420.0, 40.0));
     world.seats[0] = None;

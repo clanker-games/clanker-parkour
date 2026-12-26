@@ -1128,7 +1128,7 @@ impl Game for World {
         if seat.may_forbid(&self.races).is_some() && rng.chance(0.2) {
             return is_script("ledges:2 wait:2");
         }
-        if seat.race_here(&self.races).is_some() && rng.chance(0.04) {
+        if seat.race_here(&self.races).is_some() && rng.chance(0.15) {
             return is_script("use:2 wait:2");
         }
         if rng.chance(0.02) {

@@ -405,9 +405,10 @@ fn four_and_eight_friends_plant_flags_and_race_on_one_world() {
 /// What a seat holds in a race that forbids the ground, over the flats: they go off at all angles,
 /// so that some keep up, and most come down and are back on the mark, over and over.
 fn off_the_roof(seat: u32, frame: u64, _: u64) -> Input {
-    let at = frame + u64::from(seat) * 7;
+    let Some(at) = frame.checked_sub(10 + u64::from(seat) * 7) else {
+        return Input::NONE;
+    };
     match at % 160 {
-        _ if frame < 10 + u64::from(seat) => Input::NONE,
         ..4 if at < 160 => Input { actions: USE.bit(), ..Input::NONE },
         20..24 => Input { look: (60 * seat as i16 - 200, 0), ..Input { up: true, ..Input::NONE } },
         24..140 => with_sprint(Input { up: true, a: (at + u64::from(seat)) % 40 < 4, ..Input::NONE }),
