@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use engine::assets::Assets;
 use engine::prelude::*;
 use engine::sound::{Sounding, sounding};
-use parkour::areas::Area;
+use parkour::areas::{Area, underground};
 use parkour::radio::{Radio, STATIONS};
 use parkour::runner::Runner;
 use parkour::sound::{Ground, HEARING, sea};
@@ -96,7 +96,8 @@ fn each_event(at: Vec3) -> Vec<Event> {
 fn every_event_has_a_sound_and_every_sound_is_heard() {
     let assets = Assets::of::<World>().unwrap();
     let mut heard: BTreeSet<&str> = BTreeSet::new();
-    for event in (0..12).flat_map(|k| each_event(vec3(k as f32 * 3.0, 0.0, 0.0))) {
+    // On the island, and under it.
+    for event in (0..24).flat_map(|k| each_event(vec3(k as f32 * 3.0, 0.0, if k < 12 { 0.0 } else { -130.0 }))) {
         let sound = World::sound_seat(&event, 1).unwrap_or_else(|| panic!("{event:?} is not heard"));
         assert!(assets.sound(sound).is_some(), "there is no `{sound}`, of {event:?}");
         heard.insert(sound);
@@ -106,6 +107,7 @@ fn every_event_has_a_sound_and_every_sound_is_heard() {
         assert_eq!(World::sound_seat(&event, 0).is_some(), placed || told, "{event:?}");
     }
     heard.extend(["wind", "sea", "gull", "bird_song_1", "bird_song_2", "bird_song_3", "bird_song_4"]);
+    heard.extend(["lamp_hum", "drip_1", "drip_2", "drip_3", "far_train"]);
     heard.extend(STATIONS.map(|station| station.sound));
     let made: BTreeSet<&str> = assets.sounds().map(|sound| sound.name.as_str()).collect();
     assert_eq!(made, heard);
@@ -246,6 +248,51 @@ fn friends_on_one_station_hear_one_bar_of_it() {
     }
 }
 
+/// Feet ring in the tunnels, and what else is heard there is quieter than they are: a friend is
+/// heard over all of it. There is no wind, which the owner had bad on the ground twice.
+#[test]
+fn the_underground_is_heard_and_is_quieter_than_feet() {
+    let assets = Assets::of::<World>().unwrap();
+    let sound = |name: &str| assets.sound(name).unwrap().sound();
+    let loud = |name: &str| sound(name).loud_db().unwrap();
+    let step = |z: f32, k: u32| World::sound_seat(&Event::Stepped { seat: 0, at: vec3(k as f32 * 2.9, 0.0, z), on: Ground::Hard }, 0).unwrap();
+    for k in 0..12 {
+        let under = step(-130.0, k);
+        let over = under.replace("deep", "soft");
+        assert!(under.starts_with("step_deep") && step(0.0, k).starts_with("step_soft"));
+        let over = over.as_str();
+        // The same shoe, no louder to speak of, and heard for longer.
+        assert!((loud(over) - loud(under)).abs() < 2.0, "{over}: {} and {under}: {}", loud(over), loud(under));
+        assert!(sound(under).seconds() > sound(over).seconds() + 0.3);
+    }
+    let foot = loud("step_deep_1");
+    for name in ["lamp_hum", "drip_1", "drip_2", "drip_3", "far_train"] {
+        println!("{name}: {:.1} of {foot:.1}, steep {:.4}, half {:?}", loud(name), steep(name), sound(name).makeup().half_hz);
+        assert!(loud(name) < foot - 4.0, "{name}: {} and a step {foot}", loud(name));
+        assert!(steep(name) < 0.022, "{name}: {}", steep(name));
+    }
+
+    // One who stands in the hall, by a pool, and over the street.
+    let mut world = World::new(1, Tuning { start: Start::Underground, ..Tuning::default() });
+    let mut names = |at: Vec3| {
+        world.seats[0].as_mut().unwrap().runner.pos = at;
+        let mut names = BTreeSet::new();
+        for tick in 0..3600 {
+            world.tick = tick;
+            let voices = voices(&world, 0);
+            assert!(voices.iter().all(|voice| voice.name != "wind" || voice.heard.level == 0.0));
+            names.extend(voices.iter().filter(|voice| voice.heard.level > 0.02).map(|voice| voice.name));
+        }
+        names
+    };
+    let pool = underground::drips()[0];
+    let lamp = underground::lamps()[0].at;
+    assert!(names(pool).iter().any(|name| name.starts_with("drip")) && names(pool).contains("far_train"));
+    assert!(names(lamp).contains("lamp_hum"));
+    let street = names(vec3(0.0, 0.0, 0.0));
+    assert!(!street.iter().any(|name| ["lamp_hum", "far_train"].contains(name) || name.starts_with("drip")), "{street:?}");
+}
+
 /// The owner had the first of these all hiss and far too loud.
 #[test]
 fn what_goes_round_under_the_game_is_quieter_than_a_landing_and_does_not_hiss() {
@@ -299,10 +346,10 @@ fn steep(name: &str) -> f32 {
 /// has one, on any ground and from any height.
 #[test]
 fn nothing_a_body_meets_clicks() {
-    let at = |k: u32| vec3(k as f32 * 2.9, 0.0, 0.0);
+    let at = |k: u32| vec3(k as f32 * 2.9, 0.0, if k < 12 { 0.0 } else { -130.0 });
     let mut names = Vec::new();
     for on in [Ground::Hard, Ground::Wood, Ground::Soft, Ground::Metal] {
-        for k in 0..12 {
+        for k in 0..24 {
             let at = at(k);
             let events = [
                 Event::Stepped { seat: 0, at, on }, Event::Landed { seat: 0, at, speed: 57.0, on }, Event::Landed { seat: 0, at, speed: 150.0, on },

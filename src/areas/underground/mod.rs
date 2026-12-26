@@ -62,7 +62,7 @@ pub struct Cut {
     pub at: Vec3,
     /// The way it goes on, and up by how much for each unit of that, and how deep its trench is.
     way: Vec3,
-    deep: f32,
+    pub deep: f32,
     pub half: f32,
     pub low: f32,
     pub high: f32,
@@ -191,6 +191,28 @@ pub fn cuts() -> &'static [Vec<Cut>] {
 /// The lamps, all of them.
 pub fn lamps() -> &'static [Lamp] {
     &works().lamps
+}
+
+/// Where water drips: along the pools, on the water, now by one wall and now by the other.
+pub fn drips() -> &'static [Vec3] {
+    static AT: OnceLock<Vec<Vec3>> = OnceLock::new();
+    const EACH: f32 = 110.0;
+    AT.get_or_init(|| {
+        let along = |pool: &Pool| {
+            let way = pool.to - pool.from;
+            let (count, side) = ((way.length() / EACH).ceil().max(1.0) as usize, vec2(-way.y, way.x).normalized() * (pool.half * 0.6));
+            let (from, high) = (pool.from, pool.bed + WADE);
+            (0..count).map(move |n| (from + way * ((n as f32 + 0.5) / count as f32) + side * if n % 2 == 0 { 1.0 } else { -1.0 }).at_height(high))
+        };
+        // Pools of a bend are short and many: a place too near the last is none.
+        let mut kept: Vec<Vec3> = Vec::new();
+        for at in works().pools.iter().flat_map(along) {
+            if kept.iter().all(|one| (*one - at).length() > EACH * 0.7) {
+                kept.push(at);
+            }
+        }
+        kept
+    })
 }
 
 /// Whether feet at `at` are in water down here.

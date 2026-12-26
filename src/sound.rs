@@ -92,6 +92,9 @@ fn one_of(sounds: &[&'static str], at: Vec3) -> &'static str {
 const STEPS_SOFT: [&str; 4] = ["step_soft_1", "step_soft_2", "step_soft_3", "step_soft_4"];
 const STEPS_WATER: [&str; 4] = ["step_water_1", "step_water_2", "step_water_3", "step_water_4"];
 const LANDINGS: [&str; 2] = ["land_1", "land_2"];
+/// The same step and landing down in the underground, where the walls give them back.
+const STEPS_DEEP: [&str; 4] = ["step_deep_1", "step_deep_2", "step_deep_3", "step_deep_4"];
+const LANDINGS_DEEP: [&str; 2] = ["land_deep_1", "land_deep_2"];
 const JUMPS: [&str; 3] = ["jump_1", "jump_2", "jump_3"];
 
 /// The sound of an event for seat `seat`. What a body does all hear, from where it is; what one
@@ -101,11 +104,12 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
     let plays = |players: u32, sound: &'static str| (players >> seat & 1 == 1).then_some(sound);
     match *event {
         // One step for all that is dry, as the owner has it for now.
-        Event::Stepped { on, at, .. } => Some(one_of(if on == Ground::Water { &STEPS_WATER } else { &STEPS_SOFT }, at)),
+        Event::Stepped { on: Ground::Water, at, .. } => Some(one_of(&STEPS_WATER, at)),
+        Event::Stepped { at, .. } => Some(one_of(if at.z < underground::DEEP { &STEPS_DEEP } else { &STEPS_SOFT }, at)),
         Event::Landed { on: Ground::Water, .. } => Some("splash"),
         Event::Landed { speed, .. } if speed > HEAVY => Some("land_heavy"),
         // And one landing.
-        Event::Landed { at, .. } => Some(one_of(&LANDINGS, at)),
+        Event::Landed { at, .. } => Some(one_of(if at.z < underground::DEEP { &LANDINGS_DEEP } else { &LANDINGS }, at)),
         Event::Jumped { at, .. } => Some(one_of(&JUMPS, at)),
         Event::Caught { .. } => Some("catch"),
         // The feet that come down after it are enough: the owner wants none of its own.
@@ -245,6 +249,16 @@ const BIRDS: [Bird; 4] = [
 /// Every so many steps one of the gulls overhead calls, for so many.
 const GULL: (u32, u32) = (420, 132);
 
+/// How near a lamp of the underground is when it is first heard, in units.
+const HUMS: f32 = 70.0;
+const DRIPS: [&str; 3] = ["drip_1", "drip_2", "drip_3"];
+/// How many steps there are from one drop at a place to the next, at the least, and how many one
+/// is heard.
+const DRIP_EACH: u32 = 300;
+const DRIP_LONG: u32 = 60;
+/// Every so many steps a train goes by far off, for so many.
+const RUMBLE: (u32, u32) = (3300, 540);
+
 /// How loud the wind is for one who falls so fast, and how high it sounds. There is none on the
 /// ground: the owner found it bad there twice.
 fn wind(falls: f32) -> (f32, f32) {
@@ -268,17 +282,41 @@ impl World {
         let (level, pitch) = wind(if held { 0.0 } else { -own.runner.vel.z });
         voices.play("wind").level(level).pitch(pitch);
 
-        // Far down under the street one hears nothing of the island.
-        if own.drill().is_none() && own.head().z > underground::DEEP {
-            if let Some(at) = sea(own.head()) {
-                voices.play("sea").place(at.into());
+        // Far down under the street one hears nothing of the island, and there alone what is there.
+        if own.drill().is_none() {
+            if own.head().z > underground::DEEP {
+                if let Some(at) = sea(own.head()) {
+                    voices.play("sea").place(at.into());
+                }
+                self.birds(voices);
+            } else {
+                self.deep(own.head(), voices);
             }
-            self.birds(voices);
         }
         if let Some(station) = own.radio.station() {
             // The station goes on whether anyone listens or not: friends who have the same one
             // on hear the same bar.
             voices.play(station.sound).level(own.radio.level()).since(u64::from(self.tick));
+        }
+    }
+
+    /// What there is to hear in the underground by one whose head is at `ear`: a lamp that is
+    /// near, water that drips into a trench, and now and then a train a long way off.
+    fn deep(&self, ear: Vec3, voices: &mut Voices) {
+        let near = underground::lamps().iter().map(|lamp| (lamp.at - ear).length()).fold(f32::INFINITY, f32::min);
+        voices.play("lamp_hum").level((1.0 - near / HUMS).clamp(0.0, 1.0).powi(2));
+        for (k, &drip) in DRIPS.iter().enumerate() {
+            // Each place has its own time, and of those that share a sound one is heard at once.
+            let falls = |n: usize| (self.tick + n as u32 * 97) % (DRIP_EACH + n as u32 % 7 * 23);
+            let places = underground::drips().iter().enumerate().skip(k).step_by(DRIPS.len());
+            let heard = places.filter(|&(n, at)| falls(n) < DRIP_LONG && (*at - ear).length() < HEARING).map(|(n, &at)| (falls(n), at));
+            if let Some((since, at)) = heard.min_by_key(|one| one.0) {
+                voices.play(drip).place(at.into()).since(u64::from(since));
+            }
+        }
+        let since = self.tick % RUMBLE.0;
+        if since >= RUMBLE.0 - RUMBLE.1 {
+            voices.play("far_train").since(u64::from(since + RUMBLE.1 - RUMBLE.0));
         }
     }
 
