@@ -3,6 +3,9 @@
 //! and the best few runs whole, which go along as pale runners with whoever tries it. The
 //! long lines of the island, `b.flow` in its areas, are races that are there from the start.
 //!
+//! A race may ask more than that, its [`Rules`]: middle flags to go by, in any order, and that
+//! no foot touches the ground.
+//!
 //! `Races` is the state's, one for all who play, and `Racing` is one player's go at a race, in
 //! their `Seat`. A go begins on the mark, on one's feet and at rest, and the clock with the
 //! first button, so a late start costs nothing and no one has a run-up. `src/flags.rs` draws it
@@ -13,16 +16,17 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::areas::{Area, Level};
+use crate::areas::{Area, Level, is_ground};
 use crate::geom::Body;
 use crate::home::{self, Thing};
 use crate::look::Row;
-use crate::older::Ground;
+use crate::older::{Ground, mix_place};
 use crate::pale::Pale;
+use crate::pose::Style;
 use crate::runner::{Mode, Moves, RUNNER, Runner, Want};
 use crate::town::town;
 use crate::track::Track;
-use crate::{Event, FLAG, FLASH, Seat, Tuning, USE, World};
+use crate::{Event, FLAG, FLASH, LEDGES, Seat, Tuning, USE, World};
 
 /// How near a flag one uses it, in units.
 pub const NEAR: f32 = 11.0;
@@ -31,6 +35,9 @@ pub const ROUND: f32 = 10.0;
 const HIGH: (f32, f32) = (-6.0, 18.0);
 /// How far apart two flags of a race are at the least.
 pub const APART: f32 = 40.0;
+/// How many middle flags a race has at the most, and how far each is from any other flag.
+pub const MIDDLES: usize = 3;
+pub const BETWEEN: f32 = 20.0;
 /// The steps a race takes at the most: three minutes.
 pub const LONGEST: u32 = 180 * 60;
 /// How many races one player has out, and how many there are of all.
@@ -50,6 +57,11 @@ const REST: f32 = 6.0;
 /// Steps a press in the air waits for the ground, and the question whether to take flags up.
 const WAITS: u32 = 60;
 const ASKS: u32 = 150;
+/// Steps from a touch of the ground, where that is not allowed, to the mark again.
+pub const BACK: u32 = 40;
+/// Steps it is told that a middle flag was gone by, and that one was missed.
+const PASSED: u32 = 100;
+const MISSED: u32 = 300;
 /// Steps what is new is told for, and how much of it at once.
 pub const TOLD: u32 = 420;
 const NEWS: usize = 3;
@@ -72,6 +84,51 @@ pub enum Course {
     Planted(u32),
 }
 
+/// What a race asks beside its two flags.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rules {
+    /// The middle flags. Each has to be gone by, in any order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub by: Vec<Vec3>,
+    /// Whether one who touches the ground is back on the mark: [`is_ground`]. In a race that
+    /// begins on the ground it is so from the first middle flag on.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub no_ground: bool,
+}
+
+impl Rules {
+    pub fn is_plain(&self) -> bool {
+        *self == Rules::default()
+    }
+
+    /// The middle flags that feet at `at` go by, a bit for each.
+    fn passed(&self, at: Vec3) -> u32 {
+        self.by.iter().enumerate().filter(|(_, flag)| is_by(at, **flag)).fold(0, |been, (k, _)| been | 1 << k)
+    }
+
+    /// Whether the ground is out of bounds by now, if it is to be, for one who began at `start`
+    /// and has been by the flags `been`.
+    pub fn is_up(start: Vec3, been: u32) -> bool {
+        !is_ground(start) || been & 1 == 1
+    }
+
+    /// The bits of all of them.
+    fn all(&self) -> u32 {
+        (1 << self.by.len()) - 1
+    }
+
+    /// A number of what is asked, which a time is kept with: one that was run by other rules is
+    /// none to be held to. It is 0 for two flags and nothing more, as in every race before there
+    /// were rules.
+    pub fn number(&self) -> u32 {
+        if self.is_plain() {
+            return 0;
+        }
+        let places = self.by.iter().fold(u32::from(self.no_ground), |hash, at| mix_place(hash, *at));
+        places.max(1)
+    }
+}
+
 /// One player's best at a race.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Run {
@@ -88,12 +145,23 @@ pub struct Run {
     pub ground: Ground,
     #[serde(default, skip_serializing_if = "is_false")]
     pub old: bool,
+    /// The number of the [`Rules`] it was run by.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rules: u32,
+    /// How they ran, for the pale runner: only seen.
+    #[serde(default)]
+    pub style: Style,
 }
 
 // By reference, as serde calls it.
 #[allow(clippy::trivially_copy_pass_by_ref)]
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)]
+fn is_zero(value: &u32) -> bool {
+    *value == 0
 }
 
 /// A race that was planted.
@@ -105,6 +173,8 @@ pub struct Race {
     pub top: u8,
     pub start: Flag,
     pub finish: Vec3,
+    #[serde(default, skip_serializing_if = "Rules::is_plain")]
+    pub rules: Rules,
     /// The best first.
     pub runs: Vec<Run>,
 }
@@ -172,26 +242,36 @@ pub struct Trial {
     pub level: Level,
     pub start: Flag,
     pub finish: Vec3,
-    /// For one that ends near where it begins, a place it goes by.
-    pub by: Option<Vec3>,
+    pub rules: Rules,
 }
 
-/// What a line is called on a board, by its name.
-const TITLES: [(&str, &str); 14] = [
-    ("down over the white houses", "White houses"),
-    ("over the market", "Over the market"),
-    ("over the tall houses and down to the street", "Tall houses"),
-    ("through the site to the harbor", "Building site"),
-    ("down the boxes and over the boat", "Boxes and boat"),
-    ("off the flats and out to sea", "Flats to the sea"),
-    ("over the low walls and out along the boxes", "Park boxes"),
-    ("along the sea", "Along the sea"),
-    ("once round the yellow ring", "Yellow ring"),
-    ("up the trunk and round the red trail", "Red trail"),
-    ("from the ruins to the wood", "Ruins to the wood"),
-    ("down the street over the traffic", "Over the traffic"),
-    ("up the garage", "Up the garage"),
-    ("from wall to wall", "Wall to wall"),
+/// What a line is as a race: its name, what it is called on a board, its middle flags by which
+/// legs of the line end at them, the first 0, and whether the ground is out of bounds.
+struct Asks {
+    name: &'static str,
+    title: &'static str,
+    by: &'static [usize],
+    no_ground: bool,
+}
+
+/// The lines as races. The flags stand where who runs along the ground instead of the line loses
+/// more by going up to them than the line takes, which `tests/trials.rs` holds each to, and where
+/// no flags do that the ground is out of bounds.
+const ASKS_OF: [Asks; 14] = [
+    Asks { name: "down over the white houses", title: "White houses", by: &[1], no_ground: false },
+    Asks { name: "over the market", title: "Over the market", by: &[1, 3], no_ground: false },
+    Asks { name: "over the tall houses and down to the street", title: "Tall houses", by: &[2, 5], no_ground: false },
+    Asks { name: "through the site to the harbor", title: "Building site", by: &[0], no_ground: true },
+    Asks { name: "down the boxes and over the boat", title: "Boxes and boat", by: &[0, 2], no_ground: false },
+    Asks { name: "off the flats and out to sea", title: "Flats to the sea", by: &[2], no_ground: true },
+    Asks { name: "over the low walls and out along the boxes", title: "Park boxes", by: &[2], no_ground: true },
+    Asks { name: "along the sea", title: "Along the sea", by: &[0, 2], no_ground: false },
+    Asks { name: "once round the yellow ring", title: "Yellow ring", by: &[3], no_ground: true },
+    Asks { name: "up the trunk and round the red trail", title: "Red trail", by: &[0], no_ground: true },
+    Asks { name: "from the ruins to the wood", title: "Ruins to the wood", by: &[0, 1], no_ground: false },
+    Asks { name: "down the street over the traffic", title: "Over the traffic", by: &[2, 3], no_ground: false },
+    Asks { name: "up the garage", title: "Up the garage", by: &[12, 26], no_ground: false },
+    Asks { name: "from wall to wall", title: "Wall to wall", by: &[4, 10], no_ground: false },
 ];
 
 /// The races of the island's own, the easiest first.
@@ -210,11 +290,12 @@ pub fn trials() -> &'static [Trial] {
         };
         let mut trials: Vec<Trial> = (town.flows.iter())
             .map(|flow| {
-                let title = TITLES.iter().find(|(name, _)| *name == flow.name).map_or(flow.name, |(_, title)| title);
+                let asks = ASKS_OF.iter().find(|asks| asks.name == flow.name);
                 let to = flow.legs.last().expect("a line has a leg").1;
-                let by = ((to - flow.from).length() < APART).then(|| flow.legs[(flow.legs.len() - 1) / 2].1);
                 let heading = (flow.legs[0].1 - flow.from).ground().angle();
-                Trial { title, name: flow.name, level: flow.level, start: Flag { at: on(flow.from, heading), heading }, finish: on(to, heading), by }
+                let rules = asks.map_or_else(Rules::default, |asks| Rules { by: asks.by.iter().map(|leg| on(flow.legs[*leg].1, heading)).collect(), no_ground: asks.no_ground });
+                let start = Flag { at: on(flow.from, heading), heading };
+                Trial { title: asks.map_or(flow.name, |asks| asks.title), name: flow.name, level: flow.level, start, finish: on(to, heading), rules }
             })
             .collect();
         trials.sort_by_key(|trial| trial.level);
@@ -253,6 +334,18 @@ pub fn is_there(at: Vec3, finish: Vec3) -> bool {
     off.ground().length() < ROUND && (HIGH.0..HIGH.1).contains(&off.z)
 }
 
+/// Whether a runner is on the ground, with their feet or all of them.
+fn touches(runner: &Runner) -> bool {
+    let down = matches!(runner.mode, Mode::Ground | Mode::Slide { .. } | Mode::Roll { .. } | Mode::Down { .. } | Mode::Rise { .. } | Mode::Crawl { .. });
+    down && is_ground(runner.pos)
+}
+
+/// Whether feet at `at` go by a middle flag: as near it as that, and no lower than it, so that a
+/// jump beside what it stands on is not enough.
+pub fn is_by(at: Vec3, flag: Vec3) -> bool {
+    is_there(at, flag) && at.z > flag.z - 2.5
+}
+
 /// A body a little thinner than one is, which fits wherever one is.
 fn slim() -> Body {
     Body { radius: RUNNER.body.radius * 0.6, ..RUNNER.body }
@@ -274,6 +367,15 @@ impl Races {
         match course {
             Course::Trial(k) => trials().get(usize::from(k)).map(|trial| (trial.start, trial.finish)),
             Course::Planted(id) => self.race(id).map(|race| (race.start, race.finish)),
+        }
+    }
+
+    /// What a race asks beside its two flags.
+    pub fn rules(&self, course: Course) -> &Rules {
+        static NONE: Rules = Rules { by: Vec::new(), no_ground: false };
+        match course {
+            Course::Trial(k) => trials().get(usize::from(k)).map_or(&NONE, |trial| &trial.rules),
+            Course::Planted(id) => self.race(id).map_or(&NONE, |race| &race.rules),
         }
     }
 
@@ -344,6 +446,16 @@ impl Races {
         chosen
     }
 
+    /// Forbids the ground in a planted race or allows it again, with the times there are kept as
+    /// run by that.
+    fn forbids(&mut self, id: u32, no_ground: bool) {
+        if let Some(race) = self.planted.iter_mut().find(|race| race.id == id) {
+            race.rules.no_ground = no_ground;
+            let number = race.rules.number();
+            race.runs.iter_mut().for_each(|run| run.rules = number);
+        }
+    }
+
     /// Takes in a run, and says its place and whether it is kept: not if they have a better.
     pub fn take(&mut self, course: Course, run: Run) -> (usize, bool) {
         let runs = match course {
@@ -406,20 +518,20 @@ impl Races {
     /// times with it.
     pub fn from_kept(kept: KeptRaces, moves: &Moves) -> Races {
         let solids = &town().solids;
-        let of_now = |runs: &mut Vec<Run>| {
+        let of_now = |runs: &mut Vec<Run>, rules: &Rules| {
             for run in runs.iter_mut() {
-                run.old = !run.ground.is_as_it_was(solids, moves);
+                run.old = run.rules != rules.number() || !run.ground.is_as_it_was(solids, moves);
             }
             runs.sort_by_key(|run| (run.old, run.steps));
             // An old one that was among the best may be behind them now.
             runs.iter_mut().skip(WHOLE).for_each(|run| run.track = Track::default());
         };
         let mut races = Races { planted: kept.flags, next: kept.next, ..Races::default() };
-        races.planted.iter_mut().for_each(|race| of_now(&mut race.runs));
+        races.planted.iter_mut().for_each(|race| of_now(&mut race.runs, &race.rules));
         for (k, trial) in trials().iter().enumerate() {
             if let Some(board) = kept.trials.iter().find(|board| board.line == trial.name) {
                 let mut runs = board.runs.clone();
-                of_now(&mut runs);
+                of_now(&mut runs, &trial.rules);
                 races.boards.push(Board { trial: k as u8, runs });
             }
         }
@@ -432,8 +544,8 @@ impl Races {
         self.race(id).is_some_and(|race| {
             let solids = &town().solids;
             // One stood there, on an edge or a beam maybe: a body a little lower meets what it was.
-            let on = !solids.fits(&RUNNER.body, race.finish - vec3(0.0, 0.0, 6.0));
-            !(stands(race.start.at) && solids.fits(&slim(), race.finish) && on)
+            let there = |flag: Vec3| solids.fits(&slim(), flag) && !solids.fits(&RUNNER.body, flag - vec3(0.0, 0.0, 6.0));
+            !(stands(race.start.at) && race.rules.by.iter().chain([&race.finish]).all(|flag| there(*flag)))
         })
     }
 
@@ -482,6 +594,9 @@ impl Races {
                 return Err(format!("the times of a race are not in order: {:?}", runs.iter().map(|run| (run.who, run.steps)).collect::<Vec<_>>()));
             }
         }
+        if self.planted.iter().any(|race| race.rules.by.len() > MIDDLES) {
+            return Err(format!("a race has more than {MIDDLES} middle flags"));
+        }
         if self.planted.len() > MOST || self.boards.iter().any(|board| usize::from(board.trial) >= trials().len()) {
             return Err(format!("{} races are planted, and {} have times", self.planted.len(), self.boards.len()));
         }
@@ -512,11 +627,34 @@ pub struct Racing {
     pub since: Option<u32>,
     /// Whether it began at rest. A way that was marked out at a run has no time.
     pub rested: bool,
-    /// Whether they have been by where the race goes by.
-    pub by: bool,
+    /// The middle flags of a way that is marked out.
+    pub by: Vec<Vec3>,
+    /// The middle flags they have been by, a bit for each.
+    pub been: u32,
+    /// Whether they were at the second flag a step ago, and what is told of the flags, for how
+    /// many steps still.
+    pub there: bool,
+    pub told: Option<(Told, u32)>,
+    /// Where they first touched the ground, once that may be out of bounds: [`Rules::is_up`].
+    pub touched: Option<Vec3>,
+    /// Steps since they did in a race that forbids it.
+    pub lost: Option<u32>,
+    /// On the mark again by that, with what they held still held: it moves no one until it is
+    /// let go of.
+    pub held: bool,
     pub track: Track,
     pub pales: Vec<Pale>,
     pub done: Option<Done>,
+}
+
+/// What one is told of the flags of a race they are in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Told {
+    /// A middle flag is behind them.
+    Passed,
+    /// They are at the second flag and have not been by all.
+    Missed,
 }
 
 /// Why a flag was not planted.
@@ -525,6 +663,9 @@ pub struct Racing {
 pub enum No {
     TooNear,
     TooMany,
+    /// A middle flag, that is, by another flag, or one more than there may be.
+    TooClose,
+    NoMore,
     TooLong,
     NotHere,
 }
@@ -534,6 +675,9 @@ pub enum No {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Hand {
     pub waits: u32,
+    /// Whether it is a middle flag that waits.
+    #[serde(default)]
+    pub middle: bool,
     /// The race whose flags are asked about, and for how many steps still.
     pub asks: Option<(u32, u32)>,
     pub no: Option<(No, u32)>,
@@ -551,8 +695,8 @@ impl Seat {
         };
         self.put(start.at, start.heading);
         let place = self.place();
-        let pales = races.along(course, self.who).into_iter().filter_map(|run| Pale::new(run.who, run.steps, &run.track, place)).collect();
-        self.racing = Some(Racing { course: Some(course), start, since: None, rested: true, by: false, track: Track::default(), pales, done: None });
+        let pales = races.along(course, self.who).into_iter().filter_map(|run| Some(Pale::new(run.who, run.steps, &run.track, place)?.in_style(run.style))).collect();
+        self.racing = Some(Racing { course: Some(course), pales, there: true, ..racing_of(start) });
         self.hand = Hand::default();
         self.flash = self.flash.max(FLASH / 2);
         events.push(Event::OnTheMark { seat: index as u32 });
@@ -590,6 +734,14 @@ impl Seat {
             self.on_the_mark(course, races, events, index);
             return;
         }
+        if pressed.held(LEDGES) && let Some((race, forbids)) = self.may_forbid(races) {
+            races.forbids(race, !forbids);
+            events.push(Event::GroundRuled { seat: id });
+        }
+        // A middle flag, of a way that is marked out. What is used at home comes first.
+        if pressed.held(USE) && self.near().is_none() && self.racing.as_ref().is_some_and(|racing| racing.course.is_none()) {
+            (self.hand.waits, self.hand.middle) = (WAITS, true);
+        }
         if pressed.held(FLAG) {
             // In a race it is out of it.
             if self.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.done.is_none()) {
@@ -610,16 +762,36 @@ impl Seat {
                 }
                 return;
             }
-            self.hand.waits = WAITS;
+            (self.hand.waits, self.hand.middle) = (WAITS, false);
         }
         // In the air it waits until there is something to plant it in.
         if self.hand.waits > 0 && self.runner.mode == Mode::Ground {
             self.hand.waits = 0;
             match &self.racing {
+                _ if self.hand.middle => self.plants_middle(index, events),
                 None => self.plants_first(index, races, events),
                 Some(_) => self.plants_second(index, moves, races, tick, events),
             }
         }
+    }
+
+    /// The race one may forbid the ground in now, and whether it is forbidden: one of their own
+    /// that they have just run with no touch of it, which no one else has a time in.
+    pub fn may_forbid(&self, races: &Races) -> Option<(u32, bool)> {
+        let racing = self.racing.as_ref()?;
+        let (Some(Course::Planted(id)), Some(done)) = (racing.course, racing.done) else {
+            return None;
+        };
+        let race = races.race(id).filter(|race| race.who == self.who)?;
+        // A second flag may be on the ground: whoever comes down to it is there before they touch.
+        if is_ground(race.start.at) && race.rules.by.is_empty() {
+            return None;
+        }
+        let clean = racing.touched.is_none_or(|at| is_there(at, race.finish));
+        let [own] = &race.runs[..] else {
+            return None;
+        };
+        (clean && own.who == self.who && own.steps == done.steps && !own.old).then_some((id, race.rules.no_ground))
     }
 
     /// Out of whatever they are at with flags, as one who is somewhere else at once.
@@ -642,8 +814,39 @@ impl Seat {
         let rested = self.runner.vel.length() < REST;
         let start = Flag { at, heading: self.heading };
         let since = (!rested).then_some(0);
-        self.racing = Some(Racing { course: None, start, since, rested, by: false, track: Track::default(), pales: Vec::new(), done: None });
+        self.racing = Some(Racing { since, rested, ..racing_of(start) });
         events.push(Event::FlagPlanted { seat: index as u32, at });
+    }
+
+    /// A middle flag where they stand, or the one that is there taken up again.
+    fn plants_middle(&mut self, index: usize, events: &mut Vec<Event>) {
+        let (at, id) = (self.runner.pos, index as u32);
+        let Some(racing) = self.racing.as_mut().filter(|racing| racing.course.is_none()) else {
+            return;
+        };
+        if let Some(k) = racing.by.iter().position(|flag| (*flag - at).length() < NEAR) {
+            racing.by.remove(k);
+            // What was the first is another now, or none.
+            racing.touched = racing.touched.or((k == 0 && is_ground(racing.start.at)).then_some(racing.start.at));
+            events.push(Event::FlagsUp { seat: id });
+            return;
+        }
+        let near = racing.by.iter().chain([&racing.start.at]).any(|flag| (*flag - at).length() < BETWEEN);
+        let no = if near {
+            No::TooClose
+        } else if racing.by.len() >= MIDDLES {
+            No::NoMore
+        } else if home::inside(at) && Thing::near(at).is_some() || !stands(at) {
+            No::NotHere
+        } else {
+            if racing.by.is_empty() && is_ground(racing.start.at) {
+                racing.touched = None;
+            }
+            racing.by.push(at);
+            events.push(Event::FlagPlanted { seat: id, at });
+            return;
+        };
+        self.told_no(no);
     }
 
     fn plants_second(&mut self, index: usize, moves: &Moves, races: &mut Races, tick: u32, events: &mut Vec<Event>) {
@@ -668,7 +871,9 @@ impl Seat {
         }
         let (who, top) = (self.who, self.top());
         let course = Course::Planted(races.next);
-        races.planted.push(Race { id: races.next, who, top, start: racing.start, finish: at, runs: Vec::new() });
+        let rules = Rules { by: racing.by, no_ground: false };
+        let number = rules.number();
+        races.planted.push(Race { id: races.next, who, top, start: racing.start, finish: at, rules, runs: Vec::new() });
         races.next = races.next.wrapping_add(1);
         events.push(Event::RacePlanted { seat: id });
         let steps = racing.since.filter(|steps| racing.rested && *steps > 0);
@@ -677,12 +882,12 @@ impl Seat {
             let mut track = racing.track;
             track.add(steps, &self.runner, true);
             let ground = Ground::of(&track, &town().solids, moves);
-            races.take(course, Run { who, top, steps, track, ground, old: false });
+            races.take(course, Run { who, top, steps, track, ground, old: false, rules: number, style: self.look.style() });
             Done { steps, place: 0, own: None, best: None, since: 0 }
         });
         news.steps = steps;
         races.tells(news);
-        self.racing = done.map(|done| Racing { course: Some(course), track: Track::default(), done: Some(done), ..racing_of(racing.start) });
+        self.racing = done.map(|done| Racing { course: Some(course), touched: racing.touched, done: Some(done), ..racing_of(racing.start) });
     }
 
     /// The clock and the way of one who races, after their runner's step, which `want` moved.
@@ -712,6 +917,16 @@ impl Seat {
             },
             None => None,
         };
+        if let Some(lost) = &mut racing.lost {
+            *lost += 1;
+            if *lost > BACK && let Some((course, _)) = ends {
+                self.on_the_mark(course, races, events, index);
+                if let Some(racing) = &mut self.racing {
+                    racing.held = true;
+                }
+            }
+            return;
+        }
         let since = match racing.since {
             Some(since) => since + 1,
             None if want == Want::default() => return,
@@ -727,14 +942,27 @@ impl Seat {
             events.push(Event::RaceLeft { seat: id });
             return;
         }
+        racing.told = racing.told.and_then(|(told, left)| (left > 1).then(|| (told, left - 1)));
         let there = ends.is_some_and(|(course, finish)| {
-            if let Course::Trial(k) = course {
-                racing.by |= trials()[usize::from(k)].by.is_none_or(|by| is_there(self.runner.pos, by));
-            } else {
-                racing.by = true;
+            let rules = races.rules(course);
+            let been = racing.been | rules.passed(self.runner.pos);
+            if been != racing.been {
+                (racing.been, racing.told) = (been, Some((Told::Passed, PASSED)));
+                events.push(Event::WentBy { seat: id });
             }
-            racing.by && is_there(self.runner.pos, finish)
+            let there = is_there(self.runner.pos, finish);
+            let was = std::mem::replace(&mut racing.there, there);
+            if there && !was && been != rules.all() {
+                racing.told = Some((Told::Missed, MISSED));
+                events.push(Event::Missed { seat: id });
+            }
+            there && been == rules.all()
         });
+        // A way that is marked out has been by each middle flag as it is planted.
+        let been = if ends.is_none() { u32::from(!racing.by.is_empty()) } else { racing.been };
+        if racing.touched.is_none() && Rules::is_up(racing.start.at, been) && touches(&self.runner) {
+            racing.touched = Some(self.runner.pos);
+        }
         if since == 1 {
             // Where it stood on the mark.
             let mark = Runner::new(racing.start.at, racing.start.heading);
@@ -749,6 +977,11 @@ impl Seat {
             }
         }
         let Some((course, _)) = ends.filter(|_| there) else {
+            // Whoever comes down on the second flag's ground is there before they touch it.
+            if racing.touched.is_some() && ends.is_some_and(|(course, _)| races.rules(course).no_ground) {
+                racing.lost = Some(0);
+                events.push(Event::Grounded { seat: id });
+            }
             return;
         };
         let track = std::mem::take(&mut racing.track);
@@ -758,7 +991,7 @@ impl Seat {
         let own = runs.iter().find(|run| run.who == who && !run.old).map(|run| run.steps);
         let best = runs.first().filter(|run| !run.old).map(|run| (run.steps, run.top));
         let ground = Ground::of(&track, &town().solids, moves);
-        let (at, kept) = races.take(course, Run { who, top, steps: since, track, ground, old: false });
+        let (at, kept) = races.take(course, Run { who, top, steps: since, track, ground, old: false, rules: races.rules(course).number(), style: self.look.style() });
         let first = kept && at == 0;
         racing.done = Some(Done { steps: since, place: at as u32, own, best, since: 0 });
         racing.pales.clear();
@@ -769,9 +1002,36 @@ impl Seat {
     }
 }
 
+impl Seat {
+    /// What of `want` moves them: nothing on the mark they were put back on, until all is let go.
+    pub(crate) fn on_hold(&mut self, want: Want) -> Want {
+        match self.racing.as_mut().filter(|racing| racing.held) {
+            Some(racing) if want == Want::default() => racing.held = false,
+            Some(_) => return Want::default(),
+            None => {}
+        }
+        want
+    }
+}
+
 /// A go that is on the mark.
 fn racing_of(start: Flag) -> Racing {
-    Racing { course: None, start, since: None, rested: true, by: false, track: Track::default(), pales: Vec::new(), done: None }
+    Racing {
+        course: None,
+        start,
+        since: None,
+        rested: true,
+        by: Vec::new(),
+        been: 0,
+        there: false,
+        told: None,
+        touched: None,
+        lost: None,
+        held: false,
+        track: Track::default(),
+        pales: Vec::new(),
+        done: None,
+    }
 }
 
 impl World {

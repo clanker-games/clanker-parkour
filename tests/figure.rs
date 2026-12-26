@@ -3,15 +3,18 @@
 
 use engine::prelude::*;
 use parkour::figure::Joints;
-use parkour::pose::{FOOT, FOREARM, SHIN, SPINE, THIGH, UPPER_ARM, down_for, stride};
+use parkour::look::RUNS as STYLES;
+use parkour::pose::{FOOT, FOREARM, SHIN, SPINE, Style, THIGH, UPPER_ARM, down_for, going, own_phase, stride};
 use parkour::runner::{Mode, Runner};
 use parkour::town::town;
 use parkour::{Start, Tuning, World};
 
-/// Each frame of a script: the runner, its joints and which feet are down.
-fn frames(start: Start, script: &str) -> Vec<(Runner, Joints, [bool; 2])> {
+/// Each frame of a script by one who runs in a style: the runner, its joints and which feet are
+/// down.
+fn frames(style: usize, start: Start, script: &str) -> Vec<(Runner, Joints, [bool; 2])> {
     let script = Script::parse_for::<World>(script).expect("a valid script");
     let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+    world.seats[0].as_mut().expect("a player").look.run = style as u8;
     let mut events = Vec::new();
     (0..script.len())
         .map(|frame| {
@@ -51,13 +54,15 @@ const RUNS: [(Start, &str); 11] = [
 
 #[test]
 fn a_foot_that_is_down_stays_where_it_is_and_one_that_is_not_is_off_the_ground() {
-    stays("up:200", 30);
-    stays("up+sprint:160", 50);
+    for style in 0..STYLES.len() {
+        stays(style, "up:200", 30);
+        stays(style, "up+sprint:160", 50);
+    }
 }
 
 /// Every step of a run on the level, once it is `from` steps in.
-fn stays(script: &str, from: usize) {
-    let run = frames(Start::Street, script);
+fn stays(style: usize, script: &str, from: usize) {
+    let run = frames(style, Start::Street, script);
     let (mut downs, mut both_up) = (0, 0);
     for pair in run[from..].windows(2) {
         let [(_, before, was), (runner, now, is)] = pair else { unreachable!() };
@@ -80,6 +85,87 @@ fn stays(script: &str, from: usize) {
     assert!(both_up > steps as u32 / 5, "a run has both feet off the ground at times: {both_up}");
 }
 
+/// At any speed, a walk's too, and in either style: the foot that is up is the one that goes ahead,
+/// all but a little as it comes down.
+#[test]
+fn a_lifted_foot_goes_forward_and_one_that_is_down_stays() {
+    const STEP: f32 = 0.004;
+    for (style, speed) in [Style::Athletic, Style::Light].into_iter().flat_map(|style| [6.0, 14.0, 25.0, 38.0, 50.0, 60.0, 68.0, 80.0].map(|speed| (style, speed))) {
+        let ball = |phase: f32, side: usize| {
+            let pose = going(style, speed, phase, 0.0, 0.0);
+            pose.ankles[side] + pose.feet[side] * FOOT
+        };
+        for side in 0..2 {
+            let (mut ahead, mut back) = (0.0, 0.0);
+            for step in 0..250 {
+                let phase = step as f32 * STEP;
+                let is_down = |phase| own_phase(phase, side) < down_for(speed);
+                // What the ground does under the body, and the foot over that.
+                let went = ball(phase + STEP, side) - ball(phase, side) + vec3(stride(speed) * STEP, 0.0, 0.0);
+                match (is_down(phase), is_down(phase + STEP)) {
+                    (true, true) => assert!(went.ground().length() < 0.01, "{style:?} at {speed}, {phase}: a foot that is down goes {went:?}"),
+                    (false, false) if went.x > 0.0 => ahead += went.x,
+                    (false, false) => back -= went.x,
+                    _ => {}
+                }
+            }
+            assert!(ahead > stride(speed) * 0.9 && back < 0.5, "{style:?} at {speed}: a foot that is up goes {ahead} ahead and {back} back");
+        }
+    }
+}
+
+/// How far to the right of its middle a runner's parts are, the most and the least of each over
+/// a stretch on the level.
+fn aside(style: usize, script: &str, of: impl Fn(&Joints, usize) -> Vec3) -> [(f32, f32); 2] {
+    let run = frames(style, Start::Street, script);
+    [0, 1].map(|side| {
+        let far = run[60..].iter().map(|(runner, joints, _)| {
+            (of(joints, side) - runner.shown()).ground().dot(Vec2::from_angle(runner.heading).perpendicular())
+        });
+        far.fold((f32::MAX, f32::MIN), |(least, most), x| (least.min(x), most.max(x)))
+    })
+}
+
+/// What tells the two runs apart from behind, where a player sees them from.
+#[test]
+fn an_athletic_run_has_feet_and_hands_each_on_its_own_side_and_a_light_one_has_them_near_the_middle() {
+    for script in ["up:160", "up+sprint:160"] {
+        let feet = |style| aside(style, script, |joints, side| joints.ankles[side]);
+        let hands = |style| aside(style, script, |joints, side| joints.wrists[side]);
+        let (feet_of, hands_of) = (feet(0), hands(0));
+        assert!(feet_of[0].1 < -0.85 && feet_of[1].0 > 0.85, "{script}: feet {feet_of:?}");
+        assert!(hands_of[0].1 < -1.2 && hands_of[1].0 > 1.2, "{script}: hands {hands_of:?}");
+        let (feet_of, hands_of) = (feet(1), hands(1));
+        assert!(feet_of[0].0 > -0.7 && feet_of[1].1 < 0.7, "{script}: feet {feet_of:?}");
+        assert!(hands_of[0].1 > -0.9 && hands_of[1].0 < 0.9, "{script}: hands {hands_of:?}");
+    }
+}
+
+/// No step is longer, quicker or heard at another time for it.
+#[test]
+fn how_one_runs_is_only_seen() {
+    for (start, script) in RUNS {
+        let script = Script::parse_for::<World>(script).expect("a valid script");
+        let mut worlds = [0, 1].map(|style| {
+            let mut world = World::new(1, Tuning { start, ..Tuning::default() });
+            world.seats[0].as_mut().expect("a player").look.run = style;
+            world
+        });
+        let mut differs = false;
+        for frame in 0..script.len() {
+            let [one, other] = worlds.each_mut().map(|world| {
+                let mut events = Vec::new();
+                world.step(&script.input_at(frame), &mut events);
+                let seat = world.seat(0).expect("a player");
+                (events, seat.runner.clone(), seat.gait.shown)
+            });
+            assert!(one.0 == other.0 && one.1 == other.1, "{start:?} {frame}");
+            differs |= one.2 != other.2;
+        }
+        assert!(differs, "{start:?}: and is not seen");
+    }
+}
+
 #[test]
 fn a_foot_goes_over_as_much_ground_as_the_body_does_while_it_is_down() {
     for speed in [4.0, 10.0, 25.0, 50.0, 70.0] {
@@ -95,8 +181,8 @@ fn a_foot_goes_over_as_much_ground_as_the_body_does_while_it_is_down() {
 
 #[test]
 fn bones_keep_their_length_and_knees_and_elbows_bend_the_right_way() {
-    for (start, script) in RUNS {
-        for (frame, (runner, joints, _)) in frames(start, script).iter().enumerate() {
+    for (style, (start, script)) in (0..STYLES.len()).flat_map(|style| RUNS.map(|run| (style, run))) {
+        for (frame, (runner, joints, _)) in frames(style, start, script).iter().enumerate() {
             for side in 0..2 {
                 for (a, b, long) in [
                     (joints.hip_joints[side], joints.knees[side], THIGH),
@@ -123,8 +209,8 @@ fn bones_keep_their_length_and_knees_and_elbows_bend_the_right_way() {
 #[test]
 fn no_part_of_a_body_jumps_from_one_place_to_another() {
     let mut worst = Vec::new();
-    for (start, script) in RUNS {
-        let run = frames(start, script);
+    for (style, (start, script)) in (0..STYLES.len()).flat_map(|style| RUNS.map(|run| (style, run))) {
+        let run = frames(style, start, script);
         let mut most = (0.0, 0, "");
         for (frame, pair) in run.windows(2).enumerate() {
             let [(from, before, _), (to, now, _)] = pair else { unreachable!() };

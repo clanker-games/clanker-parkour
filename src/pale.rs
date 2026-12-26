@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::fall::Limp;
 use crate::figure::Joints;
 use crate::gait::Gait;
+use crate::pose::Style;
 use crate::runner::{Mode, Moves, Place, Runner};
 use crate::track::Track;
 
@@ -28,6 +29,16 @@ impl Pale {
     pub fn new(who: u32, steps: u32, track: &Track, place: Place<'_>) -> Option<Pale> {
         let runner = track.runner(0, place)?;
         Some(Pale { who, steps, gait: Gait::new(&runner, place), stride: 0.0, limp: None })
+    }
+
+    /// The same who runs as they did.
+    pub fn in_style(mut self, style: Style) -> Pale {
+        self.gait.style = style;
+        self
+    }
+
+    pub fn style(&self) -> Style {
+        self.gait.style
     }
 
     fn runner(&self, track: &Track, step: u32, place: Place<'_>) -> Option<Runner> {

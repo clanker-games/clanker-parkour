@@ -148,6 +148,63 @@ fn main() {
     holds(&mut world, 0, Input::NONE, 20);
     save("phone", &world, 0);
 
+    // A race that asks more than two flags: marked out over the flats with one in the middle, the
+    // ground forbidden in it, and tried by a friend, who misses the flag and then comes down.
+    let mut roofs = World::new(1, Tuning { start: Start::Concrete, ..Tuning::default() });
+    for index in 0..SEATS {
+        holds(&mut roofs, index, Input { up: true, ..Input::NONE }, 2);
+    }
+    let flow = town().flows.iter().find(|flow| flow.name == "off the flats and out to sea").expect("its line").clone();
+    let held = explore::flows::fly(town(), &Tuning::default().moves, &flow).held;
+    let heading = (flow.legs[0].1 - flow.from).ground().angle();
+    let own = roofs.seats[1].as_mut().expect("in");
+    (own.runner, own.heading) = (Runner::new(flow.from, heading), heading);
+    holds(&mut roofs, 1, Input::NONE, 10);
+    press(&mut roofs, 1, FLAG);
+    let half = held.iter().scan(Runner::new(flow.from, heading), |runner, want| {
+        runner.step(town().place(), &Tuning::default().moves, *want, &mut Vec::new());
+        Some(runner.pos)
+    });
+    let half = half.take_while(|at| (*at - flow.legs[0].1).ground().length() > 4.0).count();
+    goes(&mut roofs, 1, &held, 0, half);
+    save("middle-before", &roofs, 1);
+    press(&mut roofs, 1, USE);
+    holds(&mut roofs, 1, Input::NONE, 20);
+    save("middle-planted", &roofs, 1);
+    let own = roofs.seats[1].as_mut().expect("in");
+    own.runner = Runner::new(flow.legs[2].1, 0.6);
+    own.heading = 0.6;
+    holds(&mut roofs, 1, Input::NONE, 10);
+    press(&mut roofs, 1, FLAG);
+    holds(&mut roofs, 1, Input::NONE, 10);
+    save("never-touched", &roofs, 1);
+    press(&mut roofs, 1, LEDGES);
+    save("ground-forbidden", &roofs, 1);
+    let ruled = Course::Planted(roofs.races.planted[0].id);
+    let own = roofs.seats[0].as_mut().expect("in");
+    (own.runner, own.heading) = (Runner::new(flow.from, heading), heading);
+    holds(&mut roofs, 0, Input::NONE, 10);
+    save("at-a-ruled-flag", &roofs, 0);
+    to(&mut roofs, 0, ruled);
+    save("on-a-ruled-mark", &roofs, 0);
+    goes(&mut roofs, 0, &held, 0, half / 2);
+    save("to-the-middle", &roofs, 0);
+    let mut by = roofs.clone();
+    let own = by.seats[0].as_mut().expect("in");
+    own.runner = Runner::new(flow.legs[0].1, heading);
+    holds(&mut by, 0, Input::NONE, 6);
+    save("by-the-middle", &by, 0);
+    let own = roofs.seats[0].as_mut().expect("in");
+    own.runner = Runner::new(flow.legs[2].1, 0.6);
+    holds(&mut roofs, 0, Input::NONE, 6);
+    save("missed-a-flag", &roofs, 0);
+    let own = roofs.seats[0].as_mut().expect("in");
+    (own.runner, own.heading) = (Runner::new(Start::Concrete.slot(0).0, heading), heading);
+    holds(&mut roofs, 0, Input { up: true, ..Input::NONE }, 12);
+    save("touched-the-ground", &roofs, 0);
+    holds(&mut roofs, 0, Input { up: true, ..Input::NONE }, 60);
+    save("back-on-the-mark", &roofs, 0);
+
     // The same races in a shared world that is opened again: one time is of an older island,
     // one of someone who is as blue as the best, and one race has lost its ground.
     let mut kept = end.races.kept();
@@ -179,6 +236,21 @@ fn main() {
     world_again.races.planted.remove(0);
     at(&mut world_again, Course::Planted(2));
     save("lost-ground", &world_again, 0);
+    // Every race of the island's own from the air, with its flags.
+    for (k, trial) in trials().iter().enumerate() {
+        let mut world = World::new(1, Tuning::default());
+        (1..SEATS).for_each(|index| world.seats[index] = None);
+        holds(&mut world, 0, Input { up: true, ..Input::NONE }, 2);
+        to(&mut world, 0, Course::Trial(k as u8));
+        let places: Vec<Vec3> = trial.rules.by.iter().copied().chain([trial.start.at, trial.finish]).collect();
+        let (low, high) = places.iter().fold((places[0], places[0]), |(low, high), at| (vec3(low.x.min(at.x), low.y.min(at.y), low.z.min(at.z)), vec3(high.x.max(at.x), high.y.max(at.y), high.z.max(at.z))));
+        let (middle, wide) = ((low + high) * 0.5, (high - low).length().max(120.0));
+        let mut d = DrawList::new();
+        world.draw_scene(&Camera3::look(middle + vec3(0.12, 0.62, 0.68) * wide, middle).angle(0.95), 0, &mut d);
+        d.end_scene();
+        write(&format!("trial-{k:02}"), &d);
+    }
+
     let mut d = DrawList::new();
     let (from, at) = (vec3(-330.0, -140.0, 190.0), vec3(-120.0, -420.0, 40.0));
     world.seats[0] = None;

@@ -320,6 +320,13 @@ pub enum Event {
     /// The clock goes.
     SetOff { seat: u32 },
     RaceLeft { seat: u32 },
+    /// They went by a middle flag, or are at the second and have not been by all.
+    WentBy { seat: u32 },
+    Missed { seat: u32 },
+    /// They touched the ground in a race that forbids it.
+    Grounded { seat: u32 },
+    /// Whoever planted a race forbids the ground in it, or allows it again.
+    GroundRuled { seat: u32 },
     /// They are at the second flag, `steps` after the first, and it is the best there is or not.
     Raced { seat: u32, steps: u32, best: bool },
     /// A round of tag is on, which `seat` started. In `players` each who is in it has the bit
@@ -559,6 +566,7 @@ impl World {
             if let Some((_, turn)) = menu::before_the_mirror(player).filter(|_| other == index) {
                 let (mut runner, mut gait) = (player.runner.clone(), player.gait.clone());
                 (runner.heading, gait.facing) = (turn, turn);
+                gait.shown = menu::held_before_the_mirror(player, &gait.shown);
                 figure::draw(d, &runner, &gait, &player.look, other, true);
                 continue;
             }
@@ -781,7 +789,7 @@ impl Game for World {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
                 seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
-                seat.shows ^= pressed.held(LEDGES);
+                seat.shows ^= pressed.held(LEDGES) && seat.may_forbid(&self.races).is_none();
                 if pressed.held(VIEW) {
                     seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
                 }
@@ -798,6 +806,7 @@ impl Game for World {
             if seat.hush {
                 want = Want { go: want.go, ..Want::default() };
             }
+            want = seat.on_hold(want);
             // The one who is it in a round of tag stands at first, and is faster then, but not in a
             // race they left it for.
             let round = self.tag.as_ref().filter(|_| seat.racing.is_none() && seat.run.is_none());
@@ -843,6 +852,7 @@ impl Game for World {
             seat.races(index, want, &self.tuning.moves, &mut self.races, self.tick, events);
             seat.drills(index, &went, events);
             let foot = seat.gait.foot();
+            seat.gait.style = seat.look.style();
             seat.gait.step(&seat.runner, seat.place());
             // Friends hear no one they do not see, and a landing is heard as one.
             let landed = went.iter().any(|did| matches!(did, Did::Landed { .. }));
@@ -919,7 +929,7 @@ impl Game for World {
 
     fn saves(event: &Event) -> bool {
         let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. });
-        own || matches!(event, Event::RacePlanted { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
+        own || matches!(event, Event::RacePlanted { .. } | Event::GroundRuled { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
     }
 
     /// The first player's, who is the one who plays alone.
@@ -1060,6 +1070,8 @@ impl Game for World {
         goals.reach("with_the_phone_out", seat.phone.is_some());
         goals.reach("in_a_race", seat.racing.as_ref().is_some_and(|racing| racing.course.is_some() && racing.since.is_some()));
         goals.reach("with_a_race_planted", !self.races.planted.is_empty());
+        goals.reach("by_a_middle_flag", seat.racing.as_ref().is_some_and(|racing| racing.been != 0));
+        goals.reach("with_a_middle_flag_planted", self.races.planted.iter().any(|race| !race.rules.by.is_empty()));
         goals.reach("with_a_time", !self.races.boards.is_empty() || self.races.planted.iter().any(|race| !race.runs.is_empty()));
         let tag = self.tag.as_ref();
         goals.reach("in_a_round_of_tag", tag.is_some_and(|round| round.on() && round.plays(0)));
@@ -1110,7 +1122,13 @@ impl Game for World {
         if rng.chance(0.06) || seat.racing.is_some() && rng.chance(0.06) {
             return is_script("flag:2 wait:2");
         }
-        if seat.race_here(&self.races).is_some() && rng.chance(0.04) {
+        if seat.racing.as_ref().is_some_and(|racing| racing.course.is_none()) && rng.chance(0.08) {
+            return is_script("use:2 wait:2");
+        }
+        if seat.may_forbid(&self.races).is_some() && rng.chance(0.2) {
+            return is_script("ledges:2 wait:2");
+        }
+        if seat.race_here(&self.races).is_some() && rng.chance(0.15) {
             return is_script("use:2 wait:2");
         }
         if rng.chance(0.02) {

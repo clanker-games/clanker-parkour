@@ -7,6 +7,7 @@ use parkour::figure::Joints;
 use parkour::home::{self, Thing};
 use parkour::pale::Pale;
 use parkour::phone::Page;
+use parkour::pose::Style;
 use parkour::race::{APART, Course, EACH, KEPT, LONGEST, No, Race, TIMES, WHOLE, clock, trials};
 use parkour::runner::{Mode, Runner, Want};
 use parkour::town::town;
@@ -159,6 +160,33 @@ fn a_friend_beats_a_time_and_all_are_told_and_a_worse_one_takes_nothing_away() {
     let (same, best) = runs(&mut world, 2, sprints());
     assert!(!best && same == steps, "{same}, {steps}");
     assert_eq!(race(&world)[0].0, two);
+}
+
+/// By how each ran then, whatever they or who races them have picked since.
+#[test]
+fn a_pale_runner_runs_as_the_one_it_was_did() {
+    let mut world = street();
+    world.seats[1].as_mut().unwrap().look.run = 1;
+    press(&mut world, 0, FLAG);
+    holds(&mut world, 0, UP, 160);
+    press(&mut world, 0, FLAG);
+    runs(&mut world, 1, sprints());
+    world.seats[1].as_mut().unwrap().look.run = 0;
+    let styles = |world: &World| world.races.planted[0].runs.iter().map(|run| run.style).collect::<Vec<_>>();
+    assert_eq!(styles(&world), [Style::Light, Style::Athletic]);
+    let mark = world.races.planted[0].start;
+    let own = world.seats[2].as_mut().unwrap();
+    (own.racing, own.runner) = (None, Runner::new(mark.at, 0.0));
+    press(&mut world, 2, USE);
+    holds(&mut world, 2, UP, 60);
+    let pales: Vec<Style> = seat(&world, 2).racing.as_ref().unwrap().pales.iter().map(Pale::style).collect();
+    assert!(pales.contains(&Style::Light) && seat(&world, 2).gait.style == Style::Athletic, "{pales:?}");
+    // What is kept of it has it, and what an older game kept says nothing.
+    let mut kept = serde_json::to_value(world.races.kept()).unwrap();
+    let again = |kept: &serde_json::Value| parkour::race::Races::from_kept(serde_json::from_value(kept.clone()).unwrap(), &world.tuning.moves).planted[0].runs[0].style;
+    assert_eq!(again(&kept), Style::Light);
+    kept["flags"][0]["runs"][0].as_object_mut().unwrap().remove("style").unwrap();
+    assert_eq!(again(&kept), Style::Athletic);
 }
 
 #[test]
@@ -416,5 +444,207 @@ fn a_tumble_a_swing_and_a_climb_are_shown_again_too() {
         // It is the same after a save.
         let text = serde_json::to_string(&track).unwrap();
         assert_eq!(serde_json::from_str::<parkour::track::Track>(&text).unwrap(), track);
+    }
+}
+
+/// A way marked out from the street by seat 0, with a middle flag after so many steps of running,
+/// and the second as many further on.
+fn by_a_middle(steps: usize) -> World {
+    let mut world = street();
+    press(&mut world, 0, FLAG);
+    holds(&mut world, 0, UP, steps);
+    let events = press(&mut world, 0, USE);
+    assert!(events.iter().any(|event| matches!(event, Event::FlagPlanted { .. })), "{events:?}");
+    holds(&mut world, 0, UP, steps);
+    let events = press(&mut world, 0, FLAG);
+    assert!(events.contains(&Event::RacePlanted { seat: 0 }), "{events:?}");
+    world
+}
+
+fn at(world: &mut World, index: usize, at: Vec3) {
+    world.seats[index].as_mut().unwrap().runner = Runner::new(at, 0.0);
+}
+
+#[test]
+fn a_middle_flag_has_to_be_gone_by() {
+    let mut world = by_a_middle(70);
+    let race = world.races.planted[0].clone();
+    assert_eq!((race.rules.by.len(), race.rules.no_ground, race.runs.len()), (1, false, 1));
+    assert_eq!(race.runs[0].rules, race.rules.number());
+    assert_ne!(race.runs[0].rules, 0);
+    // By it on the way: the race is run.
+    let events = {
+        press(&mut world, 0, USE);
+        holds(&mut world, 0, sprints(), 200)
+    };
+    assert_eq!(events.iter().filter(|event| **event == Event::WentBy { seat: 0 }).count(), 1);
+    assert!(events.iter().any(|event| matches!(event, Event::Raced { seat: 0, .. })) && !events.contains(&Event::Missed { seat: 0 }));
+    // Another way round it: told once at the second flag, and the clock goes on.
+    let aside = vec3(0.0, 0.0, 30.0);
+    press(&mut world, 1, HOME);
+    at(&mut world, 1, race.start.at);
+    press(&mut world, 1, USE);
+    holds(&mut world, 1, UP, 3);
+    at(&mut world, 1, race.start.at + aside);
+    holds(&mut world, 1, UP, 3);
+    at(&mut world, 1, race.finish + aside);
+    holds(&mut world, 1, UP, 3);
+    at(&mut world, 1, race.finish);
+    let events = holds(&mut world, 1, Input::NONE, 30);
+    assert_eq!(events.iter().filter(|event| **event == Event::Missed { seat: 1 }).count(), 1, "{events:?}");
+    let racing = seat(&world, 1).racing.as_ref().unwrap();
+    assert!(racing.done.is_none() && racing.been == 0 && racing.since == Some(39), "{racing:?}");
+    let said = |world: &World| {
+        let mut d = DrawList::new();
+        world.draw_seat(1, &mut d);
+        serde_json::to_string(&d).unwrap()
+    };
+    assert!(said(&world).contains("You missed a flag."));
+    // Back for it, and there again: that is the race.
+    at(&mut world, 1, race.rules.by[0]);
+    assert!(holds(&mut world, 1, Input::NONE, 1).contains(&Event::WentBy { seat: 1 }));
+    assert!(said(&world).contains("1 of 1 middle flag"));
+    at(&mut world, 1, race.finish);
+    assert!(matches!(holds(&mut world, 1, Input::NONE, 1)[..], [Event::Raced { seat: 1, .. }]));
+}
+
+#[test]
+fn middle_flags_are_gone_by_in_any_order_and_no_more_than_three_are_planted() {
+    let mut world = street();
+    press(&mut world, 0, FLAG);
+    let start = seat(&world, 0).runner.pos;
+    let refused = |world: &World| seat(world, 0).hand.no.map(|no| no.0);
+    // Too near the first, and too near one another but for the one one stands by.
+    at(&mut world, 0, start + vec3(15.0, 0.0, 0.0));
+    press(&mut world, 0, USE);
+    assert_eq!(refused(&world), Some(No::TooClose));
+    let places = [40.0, 80.0, 120.0].map(|along| start + vec3(along, 0.0, 0.0));
+    for place in places {
+        at(&mut world, 0, place);
+        press(&mut world, 0, USE);
+    }
+    assert_eq!(seat(&world, 0).racing.as_ref().unwrap().by.len(), 3);
+    at(&mut world, 0, start + vec3(160.0, 0.0, 0.0));
+    press(&mut world, 0, USE);
+    assert_eq!(refused(&world), Some(No::NoMore));
+    at(&mut world, 0, places[1]);
+    assert_eq!(press(&mut world, 0, USE), [Event::FlagsUp { seat: 0 }]);
+    assert_eq!(seat(&world, 0).racing.as_ref().unwrap().by.len(), 2);
+    at(&mut world, 0, start + vec3(160.0, 0.0, 0.0));
+    press(&mut world, 0, FLAG);
+    let race = world.races.planted[0].clone();
+    // The far one first.
+    press(&mut world, 0, USE);
+    holds(&mut world, 0, UP, 1);
+    for (place, been) in [(places[2], 0b10), (places[0], 0b11)] {
+        at(&mut world, 0, place);
+        holds(&mut world, 0, UP, 1);
+        assert_eq!(seat(&world, 0).racing.as_ref().unwrap().been, been);
+    }
+    at(&mut world, 0, race.finish);
+    assert!(holds(&mut world, 0, UP, 1).iter().any(|event| matches!(event, Event::Raced { .. })));
+}
+
+#[test]
+fn use_plants_nothing_in_a_race_of_two_flags_and_a_press_in_the_air_waits() {
+    // What was two flags is two flags, and the same number of rules as before there were any.
+    let world = raced(100);
+    let race = &world.races.planted[0];
+    assert!(race.rules.is_plain() && race.runs[0].rules == 0);
+    let text = serde_json::to_string(race).unwrap();
+    assert!(!text.contains("rules"), "{text}");
+    let mut world = street();
+    press(&mut world, 0, FLAG);
+    holds(&mut world, 0, UP, 60);
+    holds(&mut world, 0, Input { a: true, ..UP }, 6);
+    assert_eq!(seat(&world, 0).runner.mode, Mode::Air);
+    holds(&mut world, 0, Input { actions: USE.bit(), ..UP }, 1);
+    assert!(seat(&world, 0).racing.as_ref().unwrap().by.is_empty());
+    holds(&mut world, 0, UP, 60);
+    assert_eq!(seat(&world, 0).racing.as_ref().unwrap().by.len(), 1);
+}
+
+/// A race over two boxes' height that seat 0 marked out with no foot on the ground, from the top
+/// of a roof along it.
+fn on_a_roof() -> World {
+    let mut world = World::new(1, Tuning { start: Start::Roof, ..Tuning::default() });
+    step(&mut world, &[UP; SEATS]);
+    for _ in 0..20 {
+        step(&mut world, &[Input::NONE; SEATS]);
+    }
+    let (from, to) = ends_on_a_roof();
+    let own = world.seats[0].as_mut().unwrap();
+    own.put(from, (to - from).ground().angle());
+    holds(&mut world, 0, Input::NONE, 5);
+    press(&mut world, 0, FLAG);
+    holds(&mut world, 0, UP, 5);
+    own_to(&mut world, 0, to);
+    world
+}
+
+fn own_to(world: &mut World, index: usize, to: Vec3) {
+    let own = world.seats[index].as_mut().unwrap();
+    own.runner = Runner::new(to, own.heading);
+}
+
+/// Two places on the flats' roofs, a leap apart.
+fn ends_on_a_roof() -> (Vec3, Vec3) {
+    let flow = town().flows.iter().find(|flow| flow.name == "off the flats and out to sea").unwrap();
+    (flow.from, flow.legs[1].1)
+}
+
+#[test]
+fn a_run_that_never_touched_the_ground_may_forbid_it() {
+    let mut world = on_a_roof();
+    press(&mut world, 0, FLAG);
+    assert_eq!(world.races.planted.len(), 1);
+    assert_eq!(seat(&world, 0).may_forbid(&world.races), Some((world.races.planted[0].id, false)));
+    let shows = seat(&world, 0).shows;
+    assert_eq!(press(&mut world, 0, LEDGES), [Event::GroundRuled { seat: 0 }]);
+    // Which is what the button is for then, and not the ledges.
+    assert_eq!(seat(&world, 0).shows, shows);
+    let race = world.races.planted[0].clone();
+    assert!(race.rules.no_ground && race.runs[0].rules == race.rules.number() && race.rules.number() != 0);
+    // There and back, as often as one likes.
+    press(&mut world, 0, LEDGES);
+    assert!(!world.races.planted[0].rules.no_ground && world.races.planted[0].runs[0].rules == 0);
+    press(&mut world, 0, LEDGES);
+    let kept = Save::of(&world.races.kept());
+    let again = World::load(1, Tuning::default(), &kept).unwrap();
+    assert!(again.races.planted[0].rules.no_ground && !again.races.planted[0].runs[0].old);
+
+    // A friend who touches the ground is back on the mark, and stands there until they let go.
+    own_to(&mut world, 1, race.start.at);
+    press(&mut world, 1, USE);
+    holds(&mut world, 1, UP, 5);
+    own_to(&mut world, 1, Start::Street.slot(1).0);
+    let events = holds(&mut world, 1, UP, 1);
+    assert_eq!(events, [Event::Grounded { seat: 1 }]);
+    let events = holds(&mut world, 1, UP, 60);
+    assert!(events.contains(&Event::OnTheMark { seat: 1 }), "{events:?}");
+    let own = seat(&world, 1);
+    assert!((own.runner.pos - race.start.at).length() < 0.5 && own.racing.as_ref().unwrap().since.is_none());
+    holds(&mut world, 1, Input::NONE, 1);
+    let events = holds(&mut world, 1, UP, 5);
+    assert!(events.contains(&Event::SetOff { seat: 1 }));
+    // And once they have a time no one changes what it was run by.
+    own_to(&mut world, 1, race.finish);
+    assert!(holds(&mut world, 1, UP, 1).iter().any(|event| matches!(event, Event::Raced { seat: 1, .. })));
+    assert_eq!(seat(&world, 0).may_forbid(&world.races), None);
+}
+
+#[test]
+fn a_run_that_was_on_the_ground_may_not_forbid_it() {
+    let world = raced(100);
+    assert_eq!(seat(&world, 0).may_forbid(&world.races), None);
+    // But for the second flag itself, which one comes down to.
+    for (off, may) in [(5.0, true), (60.0, false)] {
+        let mut world = on_a_roof();
+        let down = Start::Street.slot(0).0;
+        own_to(&mut world, 0, down + vec3(off, 0.0, 0.0));
+        holds(&mut world, 0, UP, 1);
+        own_to(&mut world, 0, down);
+        press(&mut world, 0, FLAG);
+        assert_eq!(seat(&world, 0).may_forbid(&world.races).is_some(), may, "{off}");
     }
 }

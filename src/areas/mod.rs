@@ -67,6 +67,23 @@ pub fn wet(at: Vec2) -> bool {
     !LANDS.iter().any(|land| land.contains(at)) || dug().any(|rect| rect.contains(at))
 }
 
+/// How far over the land what one steps on without a jump is the ground still: a road, a kerb.
+const KERB: f32 = 3.0;
+
+/// Whether feet at `at` are on the ground, where a race may forbid them: the land itself with
+/// its roads and kerbs, and the bed of any water, however deep it is dug. Whatever stands on
+/// them is not, a low wall or a raft either.
+pub fn is_ground(at: Vec3) -> bool {
+    let level = if site::PIT.contains(at.ground()) {
+        site::DEEP
+    } else if wet(at.ground()) {
+        BED
+    } else {
+        0.0
+    };
+    at.z < level + KERB
+}
+
 /// How high a gap to slide through is.
 const UNDER: f32 = 9.6;
 

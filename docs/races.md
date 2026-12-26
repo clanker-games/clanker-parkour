@@ -11,7 +11,46 @@ The owner's idea, 2026-12-25: "allowing someone to put a flag in 1 spot and then
 - **Beside whoever tries** go the best run and the run just ahead of their own, as pale runners. They touch nothing and are in no one's way.
 - `flag` in a race leaves it. `flag` twice at one's own flags takes them up. `home` leaves a race too.
 - **The phone** has a second page, `ledges`, Tab, with every race and its best time. A button on one goes to its mark, from anywhere.
-- **The fourteen long lines** that are painted on the island, `b.flow` in its areas, are races from the start, yellow, easiest first. No one has a time in them until someone runs one.
+- **The fourteen long lines** that are painted on the island, `b.flow` in its areas, are races from the start, yellow, easiest first. No one has a time in them until someone runs one. What each asks beside its two flags is below.
+
+## Middle flags, and no ground
+
+The owner, 2026-12-25, of the trials: "some should have "don't" touch the ground or something. some easy to "beat" by just running on the ground. or just add 1 middle flag or something". He chose both, and both for friends' own races too.
+
+- **A middle flag** has to be gone by, in any order, by any way between them. Its cloth is half white, and green once it is behind one. The mark that shows the way points at the first that is left, and the card counts them: `1 of 2 middle flags`.
+- **One gone by is gone by at its height**: within 10 units of it and no more than 2.5 under it, so that a jump on the ground beside a box is not enough. In the air over it is.
+- **At the second flag without all of them** the clock goes on, and one is told: "You missed a flag. Go back for it, or E to start again."
+- **No ground**: whoever touches it is told so, and is back on the mark in two thirds of a second. What they hold then moves no one until they let go of it, so that no go begins by itself.
+- **The ground** is the land, its roads and kerbs, whatever is no more than 3 units over them, and the bed of the sea, the river and the pit: `is_ground` in `src/areas/mod.rs`. All that stands on it is not, a low wall, a raft or a terrace of the hill either. Hands, a wall run and a swing are no touch.
+- A race that begins on the ground forbids it **from its first middle flag on**. One that ends on the ground is over in the ring round its second flag, before feet are down.
+- **To plant one**: `use`, E or a gamepad's X, on the way from the first flag to the second. Up to three, 2.5 m from any other flag, and `use` again beside one takes it up. Whoever wants two flags alone presses `flag` twice, as before.
+- **To forbid the ground** in a race of one's own: run it with no touch of the ground, the first time or later, and the card at the end says that `ledges`, Tab or a gamepad's Y, makes that the rule, and takes it back. It can be done for as long as no friend has a time in it. So no one can ask for what they have not done.
+- On a touch screen there is none of this, as there are no flags at all: no action has a button there yet (the engine's guide, "Actions").
+
+### What each trial asks
+
+A runner who knows every way ran each along the ground instead of its line: at a full sprint at once, round what stands there, down off what they are on, and up by any jump or climb that helps, but with no leap from top to top. `cargo run -q --release --example beaten` says what it takes them as a part of the time of the line itself, on two flags alone and with what the trial asks. Under 1 the ground is the faster way.
+
+| Race | Two flags alone | It asks now | And so |
+|---|---|---|---|
+| White houses | 1.18 | one flag | 1.40 |
+| Over the market | 0.97 | two flags | over 1.5 |
+| Tall houses | 1.01 | two flags | 1.27 |
+| Building site | 0.67 | one flag, and no ground from there on | none found under 1.5 |
+| Boxes and boat | 0.38 | two flags | 1.14 |
+| Flats to the sea | 0.69 | one flag, no ground | none found under 1.5 |
+| Park boxes | 0.83 | one flag, and no ground from there on | none found under 1.5 |
+| Along the sea | 0.83 | two flags | 1.28 |
+| Yellow ring | 0.75, with the place half way round that it had | one flag, no ground | none found under 1.5 |
+| Red trail | 0.36 | one flag, and no ground from there on | none found under 1.5 |
+| Ruins to the wood | 0.88 | two flags | 1.26 |
+| Over the traffic | 1.09 | two flags | 1.19 |
+| Wall to wall | 0.25 | two flags, up the stair | over 1, by climbing its walls |
+| Up the garage | 0.31 | two flags | 0.43, by climbing its side: see below |
+
+- **The ground is out of bounds only where no two flags were enough**: low boxes and boulders cost one who runs beside them nothing to get up on.
+- **Up the garage** is itself a run on foot up a ramp, and its flags only see to it that one goes round. Hands get up its side in less than half the time, by its rails from floor to floor: that is no run along the ground, and it stays.
+- A test, `tests/trials.rs`, holds each to it. It is a search over places and no person: it says that there is no quick way along the ground that it can see.
 
 ## What was chosen
 
@@ -40,6 +79,8 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 - It is saved when a race is planted, run or taken up, at most once a minute, every five minutes, and when someone leaves.
 - The list of worlds says `4 races, 12 times`.
 
+**What a race asks is kept with it**, and each time with the number of what was asked of it, `Rules::number`, 0 for two flags alone. So the races and times of version 0.5 are as they were, and open as they are, but its times in the island's own races are of an older version now: those runs went by no flag.
+
 **A time of an older version** is marked `old version`, stands behind every time of this one, and gives way to its player's next run whatever that is. It can still be raced against as a pale runner until there is a new one. `src/older.rs` finds this out by itself when a world is opened: each run has a number made of what stands within some meters of where it went, and of how a body moves, which is every number of `[moves]` in `tuning.toml` and where ten runs in a yard of boxes get to. So a wall moved by the harbor leaves the times in the wood as they are, and a faster sprint makes all of them old. It is careful rather than exact: a change of a move's number that no run felt marks them too.
 
 - Flags whose ground is gone, where a house is now say, stay for their owner to take up, and say so. No one can run them.
@@ -56,6 +97,9 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 ## What is checked
 
 - `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the fourteen trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
+- There too: a middle flag missed, gone back for and gone by, in any order, the three there may be, a run that never touched the ground and may forbid it, one that did and may not, and a friend who comes down and is back on the mark.
+- `tests/trials.rs`: that each trial's line goes by its flags and keeps off the ground where it has to, the easy ones at a run too, and that nothing along the ground is as fast. Up the wall stair is a test of its own that takes three minutes, `-- --ignored`: run it after a change to the garage, its walls or the moves.
+- `tests/together.rs`, `eight_friends_come_down_where_the_ground_is_forbidden_and_are_back_on_the_mark`: eight simulated players over a late link.
 - `tests/together.rs`, `four_and_eight_friends_plant_flags_and_race_on_one_world`: four and eight simulated players over a late link plant, race and beat each other's times, and all end on the same world.
 - `tests/worlds.rs`: three evenings of one world over a late link, with friends who are not all in at once and never in the same seats: Cat beats Ann's time while Ann is away. Times of an older version, flags whose ground is gone, a world as full as can be, 420 KB, whose step takes as long as an empty one's and whose copy takes 0.06 ms, eight in at once with two who go and two who come in on their seats, and that every world in `tests/worlds/` still opens.
 - `tests/older.rs`: every number of the moves and a wall half a unit aside are noticed, and a wall far off is not.
@@ -64,6 +108,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 
 ## What no one has checked
 
+- **No person has tried a middle flag or a race with no ground.** Whether E and Tab are found, whether two thirds of a second is long enough to see what happened, and whether being put back is fun or a bother on the yellow ring, which is the easiest of all, only playing says. Its two new sounds were not heard.
 - **No person has played it.** Whether F is where a hand finds it in the middle of a run, whether the pale runners help or are in the way of the view, and whether 5 meters and 3 minutes are right, only playing says.
 - It was not seen in a window, in a browser or on a graphics card, and not tried on a gamepad. Its seven sounds were made and not heard.
 - Two real computers have not raced each other, and no world has been kept by the real hub.

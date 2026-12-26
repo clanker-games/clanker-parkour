@@ -11,7 +11,8 @@
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::look::{FIRST, Look};
-use parkour::race::{Course, KEPT, KeptRaces, MOST, Race, Races, Run, trials};
+use parkour::race::{Course, KEPT, KeptRaces, MOST, Race, Races, Rules, Run, trials};
+use parkour::pose::Style;
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
 use parkour::town::town;
@@ -284,6 +285,37 @@ fn a_time_is_there_to_beat_when_its_player_is_not() {
     assert_eq!((presses(1), presses(2)), (1, 0));
 }
 
+/// A race over the flats with a flag in the middle, and a touch of the ground forbidden.
+fn asks_more() -> Race {
+    let trial = trials().iter().find(|trial| trial.title == "Flats to the sea").unwrap();
+    let rules = trial.rules.clone();
+    assert!(!rules.by.is_empty() && rules.no_ground);
+    let k = trials().iter().position(|other| other == trial).unwrap();
+    Race { id: 40, who: 2, top: 2, start: trial.start, finish: trial.finish, runs: vec![made_up(1, k, 900)], rules }
+}
+
+#[test]
+fn what_a_race_asks_is_kept_and_a_time_by_other_rules_is_old() {
+    let mut races = Races { next: 41, ..Races::default() };
+    races.planted.push(asks_more());
+    let kept = races.kept();
+    let opened = World::load(1, Tuning::default(), &Save::of(&kept)).unwrap().races;
+    assert_eq!(opened.planted, races.planted);
+    // A run of a line from before it had flags is behind every new one, and there to be seen.
+    for (rules, old) in [(trials()[0].rules.number(), false), (0, true)] {
+        let mut races = Races::default();
+        races.take(Course::Trial(0), Run { rules, ..made_up(1, 0, 300) });
+        races.take(Course::Trial(0), made_up(2, 0, 400));
+        let opened = World::load(1, Tuning::default(), &Save::of(&races.kept())).unwrap().races;
+        let runs = opened.runs(Course::Trial(0));
+        assert_eq!(runs.iter().find(|run| run.who == 1).unwrap().old, old);
+        assert_eq!(runs[0].who, if old { 2 } else { 1 });
+        assert!(runs.iter().all(|run| !run.track.is_empty()));
+    }
+    // Two flags and nothing more are what they were before a race could ask for more.
+    assert_eq!(Rules::default().number(), 0);
+}
+
 /// One of the island's own races, run by `who` as its line goes, straight from flag to flag.
 fn made_up(who: u32, trial: usize, steps: u32) -> Run {
     let trial = &trials()[trial];
@@ -293,7 +325,7 @@ fn made_up(who: u32, trial: usize, steps: u32) -> Run {
         track.add(step, &Runner::new(at, 0.0), step == steps);
     }
     let ground = parkour::older::Ground::of(&track, &town().solids, &Tuning::default().moves);
-    Run { who, top: who as u8, steps, track, ground, old: false }
+    Run { who, top: who as u8, steps, track, ground, old: false, rules: trial.rules.number(), style: Style::Athletic }
 }
 
 #[test]
@@ -388,7 +420,7 @@ fn no_place_one_gets_to_is_taken_for_ground_that_is_gone() {
                 let runner = &world.seat(0).unwrap().runner;
                 if step % 5 == 0 && runner.mode == parkour::runner::Mode::Ground {
                     let mut races = Races::default();
-                    races.planted.push(Race { id: 0, who: 1, top: 0, start: from, finish: runner.pos, runs: Vec::new() });
+                    races.planted.push(Race { id: 0, who: 1, top: 0, start: from, finish: runner.pos, rules: Rules::default(), runs: Vec::new() });
                     assert!(!races.is_lost(Course::Planted(0)), "at {:?}", runner.pos);
                     asked += 1;
                 }
@@ -406,7 +438,7 @@ fn a_world_as_full_as_can_be_is_small_enough() {
     let members = 2 * SEATS as u32;
     for id in 0..MOST as u32 {
         let trial = &trials()[id as usize % trials().len()];
-        races.planted.push(Race { id, who: 1 + id % members, top: 0, start: trial.start, finish: trial.finish, runs: Vec::new() });
+        races.planted.push(Race { id, who: 1 + id % members, top: 0, start: trial.start, finish: trial.finish, rules: trial.rules.clone(), runs: Vec::new() });
     }
     for who in 1..=members {
         for k in 0..trials().len() {
@@ -448,6 +480,12 @@ fn every_world_of_an_older_game_opens() {
         let kept: KeptRaces = serde_json::from_str(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
         let world = World::load(1, Tuning::default(), &Save::of(&kept)).unwrap_or_else(|error| panic!("{name}: {error}"));
         assert_eq!(world.races.planted.len(), kept.flags.len(), "{name}");
+        // Until version 0.5 a race was two flags, and nothing has come to be asked of one since.
+        // The island's own have got flags in the middle, so all times of them are old.
+        if ["world-1.json", "world-2.json"].contains(&name.as_str()) {
+            assert!(world.races.planted.iter().all(|race| race.rules.is_plain() && !race.runs.is_empty()), "{name}");
+            assert!(!world.races.boards.is_empty() && world.races.boards.iter().flat_map(|board| &board.runs).all(|run| run.old), "{name}");
+        }
         let marked: Vec<bool> = world.races.planted.iter().flat_map(|race| &race.runs).map(|run| run.old).collect();
         println!("{name}: {}, old {marked:?}", world.races.summary());
     }
@@ -461,6 +499,8 @@ fn keeps_a_world_of_this_game() {
     let count = std::fs::read_dir(folder).unwrap().count() / 2 + 1;
     let (mut world, _) = evening(None, &[(1, plants), (2, looks_on)], 330);
     world.races.take(Course::Trial(0), made_up(2, 0, 700));
+    world.races.planted.push(asks_more());
+    world.races.next = 41;
     std::fs::write(format!("{folder}/world-{count}.json"), Save::of(&world.races.kept()).json()).unwrap();
     std::fs::write(format!("{folder}/tuning-{count}.json"), serde_json::to_string_pretty(&Tuning::default()).unwrap()).unwrap();
 }

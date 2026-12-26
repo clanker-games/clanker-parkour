@@ -270,7 +270,7 @@ impl Track {
             What::Swing => swung(place, at, small, own.more[1] == 1).map_or(Mode::Air, |(bar, along, side)| {
                 // By the two samples of it that are nearest.
                 let (a, b) = if past > k + 1 { (own, next) } else { (self.sample(k.max(first + 1) - 1), own) };
-                let speed = (small_out(b.more[0]) - small_out(a.more[0])) / (b.step - a.step).max(1) as f32 / DT * 12.0;
+                let speed = (small_out(b.more[0]) - small_out(a.more[0])) / (b.step - a.step).max(1) as f32 / DT * 8.0;
                 Mode::Swing { bar, along, side, angle: small, speed }
             }),
             What::Slide => Mode::Slide { step: gone, tilt: small },
