@@ -201,6 +201,22 @@ fn all_eight_start_in_the_hall_and_apart() {
 }
 
 #[test]
+fn the_island_is_drawn_from_the_stairs_and_nowhere_along_a_line() {
+    let sees = |eye: Vec3| underground::seen_from(eye).0;
+    for flow in lines() {
+        for (_, at) in &flow.legs {
+            assert!(!sees(*at + vec3(0.0, 0.0, 14.0)), "{}: the city over {at:?} is drawn for nothing", flow.name);
+        }
+    }
+    for gate in GATES {
+        let way = Vec2::from_angle(f32::from(gate.turn) * std::f32::consts::FRAC_PI_2);
+        for share in [0.1, 0.5, 0.9] {
+            assert!(sees((gate.at + way * (gate.long() * share)).at_height(14.0 - gate.deep * share)), "{gate:?}: no day at {share} of the way down");
+        }
+    }
+}
+
+#[test]
 fn a_line_is_lit_all_the_way() {
     // Wherever one is on one there is a lamp near enough to see the next thing by.
     for flow in lines() {

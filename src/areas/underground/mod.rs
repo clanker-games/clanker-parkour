@@ -72,6 +72,8 @@ pub struct Cut {
 pub struct Mouth {
     pub open: Rect,
     pub sees: Rect,
+    /// How high its landing is: who is lower is in a tunnel under it.
+    pub foot: f32,
 }
 
 /// The ways down: by the home, at the west end of the street, on the quay of the harbor and by
@@ -251,7 +253,7 @@ pub fn light(d: &mut DrawList, camera: &Camera3, horizon: Color, deep: f32) {
 pub fn seen_from(eye: Vec3) -> (bool, impl Fn(Vec3, f32) -> bool) {
     let within = |rect: Rect, by: f32| Rect::new(rect.x - by, rect.y - by, rect.w + by * 2.0, rect.h + by * 2.0).contains(eye.ground());
     let below = eye.z < -4.0;
-    let island = !below || mouths().iter().any(|mouth| within(mouth.sees, 0.0));
+    let island = !below || mouths().iter().any(|mouth| eye.z > mouth.foot && within(mouth.sees, 0.0));
     (island, move |at: Vec3, round: f32| {
         below || mouths().iter().any(|mouth| {
             // From the island one sees down a mouth, and no further than the landing at the foot of its stairs.

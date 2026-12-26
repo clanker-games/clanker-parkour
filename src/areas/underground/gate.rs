@@ -48,7 +48,7 @@ impl Gate {
     pub fn mouth(&self) -> Mouth {
         let half = WIDE / 2.0 + THICK;
         // One sees the sky from the stairs, and from behind who goes down them.
-        Mouth { open: self.rect(0.0, OPEN, half), sees: self.rect(-60.0, self.long(), half) }
+        Mouth { open: self.rect(0.0, OPEN, half), sees: self.rect(-60.0, self.long(), half), foot: -self.deep }
     }
 
     /// All that there is of it, down to where the station begins.
