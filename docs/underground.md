@@ -77,4 +77,6 @@ From the hall a frame has about half the parts of one from the street. Drawn by 
 
 These are numbers and not a feeling. The simulated hand knows the way, sees each edge in time, and never loses its nerve.
 
+Three walls of the hall, over the ways in from the stairs and back from the night and the circle line, were blocks 2 units less than nothing high: not drawn, and `cargo sim run` stopped at them. No test had asked, as `check_gpu` says only who draws a frame. They are gone, since the dome closes what is over those ways; every ledge is as it was. `tests/town.rs` now holds every block to a size, and `tests/world.rs` the first frames to the engine's own check.
+
 **Not checked:** how it feels, whether a line is as hard as it says to a hand and an eye, whether it is too dark or too bright on a real screen, and how it runs in a real browser or on a weak computer's own graphics: nothing here has a graphics card, and no browser was opened.

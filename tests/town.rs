@@ -3,6 +3,7 @@
 
 use engine::prelude::*;
 use parkour::Tuning;
+use parkour::drill::{COUNT, level};
 use parkour::runner::{Mode, Runner, Want};
 use parkour::shapes;
 use parkour::town::{Building, Form, Kind, Part, Town, buildings, paint, town};
@@ -104,4 +105,16 @@ fn no_two_faces_of_two_colors_are_in_one_plane_and_flicker() {
         }
     }
     assert!(found.is_empty(), "{} pairs: {:?}", found.len(), &found[..found.len().min(20)]);
+}
+
+/// A block that is thinner than nothing is not drawn and is still in the way.
+#[test]
+fn every_block_has_a_size() {
+    let places = (0..COUNT).map(|k| &level(k as u8).town).chain([town()]);
+    for part in places.flat_map(|town| town.parts.iter().chain(&town.dress)) {
+        if let Form::Block { size } = part.form {
+            assert!(size.x > 0.0 && size.y > 0.0 && size.z > 0.0, "{:?} at {:?} is {size:?}", part.tag, part.at);
+        }
+        assert!(part.scale > 0.0, "{:?} at {:?} is {} times its size", part.tag, part.at, part.scale);
+    }
 }

@@ -60,9 +60,9 @@ pub(super) fn build(works: &mut Works) {
         // The doors of the twin line go down to the floor.
         panel(-6.0, if [2, 23].contains(&k) { -0.1 } else { 12.0 }, paint::BRICK);
         if [0, 6, 10].contains(&k) {
-            // The way in from the stairs, and those the night and the circle line come back by.
+            // The way in from the stairs, and those the night and the circle line come back by. They
+            // are open up to the dome, which goes over the walls.
             panel(12.0, GALLERY, paint::WHITE);
-            panel(GALLERY + 28.0, WALLS + 6.0, paint::WHITE);
         } else if [2, 23].contains(&k) {
             panel(DOOR.1, WALLS + 6.0, paint::WHITE);
         } else {
