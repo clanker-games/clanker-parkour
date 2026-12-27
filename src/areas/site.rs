@@ -160,11 +160,10 @@ pub(super) fn build(b: &mut Build) {
     b.line("the brick pallets", Level::Easy, vec3(-150.0, 40.0, 8.0), vec3(-128.0, 46.0, 11.0));
     b.line("the hut to the pipes", Level::Hard, vec3(172.0, 112.0, 20.0), vec3(96.0, 122.0, 30.0));
     b.line("the top floor to the crane", Level::Wild, vec3(20.0, -74.0, 96.0), vec3(152.0, -74.0, 91.0));
-    // From the gate over the bricks, up the ramp and along the boards, off their end to a
-    // stack of pallets, and round by the huts to the harbor.
+    // Along the boards, off their end to a stack of pallets, and round by the huts to the harbor.
     b.block(vec3(140.0, -14.0, 0.0), vec3(16.0, 26.0, 11.0), paint::BAMBOO);
-    b.flow("through the site to the harbor", Level::Hard, vec3(-190.0, -21.0, 0.0), &[
-        (Go::Run, vec3(-60.0, -21.0, 18.0)),
+    // It begins up on the boards, since a race with no ground begins off it.
+    b.flow("through the site to the harbor", Level::Hard, vec3(-60.0, -21.0, 18.0), &[
         (Go::Leap, vec3(24.0, -21.0, 18.0)),
         (Go::Leap, vec3(140.0, -20.0, 11.0)),
         (Go::Leap, vec3(166.0, 41.0, 20.0)),

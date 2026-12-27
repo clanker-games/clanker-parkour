@@ -52,6 +52,8 @@ fn every_line_goes_by_its_flags_and_keeps_off_the_ground_where_it_has_to() {
             if !trial.rules.no_ground {
                 continue;
             }
+            // From the first step on, so that no one has to know when it begins.
+            assert!(Rules::is_up(trial.start.at, 0), "{} begins on the ground", trial.title);
             let mut been = 0;
             for (step, runner) in run.iter().enumerate() {
                 been |= u32::from(is_by(runner.pos, trial.rules.by[0]));

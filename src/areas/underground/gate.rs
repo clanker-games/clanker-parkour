@@ -10,6 +10,10 @@ const THICK: f32 = 4.0;
 const LANDING: f32 = 27.0;
 /// How long the hole over them is: past it there is room under the ground.
 const OPEN: f32 = 84.0;
+/// How thick the roof over them is, and how far out of a roof a lamp is: the eye behind a runner
+/// goes up close under it.
+const ROOF: f32 = 5.0;
+const OUT: f32 = 0.15;
 /// How high the way on from the landing is.
 const HIGH: f32 = 25.0;
 /// How far a step goes on and up, as `Build::stairs` has them.
@@ -83,7 +87,8 @@ impl Gate {
         b.block(vec3(OPEN, 0.0, -24.0), vec3(4.0, WIDE + 5.6, 31.9), paint::WHITE);
         b.block(vec3(OPEN, 0.0, 7.9), vec3(4.8, WIDE + 6.4, 1.2), color);
         // The roof of it past the hole, which goes down with the steps.
-        b.plank(vec3(OPEN - 2.0, 0.0, -20.0), vec3(long, 0.0, top + 46.0), WIDE + 8.0, 5.0, paint::PLASTER);
+        let roof = [vec3(OPEN - 2.0, 0.0, -20.0), vec3(long, 0.0, top + 46.0)];
+        b.plank(roof[0], roof[1], WIDE + 8.0, ROOF, paint::PLASTER);
         b.block(vec3((long + end) / 2.0, 0.0, top + 41.0), vec3(end - long + 6.0, WIDE + 8.0, 5.0), paint::PLASTER);
         b.block(vec3(end + 2.0, 0.0, top - 4.0), vec3(4.0, WIDE + 8.0, 52.0), paint::WHITE);
         // The landing, and on from it.
@@ -99,8 +104,14 @@ impl Gate {
         let warm = Color::hex(0xff_dc_a0);
         let way = Vec2::from_angle(turn);
         let lamp = |along: f32, z: f32| (self.at + way * along).at_height(z);
-        works.lamp(lamp(end - LANDING / 2.0, top + 38.0), turn, 90.0, warm);
-        works.lamp(lamp(OPEN + 24.0, -46.0), turn, 80.0, warm);
+        works.lamp(lamp(end - LANDING / 2.0, top + 41.0 - OUT), turn, 90.0, warm);
+        // In the roof, and down with it.
+        let along = OPEN + 24.0;
+        let down = (roof[0].z - roof[1].z) / (roof[1].x - roof[0].x);
+        let tilt = trig::atan2(down, 1.0);
+        let under = roof[0].z - down * (along - roof[0].x) - (ROOF + OUT) / trig::cos(tilt);
+        works.lamp(lamp(along, under), turn, 80.0, warm);
+        works.lamps.last_mut().expect("just made").tilt = tilt;
     }
 
     /// What says from afar what it is: a post with an arrow down, the same at each of them.

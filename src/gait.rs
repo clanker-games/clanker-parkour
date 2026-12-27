@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::geom::{cross, unit};
 use crate::pose::{self, FOOT, Frame, Pose, Style, ease};
-use crate::runner::{Mode, Place, Runner, wrapped};
+use crate::runner::{Mode, Place, RUNNER, Runner, wrapped};
 
 /// How far a body turns in a step to face where the runner does, in radians.
 const TURN: f32 = 0.35;
@@ -18,6 +18,11 @@ const SETTLE: f32 = 0.8;
 const LOOSE: f32 = 1.3;
 /// And how far a foot that is down is let get from where its step would have it.
 const TORN: f32 = 4.0;
+/// How far ahead and behind the ground is felt for, to know stairs and slopes: as long as a step
+/// of the stairs is, so that they are as steep from anywhere on them.
+const FEELS: f32 = 4.6;
+/// How quickly a body takes to stairs, a step.
+const TAKES: f32 = 0.25;
 
 /// Which move it is, as far as a change of it goes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,6 +127,12 @@ pub struct Gait {
     off_first: [f32; 2],
     /// Whether it is on its way to the ground.
     coming: [bool; 2],
+    /// How steeply what it runs on goes up ahead, less than 0 for down, and how far over where the
+    /// runner is shown that has the body.
+    #[serde(default)]
+    climb: f32,
+    #[serde(default)]
+    up: f32,
 }
 
 /// Keeps a body that goes limp over the ground on its way there: head and hips, and then hands
@@ -180,6 +191,8 @@ impl Gait {
             off: [Vec3::ZERO; 2],
             off_first: [0.0; 2],
             coming: [false; 2],
+            climb: 0.0,
+            up: 0.0,
         };
         gait.shown = pose::target(runner, place, &gait, &gait.frame(runner)).0.fine();
         gait
@@ -233,6 +246,7 @@ impl Gait {
         let shown = self.shown.seen_from(&before, &frame);
         let (mut pose, down) = pose::target(runner, place, self, &frame);
         self.dips(&mut pose);
+        self.climbs(&mut pose, runner, place);
         let level = |frame: Frame| Frame { at: Vec3::ZERO, ..frame };
         let from = if changed {
             self.left = 1.0;
@@ -252,7 +266,9 @@ impl Gait {
                 }
             }
         }
-        self.feet(&mut pose, down, &frame, place, were);
+        // Where the runner stands, and not where it is shown, which is behind on stairs.
+        let ground = if self.kind == Kind::Ground { runner.pos.z } else { frame.at.z };
+        self.feet(&mut pose, down, &frame, (place, ground), were);
         self.shown = pose.fine();
     }
 
@@ -334,9 +350,54 @@ impl Gait {
         }
     }
 
+    /// On stairs and slopes the body goes up as one line over all the steps, and each foot over the
+    /// edge of the next: a runner goes up a whole step at once, and is shown to a little after.
+    fn climbs(&mut self, pose: &mut Pose, runner: &Runner, place: Place<'_>) {
+        let ahead = Vec2::from_angle(self.facing);
+        let most = RUNNER.body.lift;
+        let floor = |along: f32| {
+            let from = (runner.pos.ground() + ahead * along).at_height(runner.pos.z + most);
+            place.solids.floor(from, most * 2.0).map_or(runner.pos.z, |hit| hit.at.z)
+        };
+        let (mut climb, mut up) = (0.0, 0.0);
+        if self.kind == Kind::Ground {
+            let moves = ease(3.0, 15.0, self.speed);
+            climb = (floor(FEELS) - floor(-FEELS)) / (FEELS * 2.0) * moves;
+            if climb != 0.0 {
+                // The middle of the steps round it.
+                let all: f32 = (-2..=2).map(|k| floor(k as f32 * FEELS / 5.0)).sum();
+                up = (all / 5.0 - runner.shown().z) * ease(0.15, 0.4, climb.abs());
+            }
+        }
+        self.climb += (climb - self.climb) * TAKES;
+        self.up += (up - self.up) * TAKES;
+        if self.climb.abs() < 0.005 && self.up.abs() < 0.01 {
+            (self.climb, self.up) = (0.0, 0.0);
+            return;
+        }
+        let steep = self.climb;
+        // Into the hill, and a little lower the steeper it is.
+        let up = vec3(steep * 1.2, 0.0, self.up - steep.abs() * 0.8);
+        pose.hips = pose.hips + up;
+        pose.neck = pose.neck + up + vec3(steep.max(0.0) * 1.6, 0.0, -steep.max(0.0) * 0.4);
+        for side in 0..2 {
+            pose.hands[side] = pose.hands[side] + up + vec3(steep.max(0.0) * 1.2, 0.0, 0.0);
+            let along = pose.ankles[side].x + pose.feet[side].x * FOOT;
+            // The edge of the next step is what it goes over, and so no higher than that over it.
+            let high = (pose.ankles[side].z - 1.0).max(0.0) * steep.abs().min(0.6);
+            pose.ankles[side].z += self.up + steep * along + steep.abs() * FEELS * 0.5 - high;
+            if steep < 0.0 {
+                // Down hill the heel behind comes up to the hips, and past them its knee would turn over:
+                // it is as much further on as it is lower, and so clear of the step behind.
+                let over = (pose.ankles[side].z - (pose.hips.z - 2.5)).max(0.0);
+                pose.ankles[side] = pose.ankles[side] + vec3(over, 0.0, -over);
+            }
+        }
+    }
+
     /// Keeps the feet that are down where they came down, and lets the others go there.
     /// `were` is where the ball of each was a step ago.
-    fn feet(&mut self, pose: &mut Pose, down: [bool; 2], frame: &Frame, place: Place<'_>, were: [Vec3; 2]) {
+    fn feet(&mut self, pose: &mut Pose, down: [bool; 2], frame: &Frame, (place, ground): (Place<'_>, f32), were: [Vec3; 2]) {
         let stands = down[0] && down[1];
         for side in 0..2 {
             let toe = pose.feet[side] * FOOT;
@@ -361,8 +422,8 @@ impl Gait {
             }
             // On its way to the ground under where it should be: at once if it is there
             // already, and else in a few steps, up and over.
-            let floor = place.solids.floor(ball.ground().at_height(frame.at.z + 3.0), 6.0);
-            let goal = floor.map_or(ball.ground().at_height(frame.at.z), |hit| hit.at);
+            let floor = place.solids.floor(ball.ground().at_height(ground + 3.0), 6.0);
+            let goal = floor.map_or(ball.ground().at_height(ground), |hit| hit.at);
             if !self.coming[side] {
                 self.coming[side] = true;
                 self.lift(side, were[side] - goal);

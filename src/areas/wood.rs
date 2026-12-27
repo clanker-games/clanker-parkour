@@ -97,8 +97,9 @@ pub(super) fn build(b: &mut Build) {
     b.trick("over the cut trunks", By::Vault, Level::Easy, vec3(172.0, 0.0, 0.0), vec3(90.0, 0.0, 0.0));
     let round: Vec<(Go, Vec3)> = (1..=YELLOW.len()).map(|k| (Go::Leap, top(&YELLOW[k % YELLOW.len()]))).collect();
     b.flow("once round the yellow ring", Level::Easy, top(&YELLOW[0]), &round);
-    b.flow("up the trunk and round the red trail", Level::Wild, vec3(80.0, -65.0, 0.0), &[
-        (Go::Run, top(&RED[0])),
+    // A race with no ground begins off it. The name is from when it began below, and stays: saves have it.
+    // It begins a run-up back from the edge, which is what leaves time for the first leap.
+    b.flow("up the trunk and round the red trail", Level::Wild, vec3(-47.0, -61.0, 39.5), &[
         (Go::Leap, vec3(-150.0, -62.0, 37.0)),
         (Go::Leap, vec3(-120.0, -131.0, 35.0)),
         (Go::Leap, vec3(-36.0, -144.0, 35.5)),

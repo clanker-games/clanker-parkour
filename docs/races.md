@@ -22,7 +22,9 @@ The owner, 2026-12-25, of the trials: "some should have "don't" touch the ground
 - **At the second flag without all of them** the clock goes on, and one is told: "You missed a flag. Go back for it, or E to start again."
 - **No ground**: whoever touches it is told so, and is back on the mark in two thirds of a second. What they hold then moves no one until they let go of it, so that no go begins by itself.
 - **The ground** is the land, its roads and kerbs, whatever is no more than 3 units over them, and the bed of the sea, the river and the pit: `is_ground` in `src/areas/mod.rs`. All that stands on it is not, a low wall, a raft or a terrace of the hill either. Hands, a wall run and a swing are no touch.
-- A race that begins on the ground forbids it **from its first middle flag on**. One that ends on the ground is over in the ring round its second flag, before feet are down.
+- **The island's own that forbid it begin off it**, so it is forbidden from the first step on. The owner, 2026-12-26: "some which are don't touch the ground start with allowing you to touch the ground", and that a player has to see when one may and when not. Building site, Park boxes and Red trail begin at the first box, bar or boulder of their lines since then, and `tests/trials.rs` holds every one to it.
+- **It is seen**: while the ground is forbidden, all of it round the runner has red marks on it, the sea too, and what has none is safe. From high up they are fewer, larger and further off, and there are none in the ring round the last flag, once it ends the race. The card says "Stay off the ground" in the same red. `ground_seen` in `src/areas/mod.rs` says where, by the same rule as `is_ground`, and `forbidden_ground` in `src/flags.rs` draws them.
+- A friend's race that begins on the ground forbids it **from its first middle flag on**. Until then the card says "The ground is fine up to the middle flag" and there are no marks; as one goes by it they spread out from one's feet, with "From here on, never touch the ground!". One that ends on the ground is over in the ring round its second flag, before feet are down.
 - **To plant one**: `use`, E or a gamepad's X, on the way from the first flag to the second. Up to three, 2.5 m from any other flag, and `use` again beside one takes it up. Whoever wants two flags alone presses `flag` twice, as before.
 - **To forbid the ground** in a race of one's own: run it with no touch of the ground, the first time or later, and the card at the end says that `ledges`, Tab or a gamepad's Y, makes that the rule, and takes it back. It can be done for as long as no friend has a time in it. So no one can ask for what they have not done.
 
@@ -35,13 +37,13 @@ A runner who knows every way ran each along the ground instead of its line: at a
 | White houses | 1.18 | one flag | 1.40 |
 | Over the market | 0.97 | two flags | over 1.5 |
 | Tall houses | 1.01 | two flags | 1.27 |
-| Building site | 0.67 | one flag, and no ground from there on | none found under 1.5 |
+| Building site | 0.68 | one flag, no ground | none found under 1.5 |
 | Boxes and boat | 0.38 | two flags | 1.14 |
 | Flats to the sea | 0.69 | one flag, no ground | none found under 1.5 |
-| Park boxes | 0.83 | one flag, and no ground from there on | none found under 1.5 |
+| Park boxes | 0.61 | one flag, no ground | none found under 1.5 |
 | Along the sea | 0.83 | two flags | 1.28 |
 | Yellow ring | 0.75, with the place half way round that it had | one flag, no ground | none found under 1.5 |
-| Red trail | 0.36 | one flag, and no ground from there on | none found under 1.5 |
+| Red trail | 0.42 | one flag, no ground | none found under 1.5 |
 | Ruins to the wood | 0.88 | two flags | 1.26 |
 | Over the traffic | 1.09 | two flags | 1.19 |
 | Wall to wall | 0.25 | two flags, up the stair | over 1, by climbing its walls |
@@ -104,6 +106,7 @@ A group of friends may keep a world: `Shared worlds` on the first screen, up to 
 ## What is checked
 
 - `tests/races.rs`: planting and what is refused, the first time, the clock and the mark, another go, leaving, taking up, whose best is kept, the phone, and that **every one of the twenty-two trials is run and played back**, never more than 1.4 units, 18 cm, from where the runner was.
+- There too: that the marks and the card say where and when the ground is forbidden, and nothing where it is not.
 - There too: a middle flag missed, gone back for and gone by, in any order, the three there may be, a run that never touched the ground and may forbid it, one that did and may not, and a friend who comes down and is back on the mark.
 - `tests/trials.rs`: that each trial's line goes by its flags and keeps off the ground where it has to, the easy ones at a run too, and that nothing along the ground is as fast. Up the wall stair is a test of its own that takes three minutes, `-- --ignored`: run it after a change to the garage, its walls or the moves.
 - `tests/together.rs`, `eight_friends_come_down_where_the_ground_is_forbidden_and_are_back_on_the_mark`: eight simulated players over a late link.

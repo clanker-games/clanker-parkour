@@ -52,6 +52,7 @@ The same press in the same place always does the same thing, and nothing is draw
 What a player did not ask for:
 
 - A vault with no press never goes over what has a long way down behind it, `vault_drop`: no one runs over the wall round a roof by mistake. A press does go.
+- What feet can step up is never vaulted, `walks_up` in `src/vault.rs`: stairs are run up a step at a time, at the speed of the run, where a vault every second step used to carry one aside. A press there is a jump. The body that is seen follows the slope of the stairs, `climbs` in `src/gait.rs`, with each foot that is down on its step.
 - A tap of jump beside a wall never becomes a wall run. It takes 8 steps of holding, `wall_hold`, and a run.
 - Letting go of a bar with the stick ahead never throws them back. If the swing is on its way back the press waits for it to turn, up to 24 steps, and then does nothing.
 - A second press as a vault begins is the vault's own. Only once the hand is on it is a press a jump off it.

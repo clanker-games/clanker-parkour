@@ -33,6 +33,8 @@
 
 use engine::prelude::*;
 
+use crate::geom::Solids;
+
 use crate::shapes::{LIMB, TRUNK};
 use crate::town::{Form, Part, paint};
 
@@ -77,17 +79,35 @@ const KERB: f32 = 3.0;
 ///
 /// In the underground it is the floors of its tunnels, their trenches and the hall.
 pub fn is_ground(at: Vec3) -> bool {
+    level_of(at).is_some_and(|level| at.z < level + KERB)
+}
+
+/// How high the ground under or over `at` lies, none in the rock between two tunnels.
+fn level_of(at: Vec3) -> Option<f32> {
     if at.z < underground::DEEP {
-        return underground::floor(at).is_some_and(|floor| at.z < floor + KERB);
-    }
-    let level = if site::PIT.contains(at.ground()) {
-        site::DEEP
+        underground::floor(at)
+    } else if site::PIT.contains(at.ground()) {
+        Some(site::DEEP)
     } else if wet(at.ground()) {
-        BED
+        Some(BED)
     } else {
-        0.0
-    };
-    at.z < level + KERB
+        Some(0.0)
+    }
+}
+
+/// Where the ground is to be seen under or over `at`, as [`is_ground`] has it: on a kerb or a road
+/// where there is one, on the water where that is over it, and none where something stands on it.
+pub fn ground_seen(at: Vec3, solids: &Solids) -> Option<Vec3> {
+    let level = level_of(at)?;
+    if at.z >= underground::DEEP && level == BED {
+        return Some(at.ground().at_height(WATER));
+    }
+    // What stands there is over that, and a ray from in it finds nothing on its way down. The stairs
+    // to the underground go down from it, and are the ground as far as the island's is.
+    let deep = if at.z < underground::DEEP { 2.0 } else { level - underground::DEEP };
+    let on = solids.floor(at.ground().at_height(level + KERB - 0.05), KERB + deep)?.at;
+    let pool = if on.z < underground::DEEP && underground::wet(on) { underground::WADE } else { 0.0 };
+    is_ground(on).then(|| on + vec3(0.0, 0.0, pool))
 }
 
 /// Whether feet at `at` are in water, or would be on its bed there.

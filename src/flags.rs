@@ -3,10 +3,11 @@
 
 use engine::prelude::*;
 
+use crate::areas::{ground_seen, is_ground};
 use crate::drill::buttons_named;
 use crate::look::COLORS;
 use crate::menu::{DARK, DIM, GOLD, GREEN};
-use crate::race::{Course, Done, MIDDLES, No, ROUND, Races, Rules, Run, TOLD, Told, clock};
+use crate::race::{Course, Done, MIDDLES, No, PASSED, ROUND, Races, Racing, Rules, Run, TOLD, Told, clock, is_there};
 use crate::town::{SEEN, paint, town};
 use crate::{CANVAS_SIZE, HUD_INK, Seat, World, tag_seen};
 
@@ -70,6 +71,10 @@ impl Cloth {
         }
     }
 }
+
+/// What marks the ground where one may not touch it, and what is said of it.
+const FORBIDDEN: Color = Color::hex(0xe2_3a_34);
+const FORBIDDEN_INK: Color = Color::hex(0xff_86_78);
 
 /// What is said of a time that is of an older game.
 const OLD: &str = "old version";
@@ -175,11 +180,69 @@ pub fn draw(d: &mut DrawList, world: &World, index: usize, eye: Vec3) {
             }
         }
     }
+    if let Some(own) = own.filter(|own| own.run.is_none()) {
+        forbidden_ground(d, world, own);
+    }
     if let Some(own) = own {
         for (_, joints, at) in pales(world, own) {
             if (at - own.runner.pos).length() > APART && (at + vec3(0.0, 0.0, 8.0) - eye).length() > APART * 1.5 {
                 crate::figure::ghost(d, &joints);
             }
+        }
+    }
+}
+
+/// Whether the race one is in forbids the ground, and if so whether it does by now: one that begins
+/// on the ground does from its first middle flag on. None where it never does.
+fn forbids(races: &Races, racing: &Racing) -> Option<bool> {
+    let course = racing.course.filter(|_| racing.done.is_none())?;
+    races.rules(course).no_ground.then(|| Rules::is_up(racing.start.at, racing.been))
+}
+
+/// How far round a runner the ground they may not touch is marked, how far apart the marks are, and
+/// how many times both that is at the most, for one who is high up.
+const MARKED: f32 = 84.0;
+const MARKS: f32 = 10.0;
+const FROM_HIGH: f32 = 4.0;
+
+/// Red marks on all the ground round one who may not touch it, and on nothing else: so what is
+/// ground and what is none is seen, and that it matters now.
+fn forbidden_ground(d: &mut DrawList, world: &World, own: &Seat) {
+    let Some(racing) = own.racing.as_ref().filter(|racing| forbids(&world.races, racing) == Some(true)) else {
+        return;
+    };
+    let feet = own.runner.pos;
+    // From high up one sees the ground further off, and further on.
+    let high = (1.0 + feet.z.max(0.0) / 50.0).min(FROM_HIGH);
+    let middle = feet.ground() + Vec2::from_angle(own.heading) * (MARKED * 0.6 * (high - 1.0));
+    // They spread from the feet of one for whom it has only just begun.
+    let since = racing.told.filter(|(told, _)| *told == Told::OffGround).map_or(1.0, |(_, left)| (PASSED - left.min(PASSED)) as f32 / 30.0);
+    let reach = MARKED * high * since.min(1.0);
+    // The higher, the fewer: every second one goes, little by little, and none of them moves.
+    let (every, less) = if high < 2.0 { (1, high - 1.0) } else { (2, (high / 2.0 - 1.0).min(1.0)) };
+    let apart = MARKS * every as f32;
+    let (around, turn) = ((MARKED * high / apart) as i32, std::f32::consts::FRAC_PI_4);
+    let from = ((middle.x / apart).round() as i32, (middle.y / apart).round() as i32);
+    let large = 4.4 * if racing.lost.is_some() { 1.5 } else { 1.0 } * high.min(2.0);
+    // Down in the ring round the last flag the race is over, once all the others are behind.
+    let last = |course: &Course| racing.been.count_ones() as usize == world.races.rules(*course).by.len();
+    let ends = racing.course.filter(last).and_then(|course| world.races.ends(course));
+    for (x, y) in (-around..=around).flat_map(|x| (-around..=around).map(move |y| (from.0 + x, from.1 + y))) {
+        let at = vec2(x as f32, y as f32) * apart;
+        let far = (at - middle).length();
+        let stays = if (x | y) & 1 == 0 { 1.0 } else { 1.0 - less };
+        let size = large * stays * (1.6 * (1.0 - far / reach.max(1.0))).clamp(0.0, 1.0);
+        if size < 0.3 {
+            continue;
+        }
+        let (x, y) = (x * every, y * every);
+        if let Some(at) = ground_seen(at.at_height(feet.z), &town().solids) {
+            if ends.is_some_and(|(_, finish)| is_there(at, finish)) {
+                continue;
+            }
+            let id = ((x & 0xff) << 8 | y & 0xff) as u32;
+            // Over the sand and the paint that only lie on it.
+            d.block(at + vec3(0.0, 0.0, 0.05), vec3(size, size, 0.55), FORBIDDEN).turn(turn).no_shadow().shine(0.6).tag("no_ground", id);
         }
     }
 }
@@ -410,14 +473,27 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         lines.extend(asks(races, course).map(|asks| (asks, HUD_INK)));
         lines.push(("{use} back to the mark, {flag} out of the race".to_string(), DIM));
     }
+    let ground = forbids(races, racing);
+    if let Some(now) = ground.filter(|_| racing.since.is_some() && racing.lost.is_none()) {
+        let first = if rules.by.len() > 1 { "first " } else { "" };
+        let lands = races.ends(course).is_some_and(|(_, finish)| is_ground(finish));
+        lines.push(match (now, lands) {
+            (true, false) => ("Stay off the ground".to_string(), FORBIDDEN_INK),
+            (true, true) => ("Stay off the ground up to the last flag".to_string(), FORBIDDEN_INK),
+            (false, _) => (format!("The ground is fine up to the {first}middle flag"), GREEN),
+        });
+    }
     if racing.since.is_some() && racing.lost.is_none() && !rules.by.is_empty() {
         let (count, all) = (racing.been.count_ones(), rules.by.len());
-        let paint = if racing.told.is_some_and(|(told, _)| told == Told::Passed) { GREEN } else { DIM };
+        let paint = if racing.told.is_some_and(|(told, _)| told != Told::Missed) { GREEN } else { DIM };
         lines.push((format!("{count} of {all} middle flag{}", if all == 1 { "" } else { "s" }), paint));
     }
     card(d, Some((&time, HUD_INK)), &lines);
     if racing.lost.is_none() && racing.told.is_some_and(|(told, _)| told == Told::Missed) {
         middle(d, 280.0, "You missed a flag. Go back for it, or {use} to start again.", GOLD);
+    }
+    if racing.lost.is_none() && racing.told.is_some_and(|(told, _)| told == Told::OffGround) {
+        middle(d, 280.0, "From here on, never touch the ground!", FORBIDDEN_INK);
     }
     if let Some((_, finish)) = races.ends(course) {
         // The first one that they have not been by.

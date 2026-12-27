@@ -318,3 +318,56 @@ fn hands_are_on_the_bar_and_the_body_clear_of_it_on_the_way_under() {
     }
     assert!(held > 6 && passed > 6, "held {held}, passed {passed}");
 }
+
+/// Up and down the stairs to the underground: a foot that is down is on a step and not in it, one
+/// that is not goes over them, and nothing jumps.
+#[test]
+fn on_stairs_each_foot_is_on_a_step_and_none_goes_through_one() {
+    let gate = parkour::areas::underground::GATES[0];
+    let way = Vec2::from_angle(f32::from(gate.turn) * std::f32::consts::FRAC_PI_2);
+    let floor = |at: Vec3| town().solids.floor(at + vec3(0.0, 0.0, 5.0), 12.0).map_or(at.z, |hit| hit.at.z);
+    let ways = [((gate.at + way * (gate.long() + 13.0)).at_height(-gate.deep + 0.2), way * -1.0), ((gate.at - way * 14.0).at_height(0.2), way)];
+    for (style, (from, way), script) in (0..STYLES.len() as u8).flat_map(|style| ways.iter().flat_map(move |way| ["up:150", "up+sprint:120"].map(|script| (style, *way, script)))) {
+        let script = Script::parse_for::<World>(script).expect("a valid script");
+        let mut world = World::new(1, Tuning { start: Start::Street, ..Tuning::default() });
+        let seat = world.seats[0].as_mut().expect("a player");
+        seat.look.run = style;
+        seat.put(from, way.angle());
+        let (mut last, mut stood): (Option<(Vec3, Joints)>, _) = (None, 0);
+        for frame in 0..script.len() {
+            world.step(&script.input_at(frame), &mut Vec::new());
+            let seat = world.seat(0).expect("a player");
+            let gone = (seat.runner.pos - from).ground().length();
+            if gone > gate.long() {
+                break;
+            }
+            let joints = Joints::of(&seat.gait.shown, &seat.gait.frame(&seat.runner));
+            // Once it is well on them.
+            if (40.0..gate.long() - 12.0).contains(&gone) && seat.runner.mode == Mode::Ground {
+                for side in 0..2 {
+                    let ball = joints.ankles[side] + joints.feet[side] * FOOT;
+                    let over = ball.z - floor(ball);
+                    if seat.gait.stands_on(side) {
+                        stood += 1;
+                        let meant = seat.gait.frame(&seat.runner).place(seat.gait.shown.ankles[side] + seat.gait.shown.feet[side] * FOOT);
+                        assert!((meant.z - floor(meant)).abs() < 0.3, "{frame}: a foot that is down is {} over its step", meant.z - floor(meant));
+                    }
+                    assert!(over > -1.3, "{style} {frame}: a foot is {over} in a step");
+                }
+            }
+            if let Some((was, before)) = &last {
+                let went = seat.runner.shown() - *was;
+                // A knee stays under its hip, up hill and down.
+                for side in 0..2 {
+                    let turned = (joints.knees[side] - joints.hips) - (before.knees[side] - before.hips);
+                    assert!(turned.length() < 3.0, "{style} {frame}: a knee turns over, by {}", turned.length());
+                }
+                for (name, a, b) in [("hips", before.hips, joints.hips), ("neck", before.neck, joints.neck), ("an ankle", before.ankles[0], joints.ankles[0]), ("an ankle", before.ankles[1], joints.ankles[1])] {
+                    assert!((b - a - went).length() < 3.5, "{style} {frame}: {name} jumps {}", (b - a - went).length());
+                }
+            }
+            last = Some((seat.runner.shown(), joints));
+        }
+        assert!(stood > 15, "{stood}");
+    }
+}

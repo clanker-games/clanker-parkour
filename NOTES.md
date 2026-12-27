@@ -12,12 +12,17 @@ v0.3, dated today, and commits nothing. -->
 ## Gameplay
 
 - Directions: pick a race on your phone, and beside Go there is Directions. Gold dots on the ground lead you to its start from wherever you are, along the streets, down the stairs to the underground or up onto a roof, with arrows where you climb or jump. Go your own way and they find a new one. They end at the flag, or take them up on your phone, and only you see yours.
+- In a race that forbids the ground, all the ground round you has red marks on it, so you see what counts as ground and what is safe, from high up as well, and the card with your time says "Stay off the ground". In a friend's race that allows the ground up to the first middle flag, the marks spread out from your feet as you go by that flag.
+- Building site, Park boxes and Red trail begin up off the ground now, so in every race of the island that forbids the ground it is forbidden from the first step to the last. Park boxes begins with a swing along the three bars. Times from before are marked as an old version there, and on Circle line and Twin line, since a low wall in the hall they start from is shorter now.
+- You run up stairs step by step now, where you used to vault up them sideways, two or three steps at a time. Feet land on the steps on the way up and down, too.
 
 ## Interface
 
 - On a phone or a tablet, the page says "Play this with a keyboard or gamepad." and starts it once a key or a gamepad's button was pressed there. A laptop with a touch screen plays as ever, by its keys and mouse or a gamepad.
 
 ## Fixes
+
+- The lamps over the stairs to the underground are up in the roof and no longer at head height, and none comes between you and the view on the way up. You see them from the street, and their light grows as you go down, where it used to come on all at once.
 
 # v0.6 · 2026-12-26
 

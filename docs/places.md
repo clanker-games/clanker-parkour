@@ -51,13 +51,13 @@ Under it all is the underground, `start = "underground"`: a hall and eight lines
 | `hill`, the square on top | down over the white houses | Up on a roof, over a whole row to a terrace, off it to the foot |
 | `medina`, a roof in the west | over the market | Five roofs, and an awning no wider than two strides in the middle of the market |
 | `roofs`, the back row | over the tall houses and down to the street | Up over a lane, down three roofs, and a roll into the street from 9 m |
-| `site`, the gate | through the site to the harbor | Up the ramp, along the boards, off their end to a stack of pallets, round the huts and over two boxes |
+| `site`, the start of the boards | through the site to the harbor | Along the boards, off their end to a stack of pallets, round the huts and over two boxes |
 | `harbor`, the top of the stacks | down the boxes and over the boat | Two boxes down, on to the wheelhouse, a swing on the yard, a float, the quay |
 | `concrete`, the roof of the flats | off the flats and out to sea | Roof to roof, a roll on to the harbor's boxes from 7 m, a raft, a post. The hardest of them |
-| `park`, the row of low walls | over the low walls and out along the boxes | Four walls in one run, five boxes, and a sprint along the longest to the last |
+| `park`, a box by the three bars | over the low walls and out along the boxes, by the name it had when it began at them | A swing along the three bars, five boxes, and a sprint along the longest to the last |
 | `cliffs`, the headland | along the sea | Three stacks and a run along the fin |
 | `wood`, a yellow boulder | once round the yellow ring | All eight and back to the first, at a run too: the one easy line of them |
-| `wood`, the fallen trunk | up the trunk and round the red trail | Up on the first red boulder and all four without the ground. Wild |
+| `wood`, the first red boulder | up the trunk and round the red trail | All four without the ground. Wild |
 | `canyon`, the ruins | from the ruins to the wood | Off the highest mesa, over the gorge, a roll, and two wedged trunks over the river |
 | `street`, by the trailer | down the street over the traffic | A trailer, a bus, a swing on the light, the lorry under the footbridge, a bus, and on to the site |
 | `garage`, the road to it | up the garage | Over the barrier and round and round to the end of the top deck, at a run too, and easy |

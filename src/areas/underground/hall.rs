@@ -277,12 +277,17 @@ fn gallery(b: &mut Build) {
         let angle = -ROUND + each * (k as f32 + 0.5);
         let way = Vec2::from_angle(angle);
         let wide = 2.0 * (FAR + 2.0) * trig::tan(each / 2.0) + 0.6;
+        b.turned((Vec2::from_angle(angle + each / 2.0) * (IN + 6.0)).at_height(0.0), vec3(4.0, 4.0, GALLERY - 3.0), angle, paint::GOLD);
         // Its inner edge is straight across, so that the pieces meet.
         b.turned((way * ((FAR + IN) / 2.0 + 1.0)).at_height(GALLERY - 3.0), vec3(FAR - IN + 2.0, wide, 3.0), angle, paint::PLASTER);
-        if k != PIECES / 2 && k != PIECES / 2 - 1 {
-            b.turned((way * (IN + 1.0)).at_height(GALLERY), vec3(1.6, wide - 6.0, 7.5), angle, paint::GOLD);
-        }
-        b.turned((Vec2::from_angle(angle + each / 2.0) * (IN + 6.0)).at_height(0.0), vec3(4.0, 4.0, GALLERY - 3.0), angle, paint::GOLD);
+        // A low wall along the edge, but where the stairs come up: the pieces next to them begin
+        // beside the rail.
+        let (at, long) = match k {
+            0 | 5 => (angle, wide - 6.0),
+            1 | 4 => (angle.signum() * 0.262, 4.0),
+            _ => continue,
+        };
+        b.turned((Vec2::from_angle(at) * (IN + 1.0)).at_height(GALLERY), vec3(1.6, long, 7.5), at, paint::GOLD);
     }
     let run = GALLERY / 2.6 * 4.6;
     for side in [-1.0, 1.0] {

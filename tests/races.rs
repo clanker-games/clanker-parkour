@@ -3,6 +3,7 @@
 //! first flag to its second.
 
 use engine::prelude::*;
+use parkour::areas::is_ground;
 use parkour::figure::Joints;
 use parkour::home::{self, Thing};
 use parkour::pale::Pale;
@@ -647,5 +648,145 @@ fn a_run_that_was_on_the_ground_may_not_forbid_it() {
         own_to(&mut world, 0, down);
         press(&mut world, 0, FLAG);
         assert_eq!(seat(&world, 0).may_forbid(&world.races).is_some(), may, "{off}");
+    }
+}
+
+/// All that seat 0 is told.
+fn told(world: &World) -> String {
+    let mut d = DrawList::new();
+    world.draw_seat(0, &mut d);
+    serde_json::to_string(&d).unwrap()
+}
+
+/// Where seat 0 sees that it may not touch the ground.
+fn forbidden(world: &World) -> Vec<Vec3> {
+    let mut d = DrawList::new();
+    world.draw_seat(0, &mut d);
+    engine::parts::check_gpu::<World>(&d).unwrap();
+    let marks = d.commands().iter().filter(|command| command.tag.is_some_and(|tag| tag.kind == "no_ground"));
+    marks.map(|command| match &command.op {
+        Op::Block { center, .. } => *center,
+        other => panic!("{other:?}"),
+    }).collect()
+}
+
+#[test]
+fn the_ground_is_marked_where_and_when_it_may_not_be_touched() {
+    // Of the island's own, one that forbids it does from the mark on, and another never.
+    for (title, forbids) in [("Building site", true), ("Park boxes", true), ("Red trail", true), ("Flats to the sea", true), ("White houses", false)] {
+        let trial = trials().iter().find(|trial| trial.title == title).unwrap();
+        let mut world = street();
+        own_to(&mut world, 0, trial.start.at);
+        assert!(forbidden(&world).is_empty(), "{title}: before the race");
+        press(&mut world, 0, USE);
+        assert!(seat(&world, 0).racing.is_some(), "{title}");
+        let marks = forbidden(&world);
+        // From the flats' roof the ground is far down, and marked there.
+        assert_eq!(marks.len() > 40, forbids, "{title}: {}", marks.len());
+        assert!(marks.iter().all(|at| is_ground(*at) || (at.z - parkour::areas::WATER).abs() < 0.5), "{title}");
+        holds(&mut world, 0, UP, 1);
+        assert_eq!(told(&world).contains("Stay off the ground"), forbids, "{title}");
+    }
+    // One that begins on the ground allows it as far as its first middle flag, and says so.
+    let mut world = by_a_middle(70);
+    world.races.planted[0].rules.no_ground = true;
+    let race = world.races.planted[0].clone();
+    own_to(&mut world, 0, race.start.at);
+    press(&mut world, 0, USE);
+    holds(&mut world, 0, UP, 5);
+    assert!(forbidden(&world).is_empty() && told(&world).contains("The ground is fine up to the middle flag"));
+    own_to(&mut world, 0, race.rules.by[0] + vec3(0.0, 0.0, 6.0));
+    holds(&mut world, 0, Input::NONE, 2);
+    assert!(told(&world).contains("From here on, never touch the ground!"));
+    let few = forbidden(&world).len();
+    seat_up(&mut world);
+    holds(&mut world, 0, Input::NONE, 4);
+    seat_up(&mut world);
+    assert!(forbidden(&world).len() > few, "they spread from the runner");
+}
+
+/// Up in the air again, over where they are.
+fn seat_up(world: &mut World) {
+    let own = world.seats[0].as_mut().unwrap();
+    own.runner.pos.z += 6.0;
+    own.runner.vel = Vec3::ZERO;
+}
+
+#[test]
+fn what_is_marked_is_the_ground_and_all_the_ground_is_marked() {
+    use parkour::areas::{ground_seen, underground};
+    let solids = &town().solids;
+    let mut stood = 0;
+    // Wherever feet may stand, on the island and on the stairs down from it.
+    for (x, y) in (-150..150).flat_map(|x| (-150..150).map(move |y| (x as f32 * 6.0 + 0.7, y as f32 * 6.0 + 0.3))) {
+        if let Some(hit) = solids.floor(vec3(x, y, 2.95), 27.0).filter(|hit| hit.at.z > underground::DEEP && hit.normal.z > 0.9)
+            && !parkour::areas::in_water(hit.at)
+        {
+            let seen = ground_seen(hit.at + vec3(0.0, 0.0, 0.2), solids);
+            // What is a little under the sea is not seen, and the water over it is.
+            if seen.is_some_and(|at| at.z == parkour::areas::WATER && hit.at.z < at.z) {
+                continue;
+            }
+            // Under what stands in the sea there is water, and it is marked far under who stands on that.
+            match seen {
+                Some(at) if is_ground(hit.at) => assert!((at.z - hit.at.z).abs() < 0.1, "{:?}: {seen:?}", hit.at),
+                _ => assert!(!is_ground(hit.at) && seen.is_none_or(|at| at.z < hit.at.z - 0.5), "{:?}: {seen:?}", hit.at),
+            }
+            stood += 1;
+        }
+    }
+    assert!(stood > 10_000, "{stood}");
+    // On the water of a pool in the underground, and not on its bed.
+    for at in underground::drips() {
+        assert!(ground_seen(*at, solids).is_some_and(|seen| (seen.z - at.z).abs() < 0.1), "{at:?}: {:?}", ground_seen(*at, solids));
+    }
+}
+
+#[test]
+fn middle_flags_by_any_order_say_when_the_ground_is_forbidden_and_the_last_ring_is_free() {
+    for order in [[0, 1], [1, 0]] {
+        let mut world = by_a_middle(70);
+        let race = &mut world.races.planted[0];
+        race.rules.no_ground = true;
+        race.rules.by.push(race.rules.by[0] + vec3(40.0, 0.0, 0.0));
+        let race = race.clone();
+        own_to(&mut world, 0, race.start.at);
+        press(&mut world, 0, USE);
+        holds(&mut world, 0, UP, 3);
+        for flag in order {
+            own_to(&mut world, 0, race.rules.by[flag] + vec3(0.0, 0.0, 8.0));
+            holds(&mut world, 0, Input::NONE, 1);
+            let (few, told) = (forbidden(&world).len(), told(&world));
+            assert_eq!(told.contains("From here on, never touch the ground!"), flag == 0, "{order:?}");
+            assert!(few < 40 || order[1] != flag || flag != 0, "{order:?}: {few} at once");
+            assert!(flag == 0 || order[0] == 0 || told.contains("The ground is fine up to the first middle flag"), "{order:?}");
+        }
+        for _ in 0..12 {
+            seat_up(&mut world);
+            holds(&mut world, 0, Input::NONE, 3);
+        }
+        // Over the last flag, which is on the ground: its ring is where one may come down.
+        own_to(&mut world, 0, race.finish + vec3(20.0, 0.0, 14.0));
+        let marks = forbidden(&world);
+        assert!(marks.len() > 40 && marks.iter().all(|at| !parkour::race::is_there(*at, race.finish)), "{order:?}");
+    }
+}
+
+#[test]
+fn the_marks_are_seen_from_high_up_as_well() {
+    for (title, up) in [("Flats to the sea", 0.0), ("Red trail", 0.0), ("Building site", 0.0)] {
+        let trial = trials().iter().find(|trial| trial.title == title).unwrap();
+        let mut world = street();
+        own_to(&mut world, 0, trial.start.at + vec3(0.0, 0.0, up));
+        press(&mut world, 0, USE);
+        let own = seat(&world, 0);
+        let camera = own.camera(&world.tuning);
+        let clear = |at: &Vec3| {
+            let off = *at + vec3(0.0, 0.0, 0.6) - camera.from;
+            off.dot(camera.at - camera.from) > 0.0 && town().solids.ray(camera.from, *at + vec3(0.0, 0.0, 0.6)).is_none()
+        };
+        let marks = forbidden(&world);
+        assert!((40..900).contains(&marks.len()), "{title}: {}", marks.len());
+        assert!(marks.iter().filter(|at| clear(at)).count() > 10, "{title}: none is in view of {}", marks.len());
     }
 }

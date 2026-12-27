@@ -25,6 +25,8 @@ pub(crate) enum By {
 const AHEAD: f32 = 5.0;
 /// How far off something low a press still means it, in units.
 const NEAR: f32 = 16.0;
+/// How far on from where something round begins its top is looked for.
+const ROUND: f32 = 4.6;
 
 /// Where one on a vault is after `gone` units of it, `edge` of them to the edge,
 /// which is `top` high.
@@ -87,7 +89,7 @@ impl Runner {
             if over <= RUNNER.body.lift || over > high || best.is_some_and(|(least, _)| edge >= least) {
                 continue;
             }
-            if meant(edge, facing, over) {
+            if meant(edge, facing, over) && !(by != By::Air && self.walks_up(place, way, edge + 0.3, facing, top)) {
                 best = Some((edge, top));
             }
         }
@@ -97,7 +99,8 @@ impl Runner {
             if by == By::Air {
                 return None;
             }
-            self.round(place, moves, way, high).filter(|(edge, facing, top)| meant(*edge, *facing, top - self.pos.z))
+            self.round(place, moves, way, high)
+                .filter(|(edge, facing, top)| meant(*edge, *facing, top - self.pos.z) && !self.walks_up(place, way, edge + ROUND, *facing, *top))
         };
         let Some((edge, top)) = best.or_else(|| round().map(|(edge, _, top)| (edge, top))) else {
             return false;
@@ -123,6 +126,31 @@ impl Runner {
         false
     }
 
+    /// Whether feet get to `top`, no more than `far` ahead, by themselves: nowhere on the way there is
+    /// more than a step up as near as the body is wide. So stairs are run up, and not vaulted two
+    /// at a time.
+    fn walks_up(&self, place: Place<'_>, way: Vec2, far: f32, facing: f32, top: f32) -> bool {
+        const EACH: f32 = 0.4;
+        let high = |gone: f32| {
+            let at = (self.pos.ground() + way * gone).at_height(top + 0.1);
+            place.solids.floor(at, top + 0.1 - self.pos.z + RUNNER.body.lift).map(|hit| hit.at.z)
+        };
+        let wide = (RUNNER.body.radius / facing / EACH).ceil() as usize;
+        let mut were = vec![self.pos.z];
+        let mut gap = 0;
+        let free = (1..=(far / EACH).ceil() as usize).all(|step| {
+            // Feet go over a gap that is less than the body's half.
+            let z = high((step as f32 * EACH).min(far));
+            gap = if z.is_some() { 0 } else { gap + 1 };
+            let z = z.unwrap_or(were[step - 1]);
+            let free = gap as f32 * EACH < RUNNER.body.radius && z - were[step.saturating_sub(wide)] <= RUNNER.body.lift;
+            were.push(z);
+            free
+        });
+        // And does get up there: past the end or the corner of a box the way is level, and the box still in it.
+        free && were.iter().any(|z| *z >= top - RUNNER.body.lift)
+    }
+
     /// Something low and round ahead: how far it is, how squarely the way is at it, and
     /// how high its top.
     fn round(&self, place: Place<'_>, moves: &Moves, way: Vec2, high: f32) -> Option<(f32, f32, f32)> {
@@ -139,7 +167,7 @@ impl Runner {
         }
         let mut top = f32::NEG_INFINITY;
         for step in 0..12 {
-            let at = (self.pos.ground() + way * (edge + 0.2 + 0.4 * step as f32)).at_height(self.pos.z + high + 0.2);
+            let at = (self.pos.ground() + way * (edge + 0.2 + (ROUND - 0.2) / 11.0 * step as f32)).at_height(self.pos.z + high + 0.2);
             if let Some(hit) = place.solids.ray(at, at - vec3(0.0, 0.0, high)) {
                 top = top.max(hit.at.z);
             }

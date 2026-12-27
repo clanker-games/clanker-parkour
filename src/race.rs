@@ -60,7 +60,7 @@ const ASKS: u32 = 150;
 /// Steps from a touch of the ground, where that is not allowed, to the mark again.
 pub const BACK: u32 = 40;
 /// Steps it is told that a middle flag was gone by, and that one was missed.
-const PASSED: u32 = 100;
+pub const PASSED: u32 = 100;
 const MISSED: u32 = 300;
 /// Steps what is new is told for, and how much of it at once.
 pub const TOLD: u32 = 420;
@@ -256,18 +256,19 @@ struct Asks {
 
 /// The lines as races. The flags stand where who runs along the ground instead of the line loses
 /// more by going up to them than the line takes, which `tests/trials.rs` holds each to, and where
-/// no flags do that the ground is out of bounds.
+/// no flags do that the ground is out of bounds. Such a one begins off the ground, so that it is
+/// so from the first step to the last.
 const ASKS_OF: [Asks; 22] = [
     Asks { name: "down over the white houses", title: "White houses", by: &[1], no_ground: false },
     Asks { name: "over the market", title: "Over the market", by: &[1, 3], no_ground: false },
     Asks { name: "over the tall houses and down to the street", title: "Tall houses", by: &[2, 5], no_ground: false },
-    Asks { name: "through the site to the harbor", title: "Building site", by: &[0], no_ground: true },
+    Asks { name: "through the site to the harbor", title: "Building site", by: &[2], no_ground: true },
     Asks { name: "down the boxes and over the boat", title: "Boxes and boat", by: &[0, 2], no_ground: false },
     Asks { name: "off the flats and out to sea", title: "Flats to the sea", by: &[2], no_ground: true },
     Asks { name: "over the low walls and out along the boxes", title: "Park boxes", by: &[2], no_ground: true },
     Asks { name: "along the sea", title: "Along the sea", by: &[0, 2], no_ground: false },
     Asks { name: "once round the yellow ring", title: "Yellow ring", by: &[3], no_ground: true },
-    Asks { name: "up the trunk and round the red trail", title: "Red trail", by: &[0], no_ground: true },
+    Asks { name: "up the trunk and round the red trail", title: "Red trail", by: &[1], no_ground: true },
     Asks { name: "from the ruins to the wood", title: "Ruins to the wood", by: &[0, 1], no_ground: false },
     Asks { name: "down the street over the traffic", title: "Over the traffic", by: &[2, 3], no_ground: false },
     Asks { name: "up the garage", title: "Up the garage", by: &[12, 26], no_ground: false },
@@ -664,6 +665,8 @@ pub enum Told {
     Passed,
     /// They are at the second flag and have not been by all.
     Missed,
+    /// The middle flag from which on the ground is out of bounds is behind them.
+    OffGround,
 }
 
 /// Why a flag was not planted.
@@ -956,7 +959,9 @@ impl Seat {
             let rules = races.rules(course);
             let been = racing.been | rules.passed(self.runner.pos);
             if been != racing.been {
-                (racing.been, racing.told) = (been, Some((Told::Passed, PASSED)));
+                let up = |been: u32| rules.no_ground && Rules::is_up(racing.start.at, been);
+                let told = if up(been) && !up(racing.been) { Told::OffGround } else { Told::Passed };
+                (racing.been, racing.told) = (been, Some((told, PASSED)));
                 events.push(Event::WentBy { seat: id });
             }
             let there = is_there(self.runner.pos, finish);

@@ -709,3 +709,85 @@ fn a_body_is_never_in_anything_whatever_is_pressed() {
     }
     assert!(vaults > 40 && walls > 60 && swings > 40 && kicks > 15, "{vaults} {walls} {swings} {kicks}");
 }
+
+/// Stairs up to the north from y = 0, as the island has them, with room at their top.
+fn stairs(count: u32) -> Yard {
+    let step = |k: u32| {
+        let deep = 4.6 * (count - k) as f32 + 200.0;
+        (vec2(0.0, -4.6 * k as f32 - deep / 2.0), vec3(400.0, deep, 2.55 * (k + 1) as f32))
+    };
+    Yard::of(&(0..count).map(step).collect::<Vec<_>>())
+}
+
+#[test]
+fn stairs_are_run_up_and_not_vaulted() {
+    let yard = stairs(14);
+    for (sprint, askew, phase) in [false, true].into_iter().flat_map(|sprint| {
+        [-0.9, -0.3, 0.0, 0.1, 0.6].into_iter().flat_map(move |askew| (0..8).map(move |phase| (sprint, askew, phase)))
+    }) {
+        let way = vec2(askew, -1.0).normalized();
+        let want = Want { sprint, ..go(way) };
+        let mut runner = stands((way * -(70.0 + phase as f32 * 0.57)).at_height(0.0), way);
+        let mut last = runner.clone();
+        while runner.pos.y > -75.0 {
+            let did = yard.step(&mut runner, want);
+            assert!(did.is_empty() && runner.mode == Mode::Ground, "{askew} {phase}: {did:?} {runner:?}");
+            assert!(runner.pos.y > -1.0 || speed(&runner) > 0.98 * speed(&last), "{askew} {phase}: slower on them, {runner:?}");
+            // Straight on, and never a step to the side.
+            let off = (runner.pos - last.pos).ground().dot(way.perpendicular());
+            assert!(off.abs() < 0.01, "{askew} {phase}: {off} aside");
+            last = runner.clone();
+        }
+        assert!((runner.pos.z - 2.55 * 14.0).abs() < 0.1, "{runner:?}");
+    }
+}
+
+#[test]
+fn a_jump_on_stairs_is_a_jump_and_a_wall_at_their_top_is_still_gone_over() {
+    let yard = stairs(14);
+    let mut stumbles = 0;
+    for wait in 0..24 {
+        let mut runner = stands(vec3(0.0, 40.0, 0.0), NORTH);
+        yard.hold(&mut runner, go(NORTH), 52 + wait);
+        let did = yard.step(&mut runner, jump(NORTH));
+        assert_eq!(did, [Did::Jumped], "{wait}: {runner:?}");
+        let mut slow = false;
+        for step in 0..60 {
+            yard.step(&mut runner, go(NORTH));
+            let stops = speed(&runner) < 0.95 * yard.moves.run_speed;
+            assert!(!stops || step > 12, "{wait}: into the next step, {runner:?}");
+            slow |= stops;
+        }
+        stumbles += u32::from(slow);
+    }
+    // Feet that come down just short of a step run into the one after it.
+    assert!(stumbles <= 1, "{stumbles} of 24 stumble as they land");
+    // Two steps, and a wall on the second that no foot gets on.
+    for high in [4.0, 6.0] {
+        let yard = Yard::of(&[(vec2(0.0, -50.0), vec3(400.0, 100.0, 2.55)), (vec2(0.0, -52.3), vec3(400.0, 95.4, 5.1)), (vec2(0.0, -20.0), vec3(400.0, 2.0, 5.1 + high))]);
+        let mut runner = stands(vec3(0.0, 40.0, 0.0), NORTH);
+        let did = yard.hold(&mut runner, go(NORTH), 90);
+        assert_eq!(did.iter().filter(|did| matches!(did, Did::Vaulted)).count(), 1, "{high}: {did:?}");
+        assert!(runner.pos.y < -25.0);
+    }
+}
+
+#[test]
+fn a_box_met_at_its_very_end_is_still_gone_over() {
+    // The middle of the body goes by beside it, and its side does not.
+    for (high, press) in [(6.0, false), (10.0, true)] {
+        let yard = Yard::of(&[(vec2(0.0, -2.0), vec3(10.0, 4.0, high))]);
+        for off in [-5.9, -5.5, -5.1, 0.0, 4.9, 5.1, 5.5, 5.9] {
+            let mut runner = stands(vec3(off, 40.0, 0.0), NORTH);
+            let mut did = Vec::new();
+            let mut pressed = !press;
+            for _ in 0..90 {
+                let now = !pressed && runner.pos.y < 9.0;
+                pressed |= now;
+                did.extend(yard.step(&mut runner, if now { jump(NORTH) } else { go(NORTH) }));
+                assert!(runner.pos.y > 25.0 || speed(&runner) > 0.95 * yard.moves.run_speed, "{high} high, {off} off: {runner:?}");
+            }
+            assert!(did.contains(&Did::Vaulted), "{high} high, {off} off: {did:?}");
+        }
+    }
+}

@@ -141,13 +141,12 @@ pub(super) fn build(b: &mut Build) {
     b.line("the third box", Level::Easy, vec3(40.0, -67.0, 7.0), vec3(65.0, -70.0, 10.0));
     b.line("the fifth box", Level::Hard, vec3(94.0, -67.0, 13.0), vec3(184.0, -70.0, 13.0));
     b.line("the long one", Level::Wild, vec3(-148.0, 156.0, 20.0), vec3(-32.0, 156.0, 20.0));
-    b.flow("over the low walls and out along the boxes", Level::Hard, vec3(-176.0, -116.0, 0.0), &[
-        (Go::Vault, vec3(-50.0, -116.0, 0.0)),
-        (Go::Run, vec3(-28.0, -78.0, 0.0)),
-        (Go::Leap, vec3(8.0, -68.0, 12.0)),
-        (Go::Leap, vec3(41.0, -67.0, 7.0)),
+    // A race with no ground begins off it. The name is from when it began below, and stays: saves have it.
+    b.flow("over the low walls and out along the boxes", Level::Hard, vec3(8.0, 70.0, 12.0), &[
+        (Go::Swing, vec3(8.0, -66.0, 12.0)),
+        (Go::Leap, vec3(41.0, -70.0, 7.0)),
         (Go::Leap, vec3(65.0, -69.0, 10.0)),
-        (Go::Leap, vec3(98.0, -68.0, 13.0)),
+        (Go::Leap, vec3(103.0, -68.0, 13.0)),
         (Go::Leap, vec3(182.0, -69.0, 13.0)),
     ]);
 }

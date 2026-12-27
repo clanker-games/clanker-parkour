@@ -42,6 +42,8 @@ pub const WADE: f32 = 7.0;
 pub struct Lamp {
     pub at: Vec3,
     pub turn: f32,
+    /// How far down from level the way of `turn` goes, for one in a roof that goes down.
+    pub tilt: f32,
     pub reach: f32,
     pub light: Color,
 }
@@ -103,7 +105,7 @@ impl Works {
     }
 
     fn lamp(&mut self, at: Vec3, turn: f32, reach: f32, light: Color) {
-        self.lamps.push(Lamp { at, turn, reach, light });
+        self.lamps.push(Lamp { at, turn, tilt: 0.0, reach, light });
     }
 
     fn pool(&mut self, from: Vec3, to: Vec3, half: f32, deep: f32) {
@@ -292,11 +294,20 @@ pub fn seen_from(eye: Vec3) -> (bool, impl Fn(Vec3, f32) -> bool) {
 const LIT: f32 = 460.0;
 const LIGHTS: usize = 26;
 
-/// Draws the lamps, those near `eye`, for one who is down here.
+/// Between which heights the light of the lamps comes up for an eye that goes down: from none of it
+/// in the street, where the day outshines it, to all of it about half way down the stairs.
+const COMES_UP: (f32, f32) = (6.0, -54.0);
+
+/// How much of the lamps' light an eye at `eye` sees, from 0 to 1. What shines in them is seen
+/// from anywhere.
+pub fn lamplight(eye: Vec3) -> f32 {
+    crate::pose::ease(COMES_UP.0, COMES_UP.1, eye.z)
+}
+
+/// Draws the lamps near `eye` that can be seen from there.
 pub fn draw(d: &mut DrawList, eye: Vec3, ahead: Vec2) {
-    if eye.z > -4.0 {
-        return;
-    }
+    let (_, sees) = seen_from(eye);
+    let light = lamplight(eye);
     // Those behind light nothing that is seen but what they are next to.
     let far = |lamp: &Lamp| {
         let off = lamp.at - eye;
@@ -305,16 +316,23 @@ pub fn draw(d: &mut DrawList, eye: Vec3, ahead: Vec2) {
     };
     let mut near: Vec<(f32, usize, &Lamp)> = (works().lamps.iter().enumerate())
         .map(|(k, lamp)| (far(lamp), k, lamp))
-        .filter(|(far, _, _)| *far < LIT)
+        .filter(|(far, _, lamp)| *far < LIT && sees(lamp.at, 10.0))
         .collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    // The first of those that there is no light left for: one is dark by the time it takes a place there.
+    let next = near.get(LIGHTS).map_or(f32::INFINITY, |(far, ..)| *far);
     for (rank, &(far, k, lamp)) in near.iter().enumerate() {
         let id = k as u32;
-        d.block(lamp.at, vec3(12.0, 3.0, 1.4), lamp.light).turn(lamp.turn).no_shadow().shine(1.0).tag("lamp", id);
-        d.block(lamp.at + vec3(0.0, 0.0, 1.3), vec3(13.0, 4.0, 1.2), paint::SLATE).turn(lamp.turn).no_shadow().tag("lamp", id);
-        if rank < LIGHTS {
+        let (sin, cos) = trig::sin_cos(lamp.tilt);
+        let up = (Vec2::from_angle(lamp.turn) * sin).at_height(cos);
+        let lies = Turn3::about_z(lamp.turn) * Turn3::about(vec3(0.0, 1.0, 0.0), lamp.tilt);
+        for (size, over, light, shine) in [(vec3(12.0, 3.0, 1.4), 0.7, lamp.light, 1.0), (vec3(13.0, 4.0, 1.2), 1.9, paint::SLATE, 0.0)] {
+            let foot = lamp.at + up * over - vec3(0.0, 0.0, size.z / 2.0);
+            d.block(foot, size, light).orient(lies).no_shadow().shine(shine).tag("lamp", id);
+        }
+        if rank < LIGHTS && light > 0.0 {
             // The last of them come up as one gets near, so that none is there at once.
-            let strength = 1.15 * ((LIT - far) / 120.0).clamp(0.0, 1.0);
+            let strength = 1.15 * light * ((LIT - far) / 120.0).min((next - far) / 120.0).clamp(0.0, 1.0);
             d.lamp(lamp.at - vec3(0.0, 0.0, 6.0), lamp.reach, lamp.light).strength(strength).tag("light", id);
         }
     }

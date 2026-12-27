@@ -44,7 +44,8 @@ fn start_of(area: Area) -> Start {
 /// the next one.
 fn half(area: Area) -> Vec2 {
     match area {
-        Area::Street => vec2(370.0, 200.0),
+        // As far as the whole of the stairs up from the underground, the one way back from there.
+        Area::Street => vec2(390.0, 240.0),
         Area::Site => vec2(215.0, 236.0),
         _ => vec2(215.0, 200.0),
     }
