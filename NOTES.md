@@ -13,6 +13,9 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The hints along the bottom go as you learn. Each is gone for good once you have done what it says a few times: slide five times and the slide's hint goes, while the bar's stays until you have swung on bars. The same goes for rolls, dives, wall runs, going under bars, climbing and the rest, and for the phone, the view, the ledges and flags. Once you know them all the bottom of the picture is clear.
+- Forgot a button? Open the training computer at home and press Tab, or Y on a gamepad, and every hint is there again.
+
 ## Fixes
 
 # v0.7 · 2026-12-27

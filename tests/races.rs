@@ -29,6 +29,8 @@ fn step(world: &mut World, inputs: &[Input; SEATS]) -> Vec<Event> {
     let mut events = Vec::new();
     world.step_players(inputs, &mut events);
     world.check_invariants().unwrap();
+    // What hints count is left out.
+    events.retain(|event| !matches!(event, Event::Practised { .. }));
     events
 }
 

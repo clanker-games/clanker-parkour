@@ -10,11 +10,12 @@ use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::drill::{self, ABOUT, COUNT, buttons_named, rows};
+use crate::hints::{Needs, Practice};
 use crate::home::{self, Thing};
 use crate::look::{FIRST, Look, Row};
 use crate::pose::{self, Pose};
 use crate::runner::Mode;
-use crate::{DROP, Event, FLASH, HOME, HUD_INK, SEATS, Seat, USE, World};
+use crate::{DROP, Event, FLASH, HOME, HUD_INK, LEDGES, SEATS, Seat, USE, World};
 
 /// How far the pointer goes for one count of the mouse, in pixels of the canvas.
 const POINTER: f32 = 0.42;
@@ -246,10 +247,15 @@ impl Menu {
 impl Seat {
     /// A step of what is no move: a menu that is open, or what opens one, goes on to the next
     /// drill or goes home.
-    pub(crate) fn chooses(&mut self, index: usize, input: &Input, pressed: &Input, others: &[Look], events: &mut Vec<Event>) {
+    pub(crate) fn chooses(&mut self, index: usize, input: &Input, pressed: &Input, others: &[Look], needs: &Needs, events: &mut Vec<Event>) {
         let id = index as u32;
         self.asks = self.asks.saturating_sub(1);
         self.welcomes(id, events);
+        let at_computer = self.menu.as_ref().is_some_and(|menu| menu.thing == Thing::Computer && !menu.greets);
+        if at_computer && pressed.held(LEDGES) && self.has_hints_gone(needs) {
+            self.practice = Practice::default();
+            events.push(Event::HintsBack { seat: id });
+        }
         if let Some(menu) = &mut self.menu {
             let was = self.look;
             let chose = menu.step(&mut self.look, others, input, pressed);
@@ -564,8 +570,9 @@ fn button(d: &mut DrawList, rect: Rect, key: &str, word: &str, picked: bool, lit
     d.text(vec2(cap.x + 5.0, rect.y + 11.0), key, HUD_INK).tag("menu", 1);
 }
 
-/// What the buttons do in a menu.
-pub fn hints(menu: &Menu) -> Vec<Hint> {
+/// What the buttons do in a menu. `gone` is whether some hints of the island are, so that the
+/// computer has them back.
+pub fn hints(menu: &Menu, gone: bool) -> Vec<Hint> {
     let mut hints = vec![Hint::key("^v", "choose")];
     if menu.greets {
         if menu.row != PLAYS {
@@ -579,6 +586,9 @@ pub fn hints(menu: &Menu) -> Vec<Hint> {
         Thing::Computer => hints.push(Hint::key(buttons::A, "go there")),
     }
     hints.push(Hint::note("or point and click"));
+    if gone && menu.thing == Thing::Computer {
+        hints.push(Hint::key("{ledges}", "show all hints again"));
+    }
     hints.push(Hint::key("{use}", "done"));
     hints
 }

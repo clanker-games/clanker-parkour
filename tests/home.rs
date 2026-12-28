@@ -2,6 +2,7 @@
 //! who run on meanwhile, what stays for next time, and the way home.
 
 use engine::prelude::*;
+use parkour::hints::Practice;
 use parkour::home::{self, Thing, Used};
 use parkour::look::{COLORS, FIRST, Look, Piece, Row, name};
 use parkour::pose::Style;
@@ -236,7 +237,7 @@ fn what_closes_a_menu_is_no_move() {
     assert_eq!((seat(&world, 0).drill(), jumped), (Some(0), false));
     step(&mut world, &[Input::NONE; SEATS]);
     let events = step(&mut world, &one(0, A, Input::NONE));
-    assert!(matches!(events[..], [Event::Jumped { seat: 0, .. }]), "{events:?}");
+    assert!(matches!(events[..], [Event::Practised { seat: 0, .. }, Event::Jumped { seat: 0, .. }]), "{events:?}");
 }
 
 #[test]
@@ -303,7 +304,7 @@ fn what_one_has_on_and_has_learnt_is_there_next_time() {
 /// Two devices of one player's: the look of the last to change it, and what was learnt on either.
 #[test]
 fn what_was_learnt_on_two_devices_is_all_kept() {
-    let kept = |top_color, learnt| Save::of(&parkour::Kept { look: Look { top_color, ..FIRST[1] }, learnt: parkour::drill::names(learnt), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true });
+    let kept = |top_color, learnt| Save::of(&parkour::Kept { look: Look { top_color, ..FIRST[1] }, learnt: parkour::drill::names(learnt), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true, practice: Practice::default() });
     assert_eq!(World::own_of_two(&kept(5, 0b0100), &kept(7, 0b0011)), kept(5, 0b0111));
 }
 

@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use engine::prelude::*;
 use net::{DirectRelay, Message, PacketHub, Relay, Rollback, RollbackLink};
 use parkour::areas::By;
+use parkour::hints::Practice;
 use parkour::home::{Thing, Used};
 use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
@@ -211,7 +212,7 @@ fn four_friends_vault_run_walls_and_swing_on_one_world() {
             let (_, state, seen) = one_world(world.clone(), (ahead, press), 4, 160, 20);
             // What one who joins is sent.
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_400, "the state is {sent} bytes");
+            assert!(sent < 12_900, "the state is {sent} bytes");
             all.vaults += seen.vaults;
             all.along += seen.along;
             all.up += seen.up;
@@ -245,7 +246,7 @@ fn four_friends_slide_roll_and_tumble_on_one_world() {
         for press in [20, 44, 52, 60, 66] {
             let (_, state, seen) = one_world(world.clone(), (tumbles, press), 4, 300, 20);
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_400, "the state is {sent} bytes");
+            assert!(sent < 12_900, "the state is {sent} bytes");
             all.slides += seen.slides;
             all.rolls += seen.rolls;
             all.falls += seen.falls;
@@ -285,7 +286,7 @@ fn four_friends_dive_and_go_under_bars_on_one_world() {
         for press in [7, 10, 13] {
             let (_, state, seen) = one_world(world.clone(), (dives, press), 4, 300, 20);
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_400, "the state is {sent} bytes");
+            assert!(sent < 12_900, "the state is {sent} bytes");
             all.dives += seen.dives;
             all.unders += seen.unders;
             all.rolls += seen.rolls;
@@ -347,7 +348,7 @@ fn four_friends_dress_and_train_on_one_world() {
         dressed += events.iter().filter(|event| matches!(event, Event::Dressed { .. })).count();
         went += events.iter().filter(|event| matches!(event, Event::WentTo { .. })).count();
         let sent = serde_json::to_string(&state).unwrap().len();
-        assert!(sent < 12_400, "the state is {sent} bytes");
+        assert!(sent < 12_900, "the state is {sent} bytes");
     }
     println!("dressed {dressed} times, went to a training place {went} times");
     assert!(dressed >= 2 && went >= 8);
@@ -555,7 +556,7 @@ fn eight_friends_are_led_each_to_a_race_of_their_own_on_one_world() {
 /// the last one's, and two places learnt.
 fn at_their_home(seat: u32) -> Kept {
     let look = Look { shoes: 1 + seat as u8, hat: 1 + seat as u8, top: 4, top_color: [6, 6, 9, 9][seat as usize], run: seat as u8 % 2, ..FIRST[0] };
-    Kept { look, learnt: drill::names(0b11 << (2 * seat)), radio: KeptRadio::default(), used: Used { mirror: true, computer: true }, dressed: true, met: true }
+    Kept { look, learnt: drill::names(0b11 << (2 * seat)), radio: KeptRadio::default(), used: Used { mirror: true, computer: true }, dressed: true, met: true, practice: Practice { slide: 4 + seat, ..Practice::default() } }
 }
 
 /// What one holds who turns to the mirror and walks there.

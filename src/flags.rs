@@ -591,12 +591,14 @@ pub(crate) fn row(world: &World, seat: &Seat, course: Course) -> (Color, String,
 }
 
 /// What the buttons do with flags, for the bar.
-pub fn hints(world: &World, seat: &Seat) -> Option<Hint> {
+/// `new` is whether they are still to be told that there are flags at all.
+pub fn hints(world: &World, seat: &Seat, new: bool) -> Option<Hint> {
     let said = match &seat.racing {
         None if seat.own_here(&world.races).is_some() => "take up",
         Some(racing) if racing.course.is_none() => "2nd flag",
         Some(racing) if racing.done.is_none() => "leave",
-        _ => "flag",
+        _ if new => "flag",
+        _ => return None,
     };
     seat.run.is_none().then(|| Hint::key("{flag}", said))
 }

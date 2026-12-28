@@ -136,3 +136,27 @@ down_least = 36          # steps one who fell too hard is down before any button
                          # them up, or lying still does
 down_most = 100          # and at most
 rise_steps = 20          # steps getting up takes
+
+# The hints along the bottom of the picture. Each goes once its player has done what it says so
+# many times, by itself, and is kept with their outfit. 0 is a hint that stays. The computer at
+# home has them all back.
+[hints]
+jump = 10
+sprint = 5               # up to speed, and not each press
+slide = 5
+slide_jump = 3           # a jump right out of a slide
+wall = 5                 # a run up a wall or along one
+kick = 3                 # a jump off it
+dive = 5                 # one that does not end on the face
+roll = 5                 # one that saved a landing
+under = 5                # feet first under a bar
+swing = 5                # on a bar, and let go into a jump
+climb = 5                # up on what one hangs from
+hop = 3                  # up from one edge to another
+along = 3                # a meter along an edge or a bar
+let_go = 3               # down from an edge, a bar or a wall
+edge = 3                 # down over an edge to hang from it
+phone = 2                # taken out
+view = 2                 # changed
+ledges = 2               # shown or hidden
+flag = 2                 # planted
