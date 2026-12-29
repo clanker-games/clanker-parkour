@@ -58,6 +58,7 @@ fn each_event(at: Vec3) -> Vec<Event> {
         Event::WentHome { seat },
         Event::Passed { seat, drill: 0 },
         Event::Learned { seat, drill: 0 },
+        Event::HintsBack { seat },
         Event::PhoneOut { seat },
         Event::PhoneAway { seat },
         Event::Dialed { seat, station: 0 },

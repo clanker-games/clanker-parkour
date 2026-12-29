@@ -14,6 +14,7 @@ use camera::Eye;
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
 use guide::Guide;
+use hints::{Needs, Practice, Skill, Trying, Was};
 use home::Used;
 use look::Look;
 use menu::Menu;
@@ -40,6 +41,7 @@ pub mod flags;
 pub mod gait;
 pub mod geom;
 pub mod guide;
+pub mod hints;
 pub mod home;
 pub mod ledge;
 pub mod look;
@@ -279,11 +281,17 @@ pub struct Tuning {
     pub camera_ease: f32,
     pub look_speed: f32,
     pub moves: Moves,
+    #[serde(default = "hints_usual")]
+    pub hints: Needs,
 }
 
 // What a world has that was made before there were these.
 fn no_welcome() -> Welcome {
     Welcome::Never
+}
+
+fn hints_usual() -> Needs {
+    Tuning::default().hints
 }
 
 fn camera_vault() -> f32 {
@@ -359,6 +367,10 @@ pub enum Event {
     Dialed { seat: u32, station: u32 },
     /// The phone is put away with the radio other than it was.
     Tuned { seat: u32, station: u32 },
+    /// They did something once more that they still have a hint for, for the `times`th time.
+    Practised { seat: u32, skill: Skill, times: u32 },
+    /// Every hint is there again, as they asked.
+    HintsBack { seat: u32 },
     /// A first flag is in the ground, and a second, so there is a race.
     FlagPlanted { seat: u32, at: Vec3 },
     RacePlanted { seat: u32 },
@@ -435,6 +447,11 @@ pub struct Seat {
     /// Whether they have been shown the computer and closed it, or found things here by themselves.
     #[serde(default, skip_serializing_if = "is_usual")]
     pub met: bool,
+    /// How many times they have done each thing there is a hint for, and what counts soon.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub practice: Practice,
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub trying: Trying,
     /// What they kept from before, as it comes into the match.
     #[serde(default)]
     pub own: OwnIn,
@@ -472,6 +489,9 @@ pub struct Kept {
     /// Whether they have closed the computer that is open for one who is new.
     #[serde(default)]
     pub met: bool,
+    /// By which hints are gone. One who played before it was counted begins at none.
+    #[serde(default, skip_serializing_if = "is_usual")]
+    pub practice: Practice,
 }
 
 impl Kept {
@@ -536,6 +556,8 @@ impl Seat {
             used: Used::default(),
             dressed: false,
             met: false,
+            practice: Practice::default(),
+            trying: Trying::default(),
             own: OwnIn::default(),
             who: 0,
             racing: None,
@@ -556,6 +578,7 @@ impl Seat {
             used: self.used,
             dressed: self.dressed,
             met: self.met,
+            practice: self.practice,
         };
         Kept { met: kept.is_of_one_who_played(), ..kept }
     }
@@ -572,6 +595,7 @@ impl Seat {
         self.learnt |= drill::learnt(&kept.learnt);
         self.radio = Radio::from(&kept.radio);
         self.used = self.used.or(kept.used);
+        self.practice = self.practice.or(kept.practice);
         self.met |= kept.is_of_one_who_played();
         if self.met && welcome == Welcome::New {
             self.is_known();
@@ -711,74 +735,6 @@ impl World {
                 figure::draw(d, &player.runner, &player.gait, &player.look, other);
             }
         }
-    }
-
-    fn hints(&self, index: usize, seat: &Seat) -> Vec<Hint> {
-        if let Some(menu) = &seat.menu {
-            return BAR.fit(menu::hints(menu));
-        }
-        if seat.phone.is_some() {
-            return BAR.fit(phone::hints(self, index));
-        }
-        let town = seat.town();
-        let mut hints = Vec::new();
-        match seat.runner.mode {
-            // Past what a roll takes, hands are all there is.
-            _ if seat.runner.lost => hints.push(Hint::key("^v<>", "too far to roll: reach for a ledge")),
-            Mode::Hang { ledge, .. } => {
-                let up = town.ledges.get(ledge).is_some_and(|ledge| ledge.stand);
-                hints.push(Hint::key(buttons::A, if up { "climb" } else { "hop up" }));
-                hints.push(Hint::key("<>", "along"));
-                hints.push(Hint::key("{drop}", "drop"));
-            }
-            Mode::Swing { .. } => {
-                hints.push(Hint::key("<>", "swing and go along"));
-                hints.push(Hint::key(buttons::A, "let go, or climb up when still"));
-                hints.push(Hint::key("{drop}", "drop"));
-            }
-            Mode::Wall { .. } => {
-                hints.push(Hint::key(buttons::A, "jump off"));
-                hints.push(Hint::key("{drop}", "let go"));
-            }
-            Mode::Slide { .. } => {
-                hints.push(Hint::key(buttons::A, "jump"));
-                hints.push(Hint::key("{drop}", "let go to stand up"));
-            }
-            Mode::Down { .. } | Mode::Rise { .. } => hints.push(Hint::key(buttons::A, "get up")),
-            Mode::Dive { .. } => hints.push(Hint::key("{drop}", "just before you land: roll")),
-            Mode::Under { .. } => {}
-            Mode::Crawl { .. } => hints.push(Hint::key("<>", "crawl out")),
-            Mode::Air if seat.runner.falls_hard(&self.tuning.moves) => {
-                hints.push(Hint::key("{drop}", "just before you land: roll"));
-                hints.push(Hint::key("{sprint}", "dive"));
-            }
-            Mode::Air => {
-                hints.push(Hint::key("{sprint}", "dive, then roll"));
-                hints.push(Hint::key("{drop}", "at a bar: under it"));
-                hints.push(Hint::key(buttons::A, "hold to run on a wall"));
-            }
-            _ => {
-                hints.push(Hint::key(buttons::A, "jump, hold to run on a wall"));
-                hints.push(Hint::key("{sprint}", "sprint"));
-                let slides = seat.runner.vel.ground().length() >= self.tuning.moves.slide_speed;
-                hints.push(Hint::key("{drop}", if slides { "slide" } else { "hang from an edge" }));
-            }
-        }
-        if seat.run.is_some() {
-            hints.push(Hint::key("{use}", "again"));
-            hints.push(Hint::key("{home}", "home"));
-        } else {
-            // In a round of tag a flag is the way out of it, and no one is to press it by a hint.
-            let tag = self.tag.as_ref().is_some_and(|round| round.on() && round.plays(index));
-            // The last is the one that stays where there is little room.
-            if tag {
-                hints.extend([Hint::key("{view}", "view"), Hint::key("{phone}", "tag")]);
-            } else {
-                hints.extend([Hint::key("{phone}", "phone"), Hint::key("{view}", "view"), Hint::key("{ledges}", "show ledges")]);
-                hints.extend(flags::hints(self, seat));
-            }
-        }
-        BAR.fit(hints)
     }
 }
 
@@ -921,7 +877,7 @@ impl Game for World {
             let Some(seat) = &mut self.seats[index] else {
                 continue;
             };
-            let id = index as u32;
+            let (id, from) = (index as u32, events.len());
             seat.flash = seat.flash.saturating_sub(1);
             if let Some(Ok(kept)) = seat.own.take(input).map(|save| save.read::<Kept>()) {
                 seat.has(&kept, &others, self.tuning.welcome);
@@ -931,8 +887,12 @@ impl Game for World {
                 let speed = self.tuning.look_speed;
                 seat.heading = wrapped(seat.heading + f32::from(input.look.0) * speed);
                 seat.tilt = (seat.tilt + f32::from(input.look.1) * speed).clamp(TILT.0, TILT.1);
-                seat.shows ^= pressed.held(LEDGES) && seat.may_forbid(&self.races).is_none();
+                if pressed.held(LEDGES) && seat.may_forbid(&self.races).is_none() {
+                    seat.shows = !seat.shows;
+                    seat.practises(id, Skill::Ledges, &self.tuning.hints, events);
+                }
                 if pressed.held(VIEW) {
+                    seat.practises(id, Skill::View, &self.tuning.hints, events);
                     seat.view = if seat.view == View::Eyes { View::Behind } else { View::Eyes };
                 }
             }
@@ -940,7 +900,10 @@ impl Game for World {
                 if seat.menu.is_none() {
                     seat.flags(index, &pressed, &self.tuning.moves, &mut self.races, self.tick, events);
                 }
-                seat.chooses(index, input, &pressed, &others, events);
+                seat.chooses(index, input, &pressed, &others, &self.tuning.hints, events);
+            }
+            for skill in hints::used(&events[from..]) {
+                seat.practises(id, skill, &self.tuning.hints, events);
             }
             // One in a menu, or with the phone out, stands, and what is held as it closes is no press for a move.
             let mut want = if seat.menu.is_some() || seat.phone.is_some() { Want::default() } else { seat.want(input) };
@@ -961,9 +924,10 @@ impl Game for World {
                 seat.here = true;
                 seat.look = seat.look.apart(&others);
             }
-            let place = seat.place();
+            let (place, was) = (seat.place(), Was::of(&seat.runner));
             seat.runner.step(place, faster.as_ref().unwrap_or(&self.tuning.moves), want, &mut did);
             let went = did.clone();
+            seat.counts(id, &was, want, &went, &self.tuning.hints, events);
             let at = seat.sounds_from();
             events.extend(did.drain(..).map(|did| match did {
                 Did::Jumped => Event::Jumped { seat: id, at },
@@ -1062,7 +1026,7 @@ impl Game for World {
                 }
             }
             phone::draw(self, index, d);
-            BAR.draw(&self.hints(index, own), d);
+            BAR.draw(&self.hints(index), d);
             if own.shows && own.menu.is_none() {
                 let town = own.town();
                 marks::key(d);
@@ -1073,7 +1037,7 @@ impl Game for World {
     }
 
     fn saves(event: &Event) -> bool {
-        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. } | Event::Welcomed { .. } | Event::Opened { first: true, .. });
+        let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. } | Event::Welcomed { .. } | Event::Opened { first: true, .. } | Event::Practised { .. } | Event::HintsBack { .. });
         own || matches!(event, Event::RacePlanted { .. } | Event::GroundRuled { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
     }
 
@@ -1095,7 +1059,7 @@ impl Game for World {
         Some(self.races.summary())
     }
 
-    /// Of two devices' the newer look and radio, and what was learnt and used on either.
+    /// Of two devices' the newer look and radio, and what was learnt, used and practised on either.
     fn own_of_two(newer: &Save, older: &Save) -> Save {
         let (Ok(newer), Ok(older)) = (newer.read::<Kept>(), older.read::<Kept>()) else {
             return newer.clone();
@@ -1104,7 +1068,7 @@ impl Game for World {
         // What no one chose on a new device is not in place of what they did on the other.
         let look = if newer.dressed { newer.look } else { older.look };
         let radio = if newer.radio == KeptRadio::default() { older.radio } else { newer.radio };
-        Save::of(&Kept { look, learnt: drill::names(learnt), radio, used: newer.used.or(older.used), dressed: newer.dressed || older.dressed, met: newer.met || older.met })
+        Save::of(&Kept { look, learnt: drill::names(learnt), radio, used: newer.used.or(older.used), dressed: newer.dressed || older.dressed, met: newer.met || older.met, practice: newer.practice.or(older.practice) })
     }
 
     /// From a shared world's save or a player's own. A world was made with the tuning of its

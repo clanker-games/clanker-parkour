@@ -4,6 +4,7 @@
 
 use engine::parts::check_gpu;
 use engine::prelude::*;
+use parkour::hints::Practice;
 use parkour::home;
 use parkour::phone::Page;
 use parkour::race::Course;
@@ -32,8 +33,8 @@ fn step(world: &mut World, held: &[(usize, Input)]) -> Vec<Event> {
     let mut events = Vec::new();
     world.step_players(&inputs, &mut events);
     world.check_invariants().unwrap();
-    // Feet are left out.
-    events.retain(|event| !matches!(event, Event::Stepped { .. } | Event::Landed { .. }));
+    // Feet are left out, and what hints count.
+    events.retain(|event| !matches!(event, Event::Stepped { .. } | Event::Landed { .. } | Event::Practised { .. }));
     events
 }
 
@@ -1002,7 +1003,9 @@ fn one_who_falls_out_of_the_island_is_back_and_still_in_it() {
 
 #[test]
 fn nothing_of_it_is_kept() {
-    let world = on(3, 1);
+    let mut world = on(3, 1);
+    // But that they had the phone out to begin it, which its hint goes by.
+    assert_eq!(std::mem::take(&mut world.seats[0].as_mut().unwrap().practice), Practice { phone: 1, ..Practice::default() });
     let before = is_in(Start::Street, 3);
     assert_eq!(world.own_save(0), before.own_save(0));
     let kept = world.world_save().unwrap();

@@ -22,11 +22,11 @@ fn step(world: &mut World, first: Input, others: Input) -> Vec<Event> {
     events
 }
 
-/// Pressed by the first and let go of. The steps of feet are left out.
+/// Pressed by the first and let go of. The steps of feet and what hints count are left out.
 fn press(world: &mut World, input: Input) -> Vec<Event> {
     let mut events = step(world, input, NONE);
     events.extend(step(world, NONE, NONE));
-    events.retain(|event| !matches!(event, Event::Stepped { .. }));
+    events.retain(|event| !matches!(event, Event::Stepped { .. } | Event::Practised { .. }));
     events
 }
 

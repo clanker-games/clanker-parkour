@@ -4,6 +4,7 @@
 
 use engine::prelude::*;
 use net::{DirectRelay, PacketHub, Rollback, RollbackLink};
+use parkour::hints::Practice;
 use parkour::home::{self, Thing, Used, place};
 use parkour::look::{FIRST, Look};
 use parkour::radio::KeptRadio;
@@ -198,7 +199,7 @@ fn it_waits_for_the_phone_and_is_not_for_one_who_starts_elsewhere() {
 /// `welcome` in `tuning.toml`: never for scripts, always to see what a new player does.
 #[test]
 fn a_run_may_be_without_it_and_one_who_has_played_may_look_at_it() {
-    let kept = Kept { look: Look { top: 3, ..FIRST[1] }, learnt: vec!["drill_run".into()], radio: KeptRadio::default(), used: Used { mirror: true, computer: true }, dressed: true, met: true };
+    let kept = Kept { look: Look { top: 3, ..FIRST[1] }, learnt: vec!["drill_run".into()], radio: KeptRadio::default(), used: Used { mirror: true, computer: true }, dressed: true, met: true, practice: Practice::default() };
     for (welcome, new, old) in [(Welcome::New, true, false), (Welcome::Always, true, true), (Welcome::Never, false, false)] {
         let tuning = Tuning { welcome, ..Tuning::default() };
         let mut world = World::new(1, tuning.clone());
@@ -304,7 +305,7 @@ fn what_no_one_chose_is_not_kept_as_an_outfit() {
     }
     assert_eq!(world.seat(3).unwrap().look, FIRST[3]);
     // Of two devices, a new one's takes nothing from what was chosen on the other.
-    let chosen = Kept { look: Look { top_color: 9, ..FIRST[1] }, learnt: vec!["drill_run".into()], radio: KeptRadio { station: "funk".into(), loud: 3 }, used: Used { mirror: true, computer: true }, dressed: true, met: true };
+    let chosen = Kept { look: Look { top_color: 9, ..FIRST[1] }, learnt: vec!["drill_run".into()], radio: KeptRadio { station: "funk".into(), loud: 3 }, used: Used { mirror: true, computer: true }, dressed: true, met: true, practice: Practice::default() };
     assert_eq!(World::own_of_two(&Save::of(&kept), &Save::of(&chosen)), Save::of(&chosen));
     assert_eq!(World::own_of_two(&Save::of(&chosen), &Save::of(&kept)), Save::of(&chosen));
 }
@@ -312,7 +313,7 @@ fn what_no_one_chose_is_not_kept_as_an_outfit() {
 /// Signed in on a new device: what is kept is in the cloud, and comes in when it does.
 #[test]
 fn it_shuts_by_itself_when_it_turns_out_that_they_have_played_before() {
-    let kept = Kept { look: Look { top: 3, ..FIRST[1] }, learnt: Vec::new(), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true };
+    let kept = Kept { look: Look { top: 3, ..FIRST[1] }, learnt: Vec::new(), radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true, practice: Practice::default() };
     let brings = |world: &mut World| {
         for part in own_parts(&Save::of(&kept)) {
             holds(world, Input { own: Some(part), ..Input::NONE }, 1);
@@ -336,7 +337,7 @@ fn it_shuts_by_itself_when_it_turns_out_that_they_have_played_before() {
 fn in_a_match_it_opens_for_those_who_are_new_alone_and_holds_up_no_one() {
     const END: u64 = 240;
     let hub = PacketHub::new(SEATS as u32, 23, (2, 6), 100);
-    let old = |seat: u32| Save::of(&Kept { look: Look { top_color: 8 + seat as u8, ..FIRST[2] }, learnt: vec!["drill_run".into()], radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true });
+    let old = |seat: u32| Save::of(&Kept { look: Look { top_color: 8 + seat as u8, ..FIRST[2] }, learnt: vec!["drill_run".into()], radio: KeptRadio::default(), used: Used::default(), dressed: true, met: true, practice: Practice::default() });
     let mut friends: Vec<_> = (0..4)
         .map(|seat| {
             let mut relay = DirectRelay::new(SEATS as u32, seat, 7, hub.packets(seat));

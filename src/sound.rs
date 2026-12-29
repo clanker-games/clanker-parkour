@@ -139,7 +139,8 @@ pub fn of(event: &Event, seat: u32) -> Option<&'static str> {
         Event::PhoneOut { seat: whose } => own(whose, "phone_out"),
         Event::PhoneAway { seat: whose } => own(whose, "phone_away"),
         Event::Dialed { seat: whose, .. } => own(whose, "dial"),
-        Event::Tuned { .. } | Event::Welcomed { .. } => None,
+        Event::Tuned { .. } | Event::Welcomed { .. } | Event::Practised { .. } => None,
+        Event::HintsBack { seat: whose } => own(whose, "passed"),
         Event::FlagPlanted { .. } => Some("flag"),
         // A race to try, and a best time that is beaten, are for all.
         Event::RacePlanted { .. } => Some("race"),
