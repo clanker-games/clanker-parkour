@@ -26,6 +26,9 @@ const HIGH: f32 = 32.0;
 /// How wide the edge of the picture is that says so.
 const EDGE: f32 = 4.0;
 
+/// What is said of a round that began in the tag house.
+const INDOORS: &str = "This round stays in the tag house";
+
 /// A name in the middle of a line.
 fn small(name: &str) -> String {
     if name == "You" { "you".into() } else { name.into() }
@@ -86,6 +89,15 @@ fn edge(d: &mut DrawList, alpha: f32) {
     }
 }
 
+/// How far off `at` is from `own`, and how many floors in a round in the tag house.
+fn far(round: &Round, own: Vec3, at: Vec3) -> String {
+    let away = (at - own).length() / 8.0;
+    match round.floors(own, at) {
+        0 => format!("{away:.0}m away"),
+        floors => format!("{} floor{} {}", floors.abs(), if floors.abs() == 1 { "" } else { "s" }, if floors > 0 { "up" } else { "down" }),
+    }
+}
+
 /// What is told of a round over the picture of one who is in it.
 pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
     let Some(own) = world.seat(index).filter(|own| own.run.is_none() && own.racing.is_none()) else {
@@ -111,7 +123,11 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
             () if it => ("GO!".to_string(), format!("A touch counts in {}", count(FREE))),
             () => (count(FREE), format!("{who} is it. Get away!")),
         };
-        card(d, Some((&large, if it { HOT } else { GOLD })), &[(line, HUD_INK)]);
+        let mut lines = vec![(line, HUD_INK)];
+        if round.inside {
+            lines.push((INDOORS.to_string(), GREEN));
+        }
+        card(d, Some((&large, if it { HOT } else { GOLD })), &lines);
         if let Some((_, _, at)) = round.sought(index, &world.seats).filter(|_| !it) {
             pointer(d, own, camera, (at, HIGH), HOT, Cloth::Plain, UNDER_TOLD);
         }
@@ -120,19 +136,22 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
     let Some((other, off, at)) = round.sought(index, &world.seats) else {
         return;
     };
-    let away = off / 8.0;
+    let away = far(round, own.runner.pos, at);
+    // Whoever was put back in at a door is told why, before all else.
+    let mut lines: Vec<(String, Color)> = if round.back(index) > 0 { vec![(INDOORS.to_string(), GREEN)] } else { Vec::new() };
     if it {
         let name = called(other.who, other.top, own.who);
         // Why a touch is none for a moment.
         let said = match () {
             () if round.waits > 0 => format!("a touch counts in {}", seconds(round.waits)),
             () if other.safe > 0 => format!("{name} is safe for {}", seconds(other.safe)),
-            () => format!("{name} is {away:.0}m away"),
+            () => format!("{name} is {away}"),
         };
-        card(d, Some(("YOU ARE IT", HOT)), &[(format!("{} left, {said}", left(round.left())), HUD_INK)]);
+        lines.push((format!("{} left, {said}", left(round.left())), HUD_INK));
+        card(d, Some(("YOU ARE IT", HOT)), &lines);
     } else {
         let safe = round.safe(index);
-        let near = off < NEAR && safe == 0;
+        let near = off < NEAR && safe == 0 && round.floors(own.runner.pos, at) == 0;
         if near {
             // Quicker and brighter the nearer they are.
             let close = 1.0 - off / NEAR;
@@ -142,10 +161,11 @@ pub fn told(world: &World, index: usize, camera: &Camera3, d: &mut DrawList) {
         let time = left(round.left());
         let line = match () {
             () if safe > 0 => (format!("{who} is it, you are safe for {}", seconds(safe)), GREEN),
-            () if near => (format!("{who} is it, only {away:.0}m away!"), HOT),
-            () => (format!("{who} is it, {away:.0}m away"), HUD_INK),
+            () if near => (format!("{who} is it, only {away}!"), HOT),
+            () => (format!("{who} is it, {away}"), HUD_INK),
         };
-        card(d, Some((&time, HUD_INK)), &[line]);
+        lines.push(line);
+        card(d, Some((&time, HUD_INK)), &lines);
     }
     pointer(d, own, camera, (at, HIGH), if it { color(Some(other.top)) } else { HOT }, Cloth::Plain, UNDER_TOLD);
 }

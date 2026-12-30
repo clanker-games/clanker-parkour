@@ -9,7 +9,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use areas::{Area, underground};
+use areas::{Area, taghouse, underground};
 use camera::Eye;
 use drill::{Run as Drill, place_of, town_of};
 use gait::Gait;
@@ -144,11 +144,12 @@ pub enum Start {
     Canyon,
     Garage,
     Underground,
+    Taghouse,
 }
 
 impl Start {
     /// Every start, by its name in `tuning.toml`.
-    pub const ALL: [(&'static str, Start); 18] = [
+    pub const ALL: [(&'static str, Start); 19] = [
         ("home", Start::Home),
         ("street", Start::Street),
         ("wall", Start::Wall),
@@ -167,6 +168,7 @@ impl Start {
         ("canyon", Start::Canyon),
         ("garage", Start::Garage),
         ("underground", Start::Underground),
+        ("taghouse", Start::Taghouse),
     ];
 
     /// The area it is in, or none for the street's.
@@ -185,6 +187,7 @@ impl Start {
             Start::Canyon => Area::Canyon,
             Start::Garage => Area::Garage,
             Start::Underground => Area::Underground,
+            Start::Taghouse => Area::Taghouse,
         })
     }
 
@@ -698,6 +701,7 @@ impl World {
                 if deep < 1.0 {
                     dress::draw_far(d, self.tick);
                     home::draw(d, camera.from, self.tick);
+                    taghouse::draw(d, camera.from);
                 }
                 underground::draw(d, camera.from, (camera.at - camera.from).ground().normalized());
                 flags::draw(d, self, index, camera.from);

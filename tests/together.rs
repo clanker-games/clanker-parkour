@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use engine::prelude::*;
 use net::{DirectRelay, Message, PacketHub, Relay, Rollback, RollbackLink};
-use parkour::areas::By;
+use parkour::areas::{By, taghouse};
 use parkour::hints::Practice;
 use parkour::home::{Thing, Used};
 use parkour::look::{FIRST, Look};
@@ -238,15 +238,18 @@ fn four_friends_slide_roll_and_tumble_on_one_world() {
     for (k, (_, start)) in Start::ALL.into_iter().enumerate() {
         let mut world = World::new(1, Tuning { start, ..Tuning::default() });
         world.step_players(&[Input::NONE; SEATS], &mut Vec::new());
+        // In the tag house there is a floor overhead: they fall on its roof.
+        let roof = if start == Start::Taghouse { taghouse::ROOF } else { 0.0 };
         for (index, seat) in world.seats.iter_mut().enumerate() {
             let seat = seat.as_mut().expect("all are in");
-            seat.runner.pos.z += [70.0, 95.0, 120.0, 160.0][(index + k) % 4];
+            seat.runner.pos.z += roof + [70.0, 95.0, 120.0, 160.0][(index + k) % 4];
             seat.heading += 1.1 * k as f32;
         }
         for press in [20, 44, 52, 60, 66] {
             let (_, state, seen) = one_world(world.clone(), (tumbles, press), 4, 300, 20);
             let sent = serde_json::to_string(&state).unwrap().len();
-            assert!(sent < 12_900, "the state is {sent} bytes");
+            // Eight limp at once, as on the tag house's roof, is the most of all this.
+            assert!(sent < 13_400, "the state is {sent} bytes");
             all.slides += seen.slides;
             all.rolls += seen.rolls;
             all.falls += seen.falls;

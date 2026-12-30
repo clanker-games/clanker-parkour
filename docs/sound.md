@@ -15,6 +15,8 @@ The owner asked for sound in the game, and for a phone, opened with I, that play
 - **A round of tag** has eight sounds, all bars and bells: `tag_begins`, `tag_on`, `tag_you`, `tag_passed`, `tag`, `tag_joined`, `tag_left` and `tag_over`. Those in the round hear them wherever they are, and no one else does. No one has heard them yet.
 - A training place is far over the town for the ear, `APART`, since all of them are about the same spot: a friend who is at another is not heard.
 
+- **In the tag house** the sea is not heard, but by its doors, nor any bird.
+
 ## The phone
 
 `src/phone.rs`. The action `phone`, I or a gamepad's LT, anywhere, a training place too.

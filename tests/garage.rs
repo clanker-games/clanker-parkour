@@ -278,9 +278,9 @@ fn it_is_gone_round_by_keys_too() {
 
 #[test]
 fn its_land_joins_the_island_with_no_water_between() {
-    let [isle, north] = LANDS;
-    for k in 1..40 {
-        let x = north.x + north.w * k as f32 / 40.0;
+    let [isle, north, west] = LANDS;
+    for k in 1..80 {
+        let x = west.x + (west.w + north.w) * k as f32 / 80.0;
         for y in [isle.y - 30.0, isle.y - 0.5, isle.y, isle.y + 0.5, isle.y + 20.0] {
             let at = vec2(x, y);
             assert!(!wet(at), "water at {at:?}");
@@ -289,7 +289,7 @@ fn its_land_joins_the_island_with_no_water_between() {
             assert!(stairs || town().solids.floor(at.at_height(2.0), 2.5).is_some(), "a gap at {at:?}");
         }
     }
-    assert!(wet(vec2(north.x - 5.0, -700.0)) && wet(vec2(200.0, north.y - 5.0)) && wet(vec2(north.x + north.w + 5.0, -700.0)));
+    assert!(wet(vec2(west.x - 5.0, -700.0)) && wet(vec2(200.0, north.y - 5.0)) && wet(vec2(north.x + north.w + 5.0, -700.0)));
     // No water is drawn over land but in the canal, which is dug, and no foam where the two meet.
     for part in town().parts.iter().filter(|part| part.tag.0 == "water" && part.at.z > underground::DEEP) {
         let parkour::town::Form::Block { size } = part.form else { continue };

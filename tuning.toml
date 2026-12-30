@@ -2,8 +2,8 @@ bg_color = "#cfe0ea"     # the horizon, which far things fade into
 
 start = "home"           # where runners start: home, or street, wall (before a facade),
                          # roof, tower or bridge, or an area: hill, medina, roofs,
-                         # site, harbor, concrete, park, cliffs, wood, canyon
-                         # garage or underground
+                         # site, harbor, concrete, park, cliffs, wood, canyon,
+                         # garage, taghouse or underground
 welcome = "new"          # who finds the training computer open as they come in at home: new,
                          # whoever has nothing kept from before, always, everyone each time,
                          # to see what a new player does, or never, as for a script

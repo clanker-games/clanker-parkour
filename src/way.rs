@@ -322,6 +322,16 @@ impl Net {
         Some(turns)
     }
 
+    /// The spots at places that `there` says yes to, by their numbers, and where they are.
+    pub fn spots(&self, there: impl Fn(Vec3) -> bool) -> Vec<(u32, Vec3)> {
+        self.spots.iter().zip(0..).map(|(spot, number)| (number, spot.at)).filter(|(_, at)| there(*at)).collect()
+    }
+
+    /// Where one gets to from a spot, how, and what it costs in units of level ground.
+    pub fn next(&self, number: u32) -> impl Iterator<Item = (u32, By, f32)> {
+        self.from(number).map(|(to, cost, by)| (to, by, cost as f32 / 8.0))
+    }
+
     /// How many spots and links beside those on foot there are.
     pub fn size(&self) -> (usize, usize) {
         (self.spots.len(), self.others.len())

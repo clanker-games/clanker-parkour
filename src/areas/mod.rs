@@ -50,24 +50,26 @@ mod park;
 mod roofs;
 mod site;
 mod street;
+pub mod taghouse;
 pub mod underground;
 mod wood;
 
-/// Where the land ends, and the sea begins: the island, and the garage's land on its north
-/// side, which joins it with no water between.
-pub const LANDS: [Rect; 2] = [Rect::new(-820.0, -580.0, 1640.0, 1160.0), Rect::new(0.0, -960.0, 400.0, 380.0)];
+/// Where the land ends, and the sea begins: the island, the garage's land on its north side, and
+/// the tag house's beside that, which join with no water between.
+pub const LANDS: [Rect; 3] = [Rect::new(-820.0, -580.0, 1640.0, 1160.0), Rect::new(0.0, -960.0, 400.0, 380.0), Rect::new(-400.0, -960.0, 400.0, 380.0)];
 /// The bed of the sea and the river, as deep as one wades, and their surface.
 pub const BED: f32 = -16.0;
 pub const WATER: f32 = -9.0;
 
-/// What is dug out of the land for the sea and the river to fill.
+/// What is dug out of the land for the sea and the river to fill. The pool of the tag house is
+/// neither.
 pub fn dug() -> impl Iterator<Item = Rect> {
     canyon::RIVER.into_iter().chain(cliffs::COAST).chain(harbor::BASIN).chain([narrows::CANAL])
 }
 
 /// Whether there is water at `at`, seen from above.
 pub fn wet(at: Vec2) -> bool {
-    !LANDS.iter().any(|land| land.contains(at)) || dug().any(|rect| rect.contains(at))
+    !LANDS.iter().any(|land| land.contains(at)) || dug().any(|rect| rect.contains(at)) || taghouse::POOL.contains(at)
 }
 
 /// How far over the land what one steps on without a jump is the ground still: a road, a kerb.
@@ -276,6 +278,9 @@ pub enum Area {
     Garage,
     /// The street in the middle, whose houses are the town's own: `src/town.rs`.
     Street,
+    /// The house to play tag in, beside the garage. It is not one of [`Area::ALL`], as it has no
+    /// race and no line of each kind.
+    Taghouse,
     /// Under all of them.
     Underground,
 }
@@ -303,6 +308,7 @@ impl Area {
             Area::Canyon => vec2(-600.0, -370.0),
             Area::Garage => vec2(195.0, -770.0),
             Area::Street => Vec2::ZERO,
+            Area::Taghouse => taghouse::MIDDLE,
             Area::Underground => underground::HALL.ground(),
         }
     }
@@ -322,6 +328,7 @@ impl Area {
             Area::Canyon => (vec2(20.0, 165.0), vec2(-30.0, -80.0)),
             Area::Garage => (vec2(-47.0, 160.0), vec2(-47.0, 0.0)),
             Area::Street => (vec2(-300.0, 0.0), vec2(0.0, 0.0)),
+            Area::Taghouse => (vec2(-64.0, 78.0), vec2(-64.0, 0.0)),
             Area::Underground => (vec2(-20.0, 0.0), vec2(-100.0, 0.0)),
         }
     }
@@ -346,6 +353,7 @@ impl Area {
             Area::Canyon => "canyon",
             Area::Garage => "garage",
             Area::Street => "street",
+            Area::Taghouse => "taghouse",
             Area::Underground => "underground",
         }
     }
@@ -357,7 +365,7 @@ impl Area {
 
     /// The area `at` is in, seen from above.
     pub fn of(at: Vec2) -> Option<Area> {
-        Area::ALL.into_iter().find(|area| {
+        Area::ALL.into_iter().chain([Area::Taghouse]).find(|area| {
             let off = at - area.at();
             off.x.abs() < 200.0 && off.y.abs() < 190.0
         })
@@ -612,7 +620,7 @@ fn slab(parts: &mut Vec<Part>, rect: Rect, low: f32, high: f32, paint: Color, ta
 /// The land under it all, with what is dug out of it, and the sea round it.
 fn land(parts: &mut Vec<Part>) {
     let round = |land: Rect, by: f32| Rect::new(land.x - by, land.y - by, land.w + by * 2.0, land.h + by * 2.0);
-    let [isle, north] = LANDS;
+    let [isle, north, west] = LANDS;
     let mouths = underground::mouths().map(|mouth| mouth.open);
     // The sand is dug a little wider than what is on it, so that no two sides are in one plane.
     let dug_in_sand = mouths.map(|mouth| round(mouth, 0.5));
@@ -622,6 +630,7 @@ fn land(parts: &mut Vec<Part>) {
     // The water is drawn on to where the haze hides it, past where there is a bed.
     let mut wet = without(round(isle, 1200.0), &LANDS);
     wet.extend(without(round(north, 1200.0), &[round(isle, 1200.0)]));
+    wet.extend(without(round(west, 1200.0), &[round(isle, 1200.0), round(north, 1200.0)]));
     let mut holes = Vec::new();
     for hole in dug().filter(|hole| *hole != narrows::CANAL) {
         // One that is over another already dug is dug once.
@@ -673,6 +682,11 @@ fn land(parts: &mut Vec<Part>) {
     for piece in without(round(north, 260.0), &holes) {
         slab(parts, piece, BED - 8.0, BED, paint::SAND, "ground");
     }
+    // No deeper than the land: what is lower counts as a part of the tunnels, `src/older.rs`, and
+    // every time on Freight line would be of an older game.
+    for piece in without(round(west, 260.0), &[round(isle, 260.0), round(north, 260.0)]) {
+        slab(parts, piece, BED - 4.0, BED, paint::SAND, "ground");
+    }
     for piece in without(Rect::new(north.x, north.y, narrows::CANAL.x - north.x, north.h), &mouths) {
         slab(parts, piece, BED - 4.0, 0.0, paint::PAVING, "ground");
     }
@@ -682,7 +696,7 @@ fn land(parts: &mut Vec<Part>) {
 pub fn build(parts: &mut Vec<Part>) -> Named {
     land(parts);
     let mut named = Named::default();
-    for area in Area::ALL.into_iter().chain([Area::Street]) {
+    for area in Area::ALL.into_iter().chain([Area::Street, Area::Taghouse]) {
         let mut b = Build { parts, named: &mut named, area, at: area.at().at_height(0.0), turn: 0.0 };
         match area {
             Area::Hill => hill::build(&mut b),
@@ -699,6 +713,7 @@ pub fn build(parts: &mut Vec<Part>) -> Named {
                 garage::build(&mut b);
                 narrows::build(&mut b);
             }
+            Area::Taghouse => taghouse::build(&mut b),
             Area::Street | Area::Underground => street::build(&mut b),
         }
     }

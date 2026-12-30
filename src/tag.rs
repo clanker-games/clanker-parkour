@@ -9,6 +9,7 @@
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::areas::taghouse;
 use crate::look::Row;
 use crate::runner::{Mode, Moves, RUNNER, Runner};
 use crate::town::town;
@@ -49,6 +50,12 @@ const ROUND: usize = 12;
 /// looked for.
 const LEVEL: f32 = 6.0;
 const DOWN: f32 = 500.0;
+/// In a round that stays in the tag house, who is out of it and no higher than this is put back
+/// in at a door. Off the roof one falls first.
+const OUT: f32 = 24.0;
+/// How far a floor over or under one counts there for who is nearest, in units: about the way up
+/// a flight of stairs and to it.
+const A_FLOOR: f32 = 160.0;
 
 /// One who is in a round, or was.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -65,6 +72,9 @@ pub struct Player {
     pub safe: u32,
     /// Whether they went out as the one who is it, which they are again if they come back.
     pub owes: bool,
+    /// Steps they are still told for that they were put back into the house.
+    #[serde(default)]
+    pub back: u32,
 }
 
 /// What is told of a round.
@@ -106,6 +116,9 @@ pub struct Round {
     pub news: Vec<News>,
     /// Steps since it was over.
     pub over: Option<u32>,
+    /// Whether it began in the tag house, and stays in there.
+    #[serde(default)]
+    pub inside: bool,
 }
 
 /// What one may do about tag on the phone. A start has the place of its length in [`MINUTES`].
@@ -212,13 +225,27 @@ impl Round {
     /// one who is it to all others: who that is, how far off they are and where.
     pub fn sought(&self, seat: usize, seats: &[Option<Seat>]) -> Option<(&Player, f32, Vec3)> {
         let own = seats.get(seat)?.as_ref()?.runner.pos;
+        // Who is right overhead is not near.
+        let way = |at: Vec3| if self.inside { (at - own).ground().length() + A_FLOOR * self.floors(own, at).unsigned_abs() as f32 } else { (at - own).length() };
         let others = self.playing().filter(|player| usize::from(player.seat) != seat && (self.is_it(seat) || player.seat == self.it));
         let far = others.filter_map(|player| {
             let at = seats.get(usize::from(player.seat))?.as_ref()?.runner.pos;
-            Some((player, (at - own).length(), at))
+            Some((player, way(at), at))
         });
         let safe = |player: &Player| self.is_it(seat) && player.safe > 0;
-        far.min_by(|one, other| safe(one.0).cmp(&safe(other.0)).then(one.1.total_cmp(&other.1)))
+        let (player, _, at) = far.min_by(|one, other| safe(one.0).cmp(&safe(other.0)).then(one.1.total_cmp(&other.1)))?;
+        Some((player, (at - own).length(), at))
+    }
+
+    /// How many floors `at` is over `own` in a round in the house, less than none for under it, and
+    /// none in any other round.
+    pub fn floors(&self, own: Vec3, at: Vec3) -> i32 {
+        if self.inside { taghouse::floor_of(at.z) as i32 - taghouse::floor_of(own.z) as i32 } else { 0 }
+    }
+
+    /// The steps the player of a seat is still told for that they were put back into the house.
+    pub fn back(&self, seat: usize) -> u32 {
+        self.playing().find(|player| usize::from(player.seat) == seat).map_or(0, |player| player.back)
     }
 
     /// The way from one who is in it to who they seek, or flee, seen from above.
@@ -287,7 +314,7 @@ impl Round {
         self.players.retain(|player| player.seat != seat && player.who != who);
         let at = self.players.iter().take_while(|player| player.seat < seat).count();
         let safe = if had.is_none() { SAFE } else { 0 };
-        self.players.insert(at, Player { seat, who, top, steps: steps.max(usual), plays: true, safe, owes: false });
+        self.players.insert(at, Player { seat, who, top, steps: steps.max(usual), plays: true, safe, owes: false, back: 0 });
         if owes {
             self.passes(seat);
         }
@@ -302,7 +329,7 @@ impl Round {
         if self.over.is_some_and(|over| over > SHOWN) || self.players.iter().any(|player| player.steps > self.since) {
             return Err(format!("a round of tag has gone on for too long: {self:?}"));
         }
-        if self.waits > WAITS || self.players.iter().any(|player| player.safe > SAFE || player.plays && player.owes) {
+        if self.waits > WAITS || self.players.iter().any(|player| player.safe > SAFE || player.back > TOLD || player.plays && player.owes) {
             return Err(format!("a round of tag with one who waits, or is safe, for too long: {self:?}"));
         }
         if !self.on() {
@@ -369,14 +396,17 @@ fn spots(from: Vec3) -> impl Iterator<Item = Vec3> {
 
 /// Where a round begins, for the one who starts it from where their runner is, the first, and
 /// `others` more: each on ground with room to stand and clear of the rest, and the way they
-/// face, which is outward for all but the first.
+/// face, which is outward for all but the first. In the tag house all of them are in it.
 pub fn places(from: &Runner, heading: f32, others: usize) -> Vec<(Vec3, f32)> {
+    let house = taghouse::inside(from.pos);
+    let there = |at: &Vec3| taghouse::inside(*at) == house;
     let own = from.mode == Mode::Ground && stands(from.pos);
-    let first = if own { Some(from.pos) } else { spots(from.pos).next() };
+    let first = if own { Some(from.pos) } else { spots(from.pos).find(there) };
     // Out at sea there is no ground: the street has some.
-    let first = first.unwrap_or_else(|| Start::Street.slot(0).0);
+    let other = if house { Start::Taghouse } else { Start::Street };
+    let first = first.unwrap_or_else(|| other.slot(0).0);
     let mut places = vec![(first, heading)];
-    for at in spots(first) {
+    for at in spots(first).filter(there) {
         if places.len() > others {
             break;
         }
@@ -385,7 +415,7 @@ pub fn places(from: &Runner, heading: f32, others: usize) -> Vec<(Vec3, f32)> {
         }
     }
     for seat in places.len()..=others {
-        places.push(Start::Street.slot(seat));
+        places.push(other.slot(seat));
     }
     places
 }
@@ -447,12 +477,12 @@ impl World {
             own.frees_up(seat, events);
             own.put(at, heading);
             own.flash = FLASH;
-            players.push(Player { seat: seat as u8, who: own.who, top: own.look.get(Row::TopColor) as u8, steps: 0, plays: true, safe: 0, owes: false });
+            players.push(Player { seat: seat as u8, who: own.who, top: own.look.get(Row::TopColor) as u8, steps: 0, plays: true, safe: 0, owes: false, back: 0 });
         }
         let it = seats[self.rng.index(seats.len())];
         let at = self.seat(it).map_or(first.0, |own| own.runner.pos);
         let minutes = MINUTES[long as usize % MINUTES.len()];
-        let mut round = Round { minutes, since: 0, it: it as u8, at, by: Some(starter as u8), players, waits: 0, hunts: 0, news: Vec::new(), over: None };
+        let mut round = Round { minutes, since: 0, it: it as u8, at, by: Some(starter as u8), players, waits: 0, hunts: 0, news: Vec::new(), over: None, inside: taghouse::inside(first.0) };
         round.tells(What::Began, round.whose(starter as u8), Some(round.whose(it as u8)), self.tick);
         events.push(Event::TagBegan { seat: starter as u32, it: it as u32, players: round.bits() });
         self.tag = Some(round);
@@ -523,6 +553,27 @@ impl World {
         }
     }
 
+    /// Puts who plays in the tag house and has got out of it, or joined from elsewhere, back in at
+    /// the nearest door, where whoever is after them is.
+    fn keeps_in(&mut self) {
+        let Some(round) = self.tag.as_mut().filter(|round| round.on() && round.inside) else {
+            return;
+        };
+        for player in round.players.iter_mut().filter(|player| player.plays) {
+            player.back = player.back.saturating_sub(1);
+            let Some(own) = &mut self.seats[usize::from(player.seat)] else { continue };
+            let at = own.runner.pos;
+            if taghouse::inside(at) || at.z > OUT {
+                continue;
+            }
+            let [one, other] = taghouse::doors();
+            let (door, heading) = if (one.0 - at).length() <= (other.0 - at).length() { one } else { other };
+            own.put(door, heading);
+            own.flash = FLASH;
+            player.back = TOLD;
+        }
+    }
+
     /// A step of the round, after every runner's own: what was asked for on the phones, who is
     /// no more in it, `home` among them, the time, and who is touched.
     pub(crate) fn tags(&mut self, asked: &[(usize, Ask)], home: &[usize], events: &mut Vec<Event>) {
@@ -537,6 +588,7 @@ impl World {
         for (index, ask) in asked {
             self.asked(*index, *ask, events);
         }
+        self.keeps_in();
         let tick = self.tick;
         let seats = &self.seats;
         let Some(round) = &mut self.tag else {

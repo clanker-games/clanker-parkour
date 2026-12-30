@@ -254,7 +254,8 @@ fn under(at: Vec3) -> bool {
 }
 
 /// The light over an eye `deep` down, from the sun on the island to none of it here, where there
-/// is only as much as one needs to see where feet go, and the lamps do the rest.
+/// is only as much as one needs to see where feet go, and the lamps do the rest. In the tag house
+/// it is the light of a room with windows all round.
 pub fn light(d: &mut DrawList, camera: &Camera3, horizon: Color, deep: f32) {
     let mix = |a: Color, b: Color| {
         let one = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * deep).round() as u8;
@@ -264,6 +265,9 @@ pub fn light(d: &mut DrawList, camera: &Camera3, horizon: Color, deep: f32) {
     let far = mix(horizon, dark);
     let toward = crate::LIGHT + (vec3(0.25, 0.3, 1.1) - crate::LIGHT) * deep;
     let (lit, shade) = (mix(crate::TINT.0, Color::rgba(30, 34, 70, 150)), mix(crate::TINT.1, Color::rgba(30, 32, 70, 128)));
+    let house = taghouse::within_it(camera.from);
+    let toward = toward + (vec3(-0.35, 0.5, 1.15) - toward) * house;
+    let shade = taghouse::shade(shade, house);
     let haze = (crate::HAZE.0 + (160.0 - crate::HAZE.0) * deep, crate::HAZE.1 + (820.0 - crate::HAZE.1) * deep);
     d.clear(far);
     d.scene(*camera)
@@ -272,7 +276,8 @@ pub fn light(d: &mut DrawList, camera: &Camera3, horizon: Color, deep: f32) {
         .tint(lit, shade)
         .haze(far, haze.0, haze.1)
         .sky(mix(Color::hex(0x6f_a8_dc), dark), far)
-        .shadows(crate::SHADOW_REACH);
+        .shadows(crate::SHADOW_REACH)
+        .shadow_steps(if house > 0.5 { 1 } else { 2 });
 }
 
 /// What is seen from an eye: whether of the island, and whether of what is under it.

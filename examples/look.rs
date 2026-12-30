@@ -7,7 +7,7 @@
 
 use engine::prelude::*;
 use engine::{assets::Assets, rasterize_at};
-use parkour::areas::{Area, underground};
+use parkour::areas::{Area, taghouse, underground};
 use parkour::gait::Gait;
 use parkour::town::town;
 use parkour::runner::Runner;
@@ -36,12 +36,13 @@ fn main() {
     let far = (from - at).length() > 600.0;
     let horizon = Color::hex(0xcf_e0_ea);
     let mut d = DrawList::new();
-    if from.z < -20.0 {
-        // Down in the underground, by its own light.
+    if from.z < -20.0 || taghouse::within_it(from) > 0.0 {
+        // Down in the underground or in the tag house, by its own light.
         let camera = Camera3::look(from, at).angle(angle);
         underground::light(&mut d, &camera, horizon, underground::depth(from));
         town().draw(&mut d, from, 0);
         underground::draw(&mut d, from, (at - from).ground().normalized());
+        taghouse::draw(&mut d, from);
         d.end_scene();
         return save(&d, name);
     }

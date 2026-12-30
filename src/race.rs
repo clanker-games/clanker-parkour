@@ -326,6 +326,7 @@ fn called(at: Vec3) -> &'static str {
         Some(Area::Wood) => "Wood",
         Some(Area::Canyon) => "Canyon",
         Some(Area::Garage) => "Garage",
+        Some(Area::Taghouse) => "Tag house",
         Some(Area::Underground) => "Underground",
         Some(Area::Street) | None => "Street",
     }

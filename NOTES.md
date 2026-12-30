@@ -11,6 +11,7 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- The tag house: a big brick building west of the round garage, made for tag indoors. Four tall floors, each its own map: the baths round a pool, the stores with racks to run along, the rooms full of doors and windows, and the garden of hedges and bars. Stairs and climbs join them, and you can leap down the middle into the pool, from the roof too. Start a round in there and it stays in there, on the floor you stand on to begin with, and the pointer says how many floors up or down the others are.
 - Going under a bar is a little more forgiving. Press drop along with the jump, hold it from far off, or press it a moment late when you are already up against the wall, and you still go under feet first.
 
 ## Interface

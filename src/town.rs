@@ -14,7 +14,7 @@ use engine::prelude::*;
 
 use crate::World;
 use crate::dress;
-use crate::areas::{self, Area, Flow, Line, Mark, Named, Trick, underground};
+use crate::areas::{self, Area, Flow, Line, Mark, Named, Trick, taghouse, underground};
 use crate::geom::Solids;
 use crate::ledge::Ledges;
 use crate::runner::{Place, RUNNER};
@@ -465,8 +465,9 @@ impl Town {
     /// hides whole and what is too small for how far it is are left out.
     pub fn draw(&self, d: &mut DrawList, eye: Vec3, tick: u32) {
         let (island, below) = underground::seen_from(eye);
+        let by_the_house = taghouse::seen_from(eye);
         for look in &self.looks {
-            if if look.deep { !below(look.middle, look.round) } else { !island } {
+            if if look.deep { !below(look.middle, look.round) } else { !island || !by_the_house(look.house, look.middle, look.round) } {
                 continue;
             }
             let part = self.parts.get(look.part).unwrap_or_else(|| &self.dress[look.part - self.parts.len()]);
@@ -511,8 +512,9 @@ struct Look {
     /// Its surface.
     face: Option<&'static str>,
     casts: bool,
-    /// Whether it is of the underground.
+    /// Whether it is of the underground, and whether in the tag house.
     deep: bool,
+    house: taghouse::Side,
     /// How near its trunk an eye is among its leaves, 0 for what has none.
     hollow: f32,
 }
@@ -535,7 +537,7 @@ fn looks(parts: &[Part], dress: &[Part]) -> Vec<Look> {
                 Form::Solid { name: "cypress" } => 6.0 * part.scale,
                 _ => 0.0,
             };
-            Look { hollow, part: index, middle, round, far: SEEN.min(round * small), face: face_of(part), casts, deep }
+            Look { hollow, part: index, middle, round, far: SEEN.min(round * small), face: face_of(part), casts, deep, house: taghouse::side(part) }
         })
         .collect();
     let of = |look: &Look| parts.get(look.part).unwrap_or_else(|| &dress[look.part - parts.len()]);

@@ -14,6 +14,10 @@ pub struct Mind {
     at: Option<(Dot, Dot)>,
     on: u32,
     laid: u32,
+    /// Where they last got on from, how long ago, and the dot they go to by itself when that is
+    /// long: one who cut a corner stands beside a stair and not on it.
+    still: (Vec3, u32),
+    back: Option<Vec3>,
     /// How often dots were laid anew.
     pub again: u32,
 }
@@ -42,9 +46,16 @@ impl Mind {
             }
         }
         self.on += 1;
+        let far = (runner.pos - self.still.0).length() > 4.0;
+        self.still = if far || self.at.is_some() { (runner.pos, 0) } else { (self.still.0, self.still.1 + 1) };
+        if self.still.1 == 60 {
+            self.back = Some(dots[own].at);
+        }
+        self.back = self.back.filter(|back| self.still.1 < 120 && (*back - runner.pos).ground().length() > 3.0);
         let sees = |to: Vec3| walks(&seat.town().solids, runner.pos, to, &RUNNER.body).is_some();
         let mut want = match self.at {
             Some((from, to)) => toward(seat.town(), runner, from.at, turn(to), self.on),
+            None if self.back.is_some() => toward(seat.town(), runner, runner.pos, Turn { at: self.back.expect("a dot"), by: By::Walk }, self.on),
             None => {
                 // At the next dot, or the one after it where that is on foot too, or the flag.
                 let ahead = [own + 2, own + 1, own].into_iter().find(|k| *k < dots.len() && (own + 1..=*k).all(|k| dots[k].by == By::Walk) && (*k < own + 2 || sees(dots[*k].at))).unwrap_or(own);

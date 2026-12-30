@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 use engine::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::areas::{LANDS, WATER, dug, garage, underground, wet};
+use crate::areas::{LANDS, WATER, dug, garage, taghouse, underground, wet};
 use crate::runner::Mode;
 use crate::town::{Form, Part, paint};
 use crate::{Event, Seat, World, dress};
@@ -288,10 +288,14 @@ impl World {
         // Far down under the street one hears nothing of the island, and there alone what is there.
         if own.drill().is_none() {
             if own.head().z > underground::DEEP {
-                if let Some(at) = sea(own.head()) {
-                    voices.play("sea").place(at.into());
+                // Nor does the day come far into the tag house.
+                let out = 1.0 - taghouse::within_it(own.head());
+                if let Some(at) = sea(own.head()).filter(|_| out > 0.0) {
+                    voices.play("sea").place(at.into()).level(out);
                 }
-                self.birds(voices);
+                if out > 0.5 {
+                    self.birds(voices);
+                }
             } else {
                 self.deep(own.head(), voices);
             }

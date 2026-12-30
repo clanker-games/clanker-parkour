@@ -936,6 +936,7 @@ impl Set<'_> {
     /// Bays and arrows along the deck, lights under it, and what grows in the garden and outside.
     fn garage(&mut self) {
         self.shore(LANDS[1], 1.0);
+        self.shore(LANDS[2], 1.0);
         let middle = (Area::Garage.at() + garage::MIDDLE).at_height(0.0);
         for turn in 0..GARAGE.turns {
             self.put("paint_bays", middle + vec3(0.0, 0.0, GARAGE.rise * turn as f32), 0.0, 1.0);
@@ -1031,13 +1032,14 @@ pub fn draw_far(d: &mut DrawList, tick: u32) {
         d.solid(if k % 2 == 0 { "islet_a" } else { "islet_b" }, vec3(x, y, WATER)).turn(k as f32 * 1.3).scale(scale).no_shadow().tag("islet", k as u32);
     }
     // Boats that lean and rise with the sea.
-    for (k, (x, y, turn)) in [(-980.0, 330.0, 0.6), (-300.0, 860.0, -0.5), (330.0, 830.0, 2.6), (1060.0, 330.0, 1.9), (980.0, -180.0, 0.3), (-200.0, -880.0, 2.9)].into_iter().enumerate() {
+    for (k, (x, y, turn)) in [(-980.0, 330.0, 0.6), (-300.0, 860.0, -0.5), (330.0, 830.0, 2.6), (1060.0, 330.0, 1.9), (980.0, -180.0, 0.3), (-560.0, -860.0, 2.9)].into_iter().enumerate() {
         let (sin, cos) = trig::sin_cos(time * 0.9 + k as f32 * 2.0);
         let lean = Turn3::about_z(turn) * Turn3::about(vec3(1.0, 0.0, 0.0), 0.06 + 0.04 * cos);
         let on = Vec2::from_angle(turn) * (60.0 * trig::sin(time * 0.03 + k as f32));
         d.solid("sailboat", (vec2(x, y) + on).at_height(WATER + 0.6 * sin)).orient(lean).scale(1.2).no_shadow().tag("sailboat", k as u32);
     }
-    for (k, (x, y, z)) in [(-70.0, -760.0, 215.0), (900.0, 700.0, 260.0)].into_iter().enumerate() {
+    // Clear of the tag house, which is as high as they are.
+    for (k, (x, y, z)) in [(-70.0, -1180.0, 215.0), (900.0, 700.0, 260.0)].into_iter().enumerate() {
         let (sin, cos) = trig::sin_cos(time * 0.02 + k as f32 * 2.0);
         d.solid("balloon", vec3(x + 120.0 * cos, y + 60.0 * sin, z + 10.0 * trig::sin(time * 0.11))).scale(1.5).no_shadow().tag("balloon", k as u32);
     }
