@@ -24,6 +24,8 @@ pub const MIDDLE: f32 = 8.0;
 const AHEAD: (f32, f32) = (0.6, 10.0);
 /// And over the feet, the least.
 const OVER: f32 = 5.0;
+/// How far back it may begin from where one is, the least that does.
+const BACK: [f32; 3] = [0.0, 1.0, 2.0];
 /// How far past the bar hands let go: the head is through then.
 const PAST: f32 = 8.5;
 /// How squarely it is come at.
@@ -97,7 +99,24 @@ impl Runner {
             return false;
         };
         let low = top - thick - MID.radius - 0.08 - MIDDLE;
-        let from = self.pos;
+        // One who presses late is up against the bar or the wall under it already, with no
+        // room to come down to the gap: a little back from it there is.
+        let near = edge;
+        for back in BACK {
+            let (from, edge) = (self.pos - (way * back).at_height(0.0), near + back);
+            if back > 0.0 && !place.solids.fits(&RUNNER.body, from) {
+                break;
+            }
+            if self.goes_under(place, (from, way, speed), (edge, wide, top, low)) {
+                did.push(Did::WentUnder);
+                return true;
+            }
+        }
+        false
+    }
+
+    /// Begins the way under a bar from `from`, where all of it is free.
+    fn goes_under(&mut self, place: Place<'_>, (from, way, speed): (Vec3, Vec2, f32), (edge, wide, top, low): (f32, f32, f32, f32)) -> bool {
         // Free of the bar behind it, and a little further where another thing is in the way
         // of one who stands up.
         for more in [0.0, 2.0, 4.0] {
@@ -111,12 +130,14 @@ impl Runner {
                 continue;
             }
             self.hold_on();
+            if from != self.pos {
+                self.moved_at_once(from);
+            }
             self.footing = top - RUNNER.reach;
             self.vel = (way * speed).at_height(0.0);
             self.heading = way.angle();
             (self.under_kept, self.roll_kept, self.drop_kept) = (0, 0, 0);
             self.mode = Mode::Under { from, way, speed, edge, wide, top, low, end, step: 0 };
-            did.push(Did::WentUnder);
             return true;
         }
         false

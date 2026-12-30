@@ -11,6 +11,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+- Going under a bar is a little more forgiving. Press drop along with the jump, hold it from far off, or press it a moment late when you are already up against the wall, and you still go under feet first.
+
 ## Interface
 
 - The hints along the bottom go as you learn. Each is gone for good once you have done what it says a few times: slide five times and the slide's hint goes, while the bar's stays until you have swung on bars. The same goes for rolls, dives, wall runs, going under bars, climbing and the rest, and for the phone, the view, the ledges and flags. Once you know them all the bottom of the picture is clear.

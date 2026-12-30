@@ -117,7 +117,8 @@ dive_turn = 0.7          # radians a second it can be turned
 dive_nudge = 2.0         # units it is led up, down or aside round the edge of a gap
 
 # Feet first under a bar, with drop pressed in the air
-under_early = 12         # steps a press still counts until hands reach the bar
+under_early = 12         # steps a tap still counts until hands reach the bar. Held, it
+                         # counts till then
 under_speed = 25.0       # units a second it takes
 under_kick = 6.0         # units a second that letting go adds
 under_up = 16.0          # units a second up as hands let go

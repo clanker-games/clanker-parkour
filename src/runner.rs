@@ -58,6 +58,8 @@ const HAND: f32 = 1.4;
 /// Steps for which the speed that something took is still there for a move that
 /// begins there: a press a little after running into a wall is as good as before.
 const CARRIED: u32 = 12;
+/// Steps a press of drop may come before the jump and still be meant for a bar in the air.
+const WITH_JUMP: u32 = 4;
 /// How low over the feet a bar is swung on by one who runs at it.
 const BAR_LOW: f32 = 8.0;
 /// Over half way: a stick that leans this much a way means that way.
@@ -456,10 +458,15 @@ impl Runner {
         if pressed_drop && self.roll_wait == 0 {
             (self.roll_kept, self.roll_wait) = (moves.roll_early, moves.roll_again);
         }
+        // One for the way under a bar counts on while it is held, and one that comes a little
+        // before the jump is kept for it.
         self.under_kept = match self.mode {
             Mode::Air if pressed_drop => moves.under_early,
+            Mode::Air if want.drop && self.under_kept > 0 => (self.under_kept - 1).max(1),
+            Mode::Ground if pressed_drop => WITH_JUMP,
             _ => self.under_kept.saturating_sub(1),
         };
+        let (before, news) = (self.mode, did.len());
         let pressed_sprint = want.sprint && !self.held_sprint;
         (self.held_jump, self.held_drop, self.held_sprint) = (want.jump, want.drop, want.sprint);
         self.sunk *= 0.8;
@@ -494,6 +501,10 @@ impl Runner {
             Mode::Dive { .. } => self.on_dive(place, moves, want, did),
             Mode::Crawl { .. } => self.on_crawl(place, moves, want),
             Mode::Under { .. } => self.on_under(place, moves),
+        }
+        if self.mode == Mode::Air && matches!(before, Mode::Ground | Mode::Slide { .. }) && self.under_kept > 0 {
+            // By a jump, and not off an edge.
+            self.under_kept = if did[news..].contains(&Did::Jumped) { moves.under_early } else { 0 };
         }
         let low = match self.mode {
             Mode::Slide { .. } | Mode::Down { .. } | Mode::Dive { .. } | Mode::Crawl { .. } => true,

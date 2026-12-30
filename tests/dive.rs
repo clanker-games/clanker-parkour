@@ -415,6 +415,85 @@ fn drop_pressed_at_a_bar_is_the_way_under_it() {
     }
 }
 
+/// Runs north and jumps `jump` off the bar, with drop held for `long` steps from `press` steps
+/// after the jump, or before it. What it did till it was under the bar, or a second later.
+fn presses(yard: &Yard, jump: f32, (press, long): (i32, i32), sprint: bool) -> Vec<Did> {
+    // A step of it is from where the jump is made by one who holds nothing.
+    let free = blocks(&[]);
+    let mut runner = stands(vec3(0.0, 60.0, 0.0), NORTH);
+    let mut at = 0;
+    while runner.pos.y > jump {
+        free.step(&mut runner, Want { sprint, ..go(NORTH) });
+        at += 1;
+    }
+    let mut runner = stands(vec3(0.0, 60.0, 0.0), NORTH);
+    let mut did = Vec::new();
+    for since in -at..60 {
+        let drop = (press..press + long).contains(&since);
+        did.extend(yard.step(&mut runner, Want { go: NORTH, jump: (0..4).contains(&since), drop, sprint }));
+        if did.contains(&Did::WentUnder) {
+            break;
+        }
+    }
+    did
+}
+
+/// What the owner ran into, 2026-12-30: a press a little too early or late was a wall.
+#[test]
+fn a_press_at_a_bar_may_be_a_little_off() {
+    let under = |yard: &Yard, jump: f32, press: (i32, i32), sprint: bool| presses(yard, jump, press, sprint).contains(&Did::WentUnder);
+    for (top, sill) in [(15.6, 6.0), (16.0, 6.0), (16.5, 8.0), (17.0, 8.0)] {
+        let yard = bar(top, sill);
+        for sprint in [false, true] {
+            let says = |what: &str, jump: f32| format!("{what}, a bar at {top} over {sill}, {jump} off, sprint {sprint}");
+            for jump in [10.0, 14.0, 18.0] {
+                // Both buttons at once, and drop a little first.
+                for press in -3..=1 {
+                    assert!(under(&yard, jump, (press, 30), sprint), "{}", says(&format!("a press at {press}"), jump));
+                }
+                // But a slide that was there before the jump is one.
+                assert!(!under(&yard, jump, (-6, 30), sprint) && !under(&yard, jump, (-6, 5), sprint), "{}", says("a slide", jump));
+            }
+            // Far off, by one who holds it till they are there.
+            for jump in [22.0, 26.0] {
+                for press in 0..12 {
+                    assert!(under(&yard, jump, (press, 40), sprint), "{}", says(&format!("held from {press}"), jump));
+                }
+            }
+            // Up against the wall: some steps longer than it takes to get there.
+            for jump in [8.0, 12.0] {
+                let there = ((jump - 3.0) / if sprint { 68.0 * DT } else { 50.0 * DT }) as i32;
+                for press in there..there + 6 {
+                    assert!(under(&yard, jump, (press, 5), sprint), "{}", says(&format!("a press at {press}, there at {there}"), jump));
+                }
+                assert!(!under(&yard, jump, (there + 24, 5), sprint), "{}", says("much too late", jump));
+            }
+        }
+    }
+}
+
+#[test]
+fn a_slide_off_an_edge_goes_under_no_bar() {
+    // Down a step too low to hang from, with a bar over the lower floor.
+    let yard = blocks(&[(vec3(0.0, 50.0, 4.0), vec3(60.0, 60.0, 8.0)), (vec3(0.0, 9.0, 19.3), vec3(60.0, 1.4, 1.4))]);
+    let mut slid = 0;
+    for sprint in [false, true] {
+        for tenth in 200..300 {
+            let mut runner = stands(vec3(0.0, 70.0, 8.0), NORTH);
+            let mut did = Vec::new();
+            for _ in 0..120 {
+                let drop = runner.pos.y < tenth as f32 / 10.0;
+                did.extend(yard.step(&mut runner, Want { drop, sprint, ..go(NORTH) }));
+            }
+            if did.first() == Some(&Did::Slid) {
+                slid += 1;
+                assert!(!did.contains(&Did::WentUnder), "{tenth}: {did:?}");
+            }
+        }
+    }
+    assert!(slid > 100, "{slid}");
+}
+
 #[test]
 fn a_bar_with_no_way_under_it_or_no_press_is_what_it_was() {
     let went = |yard: &Yard, press: bool| {
