@@ -11,6 +11,14 @@ v0.3, dated today, and commits nothing. -->
 
 ## Gameplay
 
+## Interface
+
+## Fixes
+
+# v0.8 · 2026-12-31
+
+## Gameplay
+
 - The tag house: a big brick building west of the round garage, made for tag indoors. Four tall floors, each its own map: the baths round a pool, the stores with racks to run along, the rooms full of doors and windows, and the garden of hedges and bars. Stairs and climbs join them, and you can leap down the middle into the pool, from the roof too. Start a round in there and it stays in there, on the floor you stand on to begin with, and the pointer says how many floors up or down the others are.
 - Going under a bar is a little more forgiving. Press drop along with the jump, hold it from far off, or press it a moment late when you are already up against the wall, and you still go under feet first.
 
@@ -19,8 +27,6 @@ v0.3, dated today, and commits nothing. -->
 - The hints along the bottom go as you learn. Each is gone for good once you have done what it says a few times: slide five times and the slide's hint goes, while the bar's stays until you have swung on bars. The same goes for rolls, dives, wall runs, going under bars, climbing and the rest, and for the phone, the view, the ledges and flags. Once you know them all the bottom of the picture is clear.
 - Forgot a button? Open the training computer at home and press Tab, or Y on a gamepad, and every hint is there again.
 - The launcher shows how long you have played, without the menu, pauses, the mirror and the training computer. It counts from this version on.
-
-## Fixes
 
 # v0.7 · 2026-12-27
 
