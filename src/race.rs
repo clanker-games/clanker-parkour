@@ -313,7 +313,7 @@ pub fn trials() -> &'static [Trial] {
 }
 
 /// What a place is called in the name of a race that begins or ends there.
-fn called(at: Vec3) -> &'static str {
+pub(crate) fn called(at: Vec3) -> &'static str {
     match Area::at_place(at) {
         Some(Area::Hill) => "Hill",
         Some(Area::Medina) => "Old town",

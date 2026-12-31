@@ -35,6 +35,7 @@ pub mod dive;
 pub mod dress;
 pub mod drill;
 pub mod drills;
+pub mod esc_menu;
 pub mod fall;
 pub mod figure;
 pub mod flags;
@@ -747,6 +748,9 @@ impl Game for World {
     const TITLE: &'static str = "Parkour";
     const ICON: Option<&'static [u8]> = Some(include_bytes!("../icon.png"));
 
+    /// Its own phone, with best times beside it.
+    const MENU: MenuLook = esc_menu::LOOK;
+
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
     /// The window draws the scene on the GPU, at its own size (the engine's A192).
     const GPU_SCENE: bool = true;
@@ -1038,6 +1042,10 @@ impl Game for World {
                 d.text(vec2(8.0, 8.0), &said, HUD_INK).tag("hud", 0);
             }
         }
+    }
+
+    fn draw_menu(&self, seat: u32, menu: &MenuView, d: &mut DrawList) {
+        esc_menu::draw(self, seat as usize, menu, d);
     }
 
     /// The launcher's time played leaves out a menu of one's own, the computer or the mirror, and

@@ -13,6 +13,8 @@ v0.3, dated today, and commits nothing. -->
 
 ## Interface
 
+- The menu is your own phone: its rows are the phone's apps, with where you are at the top, what is on the radio under them, and your best times beside it.
+
 ## Fixes
 
 # v0.8 · 2026-12-31
