@@ -8,7 +8,7 @@ use parkour::look::{COLORS, FIRST, Look, Piece, Row, name};
 use parkour::pose::Style;
 use parkour::radio::KeptRadio;
 use parkour::runner::Runner;
-use parkour::{Event, HOME, SEATS, SPRINT, Seat, Start, Tuning, USE, Welcome, World};
+use parkour::{Event, HOME, PHONE, SEATS, SPRINT, Seat, Start, Tuning, USE, Welcome, World};
 
 fn acts(act: Act) -> Input {
     Input { actions: act.bit(), ..Input::NONE }
@@ -223,6 +223,44 @@ fn one_in_a_menu_stands_and_the_others_run_on() {
             assert!((seat(&world, index).runner.pos - *from).length() > 30.0);
         }
     }
+}
+
+/// The launcher's time played stands still for one in a menu, and for them alone.
+#[test]
+fn a_menu_is_no_time_played_and_the_others_play_on() {
+    let plays = |world: &World| -> Vec<u32> { (0..SEATS as u32).filter(|seat| world.in_play(*seat)).collect() };
+    let all: Vec<u32> = (0..SEATS as u32).collect();
+    let b = Input { b: true, ..Input::NONE };
+    for thing in Thing::ALL {
+        let mut world = at(thing);
+        assert_eq!(plays(&world), all);
+        press(&mut world, acts(USE), UP);
+        assert_eq!((seat(&world, 0).menu.as_ref().unwrap().thing, plays(&world)), (thing, all[1..].to_vec()));
+        press(&mut world, b, UP);
+        assert_eq!(plays(&world), all);
+        // The phone is play.
+        press(&mut world, acts(PHONE), UP);
+        assert!(seat(&world, 0).phone.is_some());
+        assert_eq!(plays(&world), all);
+    }
+    // To a training place, which is play.
+    let mut world = at(Thing::Computer);
+    press(&mut world, acts(USE), Input::NONE);
+    press(&mut world, A, Input::NONE);
+    assert_eq!((seat(&world, 0).drill(), plays(&world)), (Some(0), all.clone()));
+
+    // One who is new, whom the computer is open before, and one who comes in later.
+    let mut world = World::new(1, Tuning::default());
+    let with = |input: Input| one(1, Input::AWAY, input);
+    step(&mut world, &with(Input::NONE));
+    assert!(world.in_play(0) && !world.in_play(1), "no one is in the second's place");
+    for _ in 0..60 {
+        step(&mut world, &with(Input::NONE));
+    }
+    assert!(seat(&world, 0).menu.as_ref().unwrap().greets && plays(&world).is_empty());
+    step(&mut world, &with(b));
+    step(&mut world, &[Input::NONE; SEATS]);
+    assert_eq!(plays(&world), all);
 }
 
 #[test]

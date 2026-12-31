@@ -71,6 +71,8 @@ The mirror's last row, `Row::Run`, for anybody in any outfit. The owner was told
 
 `src/menu.rs`. A menu is in its player's own `Seat`, and no step waits for it: the others run on. The mouse has no place on the canvas in this game, as it turns the view, so a menu has a pointer of its own that the same counts move. Arrows or a stick go through the rows and a click, `a` or a gamepad's A chooses. A button that closes a menu is no move until it is let go of.
 
+**A menu is no time played**, of the one whose it is: `Game::in_play`, for the time the launcher shows (the engine's A226). The owner, 2026-12-30: "can we show time played for each game? i don't want just how long it was opened, because if i pause a game or i am in the menu, it should not count that as play time", and "Do the rest". The phone counts, as races, tag and directions are played by it, and so does a training place.
+
 ## The training places
 
 `src/drill.rs` is how one goes, `src/drills.rs` builds them. Each is a town of its own off in the sky, worked out in 2 to 4 ms the first time anyone goes, the same on every computer and in no state. Friends in the same one see each other.

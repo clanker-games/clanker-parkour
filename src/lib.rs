@@ -1040,6 +1040,12 @@ impl Game for World {
         }
     }
 
+    /// The launcher's time played leaves out a menu of one's own, the computer or the mirror, and
+    /// goes on for the others. The phone is play. `docs/home.md`, "The menus".
+    fn in_play(&self, seat: u32) -> bool {
+        self.seat(seat as usize).is_some_and(|own| own.menu.is_none())
+    }
+
     fn saves(event: &Event) -> bool {
         let own = matches!(event, Event::Dressed { .. } | Event::Learned { .. } | Event::Tuned { .. } | Event::Welcomed { .. } | Event::Opened { first: true, .. } | Event::Practised { .. } | Event::HintsBack { .. });
         own || matches!(event, Event::RacePlanted { .. } | Event::GroundRuled { .. } | Event::FlagsUp { .. } | Event::Raced { .. })
