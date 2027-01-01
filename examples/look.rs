@@ -39,7 +39,7 @@ fn main() {
     if from.z < -20.0 || taghouse::within_it(from) > 0.0 {
         // Down in the underground or in the tag house, by its own light.
         let camera = Camera3::look(from, at).angle(angle);
-        underground::light(&mut d, &camera, horizon, underground::depth(from));
+        underground::light(&mut d, &camera, horizon, underground::depth(from), &parkour::Tuning::default().light);
         town().draw(&mut d, from, 0);
         underground::draw(&mut d, from, (at - from).ground().normalized());
         taghouse::draw(&mut d, from);

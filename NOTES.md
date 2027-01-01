@@ -14,6 +14,7 @@ v0.3, dated today, and commits nothing. -->
 ## Interface
 
 - The menu is your own phone: its rows are the phone's apps, with where you are at the top, what is on the radio under them, and your best times beside it.
+- The light is softer and deeper: shadows blur the farther they fall, it is darker under ledges and in corners, and bright walls throw a little of their color on what is by them.
 
 ## Fixes
 

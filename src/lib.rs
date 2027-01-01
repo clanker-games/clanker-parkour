@@ -85,8 +85,6 @@ pub const LIGHT: Vec3 = vec3(-0.55, 0.75, 0.95);
 pub const TINT: (Color, Color) = (Color::rgba(255, 214, 150, 44), Color::rgba(70, 84, 160, 64));
 /// Where the haze begins and where it hides all, in units.
 const HAZE: (f32, f32) = (320.0, town::SEEN);
-/// How far round the view the shadows reach, in units.
-const SHADOW_REACH: f32 = 200.0;
 /// How far up and down the view tilts, in radians.
 const TILT: (f32, f32) = (-1.2, 1.2);
 /// A runner this far down has left the town.
@@ -285,13 +283,37 @@ pub struct Tuning {
     pub camera_ease: f32,
     pub look_speed: f32,
     pub moves: Moves,
+    #[serde(default = "light_usual")]
+    pub light: LightTuning,
     #[serde(default = "hints_usual")]
     pub hints: Needs,
+}
+
+/// The engine's soft light (its A227). With all but `shadow_reach` at 0 the shadows have
+/// sharp edges and there are no dark corners.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LightTuning {
+    /// How far round the view the shadows reach, in units.
+    pub shadow_reach: f32,
+    /// How far a shadow's edge goes to each side for each unit it falls.
+    pub shadow_spread: f32,
+    /// How dark the most closed in corner is, of 255, outside and under a roof, and how
+    /// near what closes one in stands, in units.
+    pub corner: u8,
+    pub corner_within: u8,
+    pub corner_reach: f32,
+    /// How much of its light a thing throws on what is by it.
+    pub bounce: f32,
 }
 
 // What a world has that was made before there were these.
 fn no_welcome() -> Welcome {
     Welcome::Never
+}
+
+fn light_usual() -> LightTuning {
+    Tuning::default().light
 }
 
 fn hints_usual() -> Needs {
@@ -694,7 +716,7 @@ impl World {
         let drill = own.and_then(Seat::drill);
         let town = town_of(drill);
         let deep = if drill.is_none() { underground::depth(camera.from) } else { 0.0 };
-        underground::light(d, camera, self.tuning.bg_color, deep);
+        underground::light(d, camera, self.tuning.bg_color, deep, &self.tuning.light);
         town.draw(d, camera.from, self.tick);
         match drill {
             Some(at) => drill::draw(d, at, own.and_then(|own| own.run.as_ref()), self.tick),
@@ -754,6 +776,8 @@ impl Game for World {
     const CANVAS_SIZE: (u32, u32) = CANVAS_SIZE;
     /// The window draws the scene on the GPU, at its own size (the engine's A192).
     const GPU_SCENE: bool = true;
+    /// Soft shadows, dark corners and thrown light, `[light]` (its A227).
+    const SOFT_LIGHT: bool = true;
     /// The mouse turns the view.
     const LOOK: bool = true;
     /// Not by touch, on the owner's word: `docs/touch.md`.

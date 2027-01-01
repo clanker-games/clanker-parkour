@@ -21,6 +21,15 @@ camera_ease = 0.08       # seconds in which a change of speed is taken up, a lan
                          # is softer, 0 is none
 look_speed = 0.0026      # radians the view turns for one count of the mouse
 
+[light]                  # soft light, the engine's A227. With all but shadow_reach at 0 the
+                         # shadows are sharp and there are no dark corners
+shadow_reach = 200.0     # units round the view that things cast shadows in: more is coarser
+shadow_spread = 0.05     # units a shadow's edge goes to each side for each unit it falls
+corner = 150             # how dark the most closed in corner is outside, of 255
+corner_within = 120      # the same in the tag house and underground
+corner_reach = 16.0      # units from a corner that what closes it in stands within
+bounce = 0.4             # how much of its light a thing throws on what is by it
+
 # How a runner moves. 8 units are a meter and 60 steps are a second. A standing
 # runner's hands reach 16.8 units up, and that is the body's: `RUNNER` in
 # src/runner.rs, which the ledges are found for.

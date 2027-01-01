@@ -275,7 +275,7 @@ fn it_is_drawn_from_every_place_on_it() {
             let (eye, ahead) = (from + vec3(0.0, 0.0, 14.0), (at - from).ground().normalized());
             let mut d = DrawList::new();
             let camera = Camera3::look(eye, at + vec3(0.0, 0.0, 10.0));
-            underground::light(&mut d, &camera, Color::hex(0xcf_e0_ea), underground::depth(eye));
+            underground::light(&mut d, &camera, Color::hex(0xcf_e0_ea), underground::depth(eye), &Tuning::default().light);
             underground::draw(&mut d, eye, ahead);
             town().draw(&mut d, eye, 0);
             d.end_scene();

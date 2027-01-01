@@ -62,7 +62,7 @@ fn main() {
     let mut d = DrawList::new();
     let camera = Camera3::look(from, at).angle(angle);
     if from.z < -20.0 {
-        underground::light(&mut d, &camera, horizon, underground::depth(from));
+        underground::light(&mut d, &camera, horizon, underground::depth(from), &parkour::Tuning::default().light);
         underground::draw(&mut d, from, (at - from).ground().normalized());
     } else {
         d.clear(horizon);
